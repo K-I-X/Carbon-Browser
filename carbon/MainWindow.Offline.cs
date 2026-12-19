@@ -36,6 +36,27 @@ public partial class MainWindow
    App.Log(ex); Toast("Carbon couldn't save this page.");
   }
  }
+ /// The whole page, top to bottom, as a PNG in the download folder, and it opens in Explorer selected.
+ async Task ScreenshotPage()
+ {
+  if (active is not { } tab || tab.View?.CoreWebView2 is not { } core || !tab.Url.StartsWith("http", StringComparison.OrdinalIgnoreCase)) { Toast("Open a web page to take a screenshot."); return; }
+  try {
+   using var metrics = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Page.getLayoutMetrics", "{}"));
+   var size = metrics.RootElement.GetProperty("cssContentSize");
+   double w = Math.Ceiling(size.GetProperty("width").GetDouble()), h = Math.Min(Math.Ceiling(size.GetProperty("height").GetDouble()), 16000); // Chromium's longest picture
+   using var shot = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Page.captureScreenshot",
+    JsonSerializer.Serialize(new { format = "png", captureBeyondViewport = true, clip = new { x = 0, y = 0, width = w, height = h, scale = 1 } })));
+   string name = string.Concat((tab.Title.Length > 0 ? tab.Title : new Uri(tab.Url).Host).Split(Path.GetInvalidFileNameChars())).Trim();
+   if (name.Length > 60) name = name[..60].Trim();
+   Directory.CreateDirectory(Prefs.DownloadFolder);
+   string file = Path.Combine(Prefs.DownloadFolder, $"{name} {DateTime.Now:yyyy-MM-dd HH.mm.ss}.png");
+   await File.WriteAllBytesAsync(file, Convert.FromBase64String(shot.RootElement.GetProperty("data").GetString() ?? ""));
+   System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{file}\"") { UseShellExecute = true });
+   Toast("Screenshot saved to your download folder.");
+  } catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException or KeyNotFoundException or UnauthorizedAccessException or FormatException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.COMException) {
+   App.Log(ex); Toast("Carbon couldn't take a screenshot of this page.");
+  }
+ }
  void OpenSavedPage(BrowserTab tab, CoreWebView2 core, string json)
  {
   try {

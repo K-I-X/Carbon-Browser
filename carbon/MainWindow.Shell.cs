@@ -319,6 +319,7 @@ public partial class MainWindow
      case "exportBookmarks":_ = Dispatcher.BeginInvoke(ExportBookmarks);break;
      case "reopen":ReopenTab();break;
      case "savePage":_=SavePageOffline();break;
+     case "screenshotPage":_=ScreenshotPage();break;
      case "focus":focusMode=!focusMode;ApplyLayout();break;
      case "panel":panel=S("name");break;
      case "drag":ReleaseCapture();SendMessage(new WindowInteropHelper(this).Handle,0xA1,new IntPtr(2),IntPtr.Zero);break;

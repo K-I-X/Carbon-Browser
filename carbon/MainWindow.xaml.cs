@@ -440,6 +440,7 @@ public partial class MainWindow : Window
    core.DOMContentLoaded += (_, _) => view.DefaultBackgroundColor = System.Drawing.Color.White;
    core.IsDocumentPlayingAudioChanged += (_, _) => { if (core.IsDocumentPlayingAudio) { tab.Media = true; core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal; } };
    SetupBlocking(tab, core);
+   SetupAskMenu(tab, core);
    await InstallHiddenRules(tab);
    await ApplyUsbRule(tab);
    await InstallLoginObserver(tab);

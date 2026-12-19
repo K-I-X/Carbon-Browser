@@ -7,7 +7,7 @@ public partial class MainWindow
  async Task PrepareCarbonAi()
  {
   var cli = CarbonAi.Adapter;
-  if (CarbonAi.Ready) { _ = CarbonAiServer.Ensure(); await LoadAiModels(cli); return; } // the server starts now, so the first message is quick
+  if (CarbonAi.Ready) { _ = CarbonAiServer.Ensure(); _ = Task.Run(CarbonAi.Update); await LoadAiModels(cli); return; } // the server starts now, so the first message is quick
   aiStatus[cli.Id] = "installing"; aiSetupLine = ""; PublishAiEverywhere();
   bool ok = await CarbonAi.Install(() => Dispatcher.BeginInvoke(() => { aiSetupLine = CarbonAi.Progress; PublishAiEverywhere(); }));
   aiStatus.Remove(cli.Id); aiSetupLine = "";
@@ -15,6 +15,40 @@ public partial class MainWindow
   if (!ok) aiError = CarbonAi.Error;
   else { aiError = ""; _ = CarbonAiServer.Ensure(); aiModels.Remove(cli.Id); await LoadAiModels(cli); await RunPending(); }
   PublishAiEverywhere();
+ }
+}
+
+// Right-click a page: ask Carbon AI about what you selected, the page, or what to write in the box you're in. It opens the
+// side chat with a new chat; the AI already gets the selection and the page in its quick look. Never in private tabs.
+public partial class MainWindow
+{
+ void SetupAskMenu(BrowserTab tab, Microsoft.Web.WebView2.Core.CoreWebView2 core)
+ {
+  core.ContextMenuRequested += (_, e) => {
+   var at = e.ContextMenuTarget;
+   if (tab.Private || incognito || !at.PageUri.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return;
+   string sel = at.HasSelection ? at.SelectionText.Trim() : "";
+   string quote = sel.Length > 2000 ? sel[..2000] + "…" : sel;
+   var asks = new List<(string Label, string Prompt)>();
+   if (sel.Length > 0) {
+    asks.Add(("Explain with Carbon AI", "Explain this simply, from the page I'm on:\n\n> " + quote.ReplaceLineEndings("\n> ")));
+    asks.Add(("Answer with Carbon AI", "Answer this question from the page I'm on, and show how you got it:\n\n> " + quote.ReplaceLineEndings("\n> ")));
+   }
+   if (at.IsEditable) asks.Add(("Write here with Carbon AI", "Write what belongs in the box my cursor is in on this page, and type it there."));
+   if (sel.Length == 0 && !at.IsEditable) asks.Add(("Summarize page with Carbon AI", "Summarize this page: the main points in a few bullets."));
+   int place = 0;
+   foreach (var (label, prompt) in asks) {
+    var item = core.Environment.CreateContextMenuItem(label, null, Microsoft.Web.WebView2.Core.CoreWebView2ContextMenuItemKind.Command);
+    item.CustomItemSelected += (_, _) => Dispatcher.BeginInvoke(async () => {
+     if (active != tab) return; // shortcut: asks about the tab on screen, which is the one right-clicked
+     aiOpen = true; aiError = ""; aiChat = null;
+     _ = CheckAis(); PublishAi(); // the side chat opens at once
+     await RunAi(null, prompt);
+    });
+    e.MenuItems.Insert(place++, item);
+   }
+   if (place > 0) e.MenuItems.Insert(place, core.Environment.CreateContextMenuItem("", null, Microsoft.Web.WebView2.Core.CoreWebView2ContextMenuItemKind.Separator));
+  };
  }
 }
 

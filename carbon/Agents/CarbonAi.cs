@@ -60,31 +60,37 @@ static class CarbonAi
  };
 
  static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
- static (DateTime At, string? Why) probed;
- /// Why Carbon AI can't answer from this network right now, or null when it can: its free models live at opencode.ai, which
- /// some school and work networks block. Any answer from there counts; checked at most every 2 minutes, in 6 seconds at most.
- public static async Task<string?> Problem()
- {
-  if (DateTime.UtcNow - probed.At < TimeSpan.FromMinutes(2)) return probed.Why;
-  string? why = null;
-  try {
-   using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(6));
-   using var res = await Http.GetAsync("https://opencode.ai/zen/v1/models", HttpCompletionOption.ResponseHeadersRead, cts.Token);
-  } catch (OperationCanceledException) { why = "opencode.ai, where its free models are, didn't answer. This network may block it"; }
-  catch (HttpRequestException) { why = "it can't reach opencode.ai, where its free models are. This network may block it, or you're offline"; }
-  probed = (DateTime.UtcNow, why);
-  return why;
- }
- public static void Forget() => probed = default; // the next message checks again
  static Task<bool>? installing;
  /// Downloads and checks OpenCode's program once (about 60 MB). Says how far it got through changed. True when it's ready.
  public static Task<bool> Install(Action changed) => installing ??= Task.Run(async () => {
   try { return await Download(changed); }
   finally { installing = null; Progress = ""; changed(); }
  });
- static async Task<bool> Download(Action changed)
+ /// Keeps the engine current: OpenCode changes its free models and their service often, and an old copy stops answering.
+ /// Checked every two days; a newer one downloads quietly beside the running one and takes its place at the next start.
+ public static async Task Update()
  {
-  Error = ""; Progress = "Getting Carbon AI ready…"; changed();
+  string stamp = Path.Combine(Home, "version.txt");
+  if (!Ready || installing != null || File.Exists(stamp) && DateTime.UtcNow - File.GetLastWriteTimeUtc(stamp) < TimeSpan.FromDays(2)) return;
+  try {
+   using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+   string latest = JsonNode.Parse(await Http.GetStringAsync(Registry + Package + "/latest", timeout.Token))?["version"]?.GetValue<string>() ?? "";
+   string have = File.Exists(stamp) ? (await File.ReadAllTextAsync(stamp)).Trim() : "";
+   if (latest.Length > 0 && latest != have) await Download(() => { }, quiet: true);
+   else if (File.Exists(stamp)) File.SetLastWriteTimeUtc(stamp, DateTime.UtcNow);
+  } catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException) { App.Log(e); }
+ }
+ /// Puts a downloaded update in place, while nothing runs the old one (just before the server starts).
+ public static void Swap()
+ {
+  if (!File.Exists(Exe + ".new")) return;
+  try { File.Move(Exe + ".new", Exe, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { App.Log(e); } // still in use: next start
+ }
+ static async Task<bool> Download(Action changed, bool quiet = false)
+ {
+  void Say(string text) { if (!quiet) { Progress = text; changed(); } }
+  if (!quiet) Error = "";
+  Say("Getting Carbon AI ready…");
   string part = Path.Combine(Home, "download.tgz.part");
   try {
    Directory.CreateDirectory(Path.Combine(Home, "bin"));
@@ -103,12 +109,12 @@ static class CarbonAi
      for (int n; (n = await input.ReadAsync(buffer, timeout.Token)) > 0;) {
       await file.WriteAsync(buffer.AsMemory(0, n), timeout.Token); hash.AppendData(buffer, 0, n); got += n;
       int pct = total > 0 ? (int)(got * 100 / total) : -1;
-      if (pct != shown) { shown = pct; Progress = pct >= 0 ? $"Getting Carbon AI ready… {pct}%" : $"Getting Carbon AI ready… {got >> 20} MB"; changed(); }
+      if (pct != shown) { shown = pct; Say(pct >= 0 ? $"Getting Carbon AI ready… {pct}%" : $"Getting Carbon AI ready… {got >> 20} MB"); }
      }
     }
     if (Convert.ToBase64String(hash.GetHashAndReset()) != integrity["sha512-".Length..]) throw new InvalidDataException("the download didn't match npm's checksum, so Carbon didn't use it");
    }
-   Progress = "Getting Carbon AI ready… unpacking"; changed();
+   Say("Getting Carbon AI ready… unpacking");
    bool found = false;
    await using (var gz = new GZipStream(File.OpenRead(part), CompressionMode.Decompress))
    using (var tar = new TarReader(gz)) {
@@ -119,11 +125,12 @@ static class CarbonAi
     }
    }
    if (!found) throw new InvalidDataException("the program wasn't in the download");
-   File.Move(Exe + ".part", Exe, true);
+   File.Move(Exe + ".part", quiet ? Exe + ".new" : Exe, true); // an update waits beside the running one
    await File.WriteAllTextAsync(Path.Combine(Home, "version.txt"), version);
    return true;
   } catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException or OperationCanceledException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException) {
    App.Log(e);
+   if (quiet) return false;
    Error = e is HttpRequestException or OperationCanceledException ? "Carbon AI couldn't download. Check your internet connection, then try again." : "Carbon AI couldn't be set up: " + e.Message + ".";
    return false;
   } finally {

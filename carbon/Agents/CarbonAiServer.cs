@@ -46,6 +46,7 @@ static partial class CarbonAiServer
    string password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
    var env = new Dictionary<string, string>(CarbonAi.Env) { ["OPENCODE_SERVER_PASSWORD"] = password };
    Directory.CreateDirectory(CarbonAi.Home);
+   CarbonAi.Swap();
    var start = AgentAdapter.Launch(CarbonAi.Exe, CarbonAi.Home, ["serve", "--hostname", "127.0.0.1", "--port", "0"], env);
    start.RedirectStandardOutput = start.RedirectStandardError = start.RedirectStandardInput = true;
    start.StandardOutputEncoding = start.StandardErrorEncoding = new UTF8Encoding(false);

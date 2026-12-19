@@ -21,14 +21,16 @@ public partial class MainWindow
    e.Response = core.Environment.CreateWebResourceResponse(new MemoryStream([]), 204, "No Content", "Content-Type: text/plain");
    tab.Blocked++;
   };
-  async void Hide() {
+  async void Hide(bool check) {
    try {
     if (!Prefs.Blocking || !Uri.TryCreate(core.Source, UriKind.Absolute, out var at) || at.Scheme is not ("http" or "https") || Prefs.UnblockedHosts.Contains(at.Host)) return;
+    // The hiding CSS is hundreds of KB: the second chance only sends it when the first didn't land.
+    if (check && await core.ExecuteScriptAsync("!!document.getElementById('carbon-adblock')") == "true") return;
     if (AdBlock.PageScript(at.Host) is { Length: > 0 } js) await core.ExecuteScriptAsync(js);
    } catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or ObjectDisposedException) { }
   }
-  core.ContentLoading += (_, _) => Hide();
-  core.DOMContentLoaded += (_, _) => Hide();
+  core.ContentLoading += (_, _) => Hide(false);
+  core.DOMContentLoaded += (_, _) => Hide(true);
  }
  async Task InstallHiddenRules(BrowserTab tab)
  {

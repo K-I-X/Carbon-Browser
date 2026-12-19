@@ -1089,7 +1089,7 @@ public partial class MainWindow
  /// Private tabs, tabs the chat stays out of and Carbon's own pages send nothing; a page that doesn't answer in 0.4 s is skipped.
  async Task<string> Glance(AiChat chat)
  {
-  if (Prefs.FastMode || chat.Ephemeral || active is not { Private: false } tab || tab.View?.CoreWebView2 is not { } core || !tab.Url.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return "";
+  if (chat.Ephemeral || active is not { Private: false } tab || tab.View?.CoreWebView2 is not { } core || !tab.Url.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return "";
   if (chat is { Profile: CompanionProfile } && tab.ChatId == null && tab.Engine != CompanionEngine && (tab.InChat ?? tab.RunChat) != chat.Id) return "";
   try {
    string raw = await core.ExecuteScriptAsync(GlanceJs).WaitAsync(TimeSpan.FromMilliseconds(150));
@@ -1369,7 +1369,7 @@ public partial class MainWindow
      await RunAi(chat, shown.Length > 0 ? shown : ResumeBrief(me.Task), shown: shown, asker: asker);
      return;
     }
-    carbonTries.Remove(chat.Id); CarbonAi.Forget();
+    carbonTries.Remove(chat.Id);
     // Three free models in a row didn't answer: the chat says what went wrong (it never hands the chat to another AI).
     chat.Error = "Carbon AI's free models didn't answer" + (said1.Length > 0 ? $" ({(said1.Length > 200 ? said1[..200] + "…" : said1)})" : "") + ". Try again in a minute.";
    }
