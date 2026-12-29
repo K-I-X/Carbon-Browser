@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { Copy, Settings2 } from "lucide-react"
 import { mediaLine } from "./media"
 import { MediaCard } from "./MediaCard"
+import { studyCard } from "./Study"
 
 // A small Markdown renderer for AI replies: headings, lists, quotes, code, tables, links, bold/italic/strike.
 // React escapes all text, so a reply can't inject HTML. Links open in a new Carbon tab. An image or a YouTube link on a
@@ -34,8 +35,9 @@ function inline(text: string, onLink: Link, key = ""): ReactNode[] {
 
 const cells = (row: string) => row.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim())
 
-// A ```draft block is copy the user will send or post: a grey card with its own Copy button.
-export function Markdown({ text, onLink, onCopy }: { text: string; onLink: Link; onCopy?: (text: string) => void }) {
+// A ```draft block is copy the user will send or post: a grey card with its own Copy button. A ```flashcards or ```quiz
+// block is a card to study with (Study.tsx); writing: the reply is still coming in, so a block that hasn't ended isn't done.
+export function Markdown({ text, onLink, onCopy, onAsk, writing = false }: { text: string; onLink: Link; onCopy?: (text: string) => void; onAsk?: (text: string) => void; writing?: boolean }) {
  const lines = text.replace(/\r/g, "").split("\n"), blocks: ReactNode[] = []
  for (let i = 0; i < lines.length;) {
   const line = lines[i], k = "b" + i
@@ -43,8 +45,10 @@ export function Markdown({ text, onLink, onCopy }: { text: string; onLink: Link;
   if (/^\s*```/.test(line)) {
    const code: string[] = []; i++
    while (i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i++])
-   i++
-   if (/^\s*```\s*draft\b/i.test(line)) blocks.push(<div key={k} className="md-draft"><span>Draft</span><p>{code.join("\n")}</p>{onCopy && <button type="button" onClick={() => onCopy(code.join("\n"))}><Copy />Copy</button>}</div>)
+   const ended = i++ < lines.length, study = /^\s*```\s*(flashcards|quiz)\b/i.exec(line)
+   const card = study && studyCard(study[1].toLowerCase(), code.join("\n"), writing && !ended, onAsk, onCopy)
+   if (card) blocks.push(<div key={k}>{card}</div>)
+   else if (/^\s*```\s*draft\b/i.test(line)) blocks.push(<div key={k} className="md-draft"><span>Draft</span><p>{code.join("\n")}</p>{onCopy && <button type="button" onClick={() => onCopy(code.join("\n"))}><Copy />Copy</button>}</div>)
    else blocks.push(<pre key={k}><code>{code.join("\n")}</code></pre>)
    continue
   }

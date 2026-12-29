@@ -31,7 +31,7 @@ public partial class MainWindow
    else if (t.length >= MIN || t.includes('\n')) { saved = t; write({ text: t, field: name(field), path: location.pathname, at: Date.now() }); }
    else if (!t.trim()) { saved = ''; write(null); } // emptied by the user: nothing to keep
   }, true);
-  // Submitted: forget it, it's been sent. Carbon there when the page goes away without that: keep it.
+  // Submitted: forget it, it's been sent. Still there when the page goes away without that: keep it.
   addEventListener('submit', () => { saved = ''; write(null) }, true);
   addEventListener('pagehide', () => { if (field && field.isConnected && !text(field).trim() && saved) write(null) });
   // Offered on the next two pages at most (a reload, then maybe one more step), and only within 6 hours.

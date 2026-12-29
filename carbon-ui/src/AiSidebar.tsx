@@ -1,6 +1,6 @@
 import { createElement, Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent as PasteEvent, type CSSProperties, type ReactElement, type ReactNode } from "react"
 import { CarbonMark } from "./CarbonMark"
-import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Ban, BookOpen, Paperclip, Brain, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, ClipboardPaste, Coffee, Copy, Eye, FileText, Gauge, Globe, History, Keyboard, Lightbulb, ListTodo, LockKeyhole, Luggage, MousePointer2, MoveVertical, Pencil, Plus, Rabbit, RotateCcw, Save, Search, Tag, Maximize2, MessageSquarePlus, Settings2, ShieldCheck, SlidersHorizontal, Square, X, Scale, Zap, type LucideIcon, Download, Ellipsis, RefreshCw, Share, Trash2, FolderOpen, FolderX, Pause, Play } from "lucide-react"
+import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Ban, BookOpen, Paperclip, Brain, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, ClipboardPaste, Coffee, Copy, Eye, FileText, Gauge, Globe, History, Keyboard, Lightbulb, ListTodo, LockKeyhole, Luggage, MousePointer2, MoveVertical, Pencil, Plus, Rabbit, RotateCcw, Save, Search, Tag, Maximize2, MessageSquarePlus, Settings2, ShieldCheck, SlidersHorizontal, Square, X, Scale, Zap, type LucideIcon, Download, Ellipsis, RefreshCw, Share, Trash2, FolderOpen, FolderX, Pause, Play, GraduationCap, Layers } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -98,6 +98,8 @@ const TabIcon = ({ tab }: { tab: TabRef }) => tab.favicon ? <img className="tab-
 
 const IDEAS = [
  [FileText, "Sum up this page", "Summarize this page in a few short bullet points."],
+ [GraduationCap, "Quiz me on this page", "Quiz me on this page: 8 questions that check I understand it, easiest first."],
+ [Layers, "Make flashcards", "Make 12 flashcards from this page: the key terms, facts and ideas I should remember."],
  [Tag, "Find it cheaper", "Find what's on this page cheaper somewhere else, and show me where."],
  [Luggage, "Plan a trip", "Help me plan a weekend trip. Ask me where I'm starting from and what I like first."],
  [Lightbulb, "Explain it simply", "Explain this page simply, like I'm new to the topic."],
@@ -1120,7 +1122,7 @@ export function ChatView({ ai, send, mode, tabs = [], activeTab, onSettings, onF
     const { body, choice, next } = choicesOf(m.text)
     const after = items[i + 1], answer = after && !("steps" in after) && after.role === "user" ? after.text : undefined, last = i === items.length - 1 && !busy
     return <div key={keys[i]} className={turn(i)}>{face(i)}
-     <div className="ai-msg is-assistant"><Markdown text={body} onLink={openLink} onCopy={text => { send("copyText", { text }); toast("Copied") }} /></div>
+     <div className="ai-msg is-assistant"><Markdown text={body} onLink={openLink} onCopy={text => { send("copyText", { text }); toast("Copied") }} onAsk={last ? submit : undefined} writing={busy && i === items.length - 1} /></div>
      {choice && <ChoiceCard choice={choice} answer={answer} live={last} onPick={text => submit(text)} />}
      {!!next?.length && <div className="ai-next">{next.map(s => <button key={s} className="ai-next-step" disabled={!last} onClick={() => submit(s)}><ArrowDownRight /><span>{s}</span></button>)}</div>}
      {finals.has(i) && <ReplyActions body={body} title={chatOf(ai, ai.chatId)?.title || name} again={last && latestPrompt && latestPrompt.text.length <= 100000 ? latestPrompt : undefined} used={m} send={send} />}

@@ -13,6 +13,17 @@ Paths: `carbon/` = Windows host (WPF, WebView2), `carbon-ui/src/` = the React in
 - ✅ **Recent-tab switcher**: Ctrl+Tab flips to the last tab; holding Ctrl shows an MRU list (`MainWindow.Tabs.cs` `SwitchRecent`).
 - ✅ **Cycle tabs**: Ctrl+Alt+Left/Right moves through tabs in strip order (`CycleTabs`).
 - ✅ **Find a tab**: Ctrl+K sheet filters open tabs (`MainWindow.Panels.cs`).
+- ✅ **Ctrl+K command palette** (1.1): finds open tabs, runs every tool and panel by name, lists matching bookmarks and history, and asks Carbon AI (`commands` in `App.tsx`). It matches whole typed words, in any order.
+- ✅ **Address bar answers** (1.1): sums, percents, unit conversions (`answer`) and `!yt cats` site shortcuts (`siteSearch`), worked out on this computer (`answers.ts`, `tests/answers.test.ts`). Enter still searches; pick the answer to copy it.
+- ✅ **Workspaces** (1.1, Windows): the open websites, or one tab group, saved under a name (`SavedState.Workspaces`); opening one brings the tabs back as a group, each loading when you look at it. The same name again replaces it. Private and chat tabs are never saved (`MainWindow.Tools.cs`, `ToolPanes.tsx`).
+- ✅ **Tidy tabs** (1.1, Windows): group loose tabs by site, and close duplicate tabs. Pinned and split tabs stay, and so does a duplicate you typed in (`TidyTabs`, `CloseDuplicates`).
+- ✅ **Task manager** (1.1, Windows): Shift+Esc or the menu: memory and CPU of each tab, the engine and Carbon, refreshed every 2 s, with Sleep for a background tab (`PerformanceData`).
+- ✅ **Page tools** (1.1, Windows): in the main menu, Ctrl+K and the page's right-click menu. Their page side runs in Carbon's own world, where the site can't see it (`Assets/page-tools.js`):
+  - **Snip** (Ctrl+Shift+X): drag over a part of the page, then ask Carbon AI (the picture and its words), copy or save. No asking from private tabs.
+  - **Highlighter**: select text, right-click, Highlight; again takes it off. Painted with CSS highlights, so the page isn't changed, and found again by its text and what's around it (`SavedState.Highlights`, 200 a page, 500 pages, never from private tabs). The Highlights panel searches, copies and quizzes you on them.
+  - **Read aloud** (Ctrl+Shift+U): the selection or the page's main text with Windows' voices, with pause, skip and speed. **Translate page** opens Google Translate's copy in your language, only when asked. **Video speed**: 0.75× to 3×.
+- ✅ **Dark websites** (1.1, Windows): Settings > Appearance; Chromium's automatic dark mode for every page (Preferences `DarkSites`, `ApplyDarkSites`).
+- ✅ **Float videos** (1.1, Windows): Settings > General, off by default; a playing video goes picture in picture when you leave its tab and back when you return (Preferences `FloatVideo`).
 - ✅ **Tab groups**: named, colored, collapsible; members stay adjacent in the strip (`MainWindow.Tabs.cs`, `TabGroup`).
 - ✅ **A group in two places**: a group whose tabs aren't side by side in the strip (a chat's page opened inside it, or chat and pinned tabs left out of the list) shows each part with its own key. Two parts with the group's id made the strip lose one, and closing a tab left copies of tabs on screen, more with each close (`App.tsx` `TabStrip`; tests/desktop/tabclose.py).
 - ✅ **Split view**: two tabs side by side in one window, resizable, swappable; one pair per window (`StartSplit`). Swap sides, 50/50 and Separate tabs are in a split tab's right-click menu.
@@ -90,6 +101,7 @@ Paths: `carbon/` = Windows host (WPF, WebView2), `carbon-ui/src/` = the React in
 
 ## AI chat (bring your own AI)
 
+- ✅ **Study tools** (1.1): quiz, flashcards, study guide and explain simply, from the menu, Ctrl+K, right-click or the side chat's first ideas (`Studies` in `MainWindow.Tools.cs`). A companion writes a ```` ```quiz ```` or ```` ```flashcards ```` JSON block (`StudyCards` in `MainWindow.Ai.cs`) and the chat shows it as a quiz that marks itself or a deck to flip (`study.ts`, `Study.tsx`, `tests/study.test.ts`). "Explain what I missed" asks in the same chat, and a deck copies as tab-separated text for Quizlet and Anki.
 - ✅ **Chat sidebar and chat tabs**: chat beside any page or as its own tab; resizable (`AiSidebar.tsx`, `MainWindow.Ai.cs`).
 - ✅ **One Carbon app tab**: Chat History, a chat, Companions, Skills, Plugins, Files and New Chat change the Carbon tab in view instead of opening tabs. From a web page they go to the Carbon tab used last, or open one. A chat already open in a tab (any window) is focused there. Back and Forward move through the tab's own places; a chat comes back with its AI's page hidden (Show the page). A middle click or Open in new tab gives a chat its own tab. In an incognito window it lists only that window's chats (`IsAppTab`, `Go`, `OpenChat`, `appHome`; `Tabs.swift`; `ChatLink`).
 - ✅ **Claude**: drives the Claude Code CLI headless with whichever login it's set up with: its own sign-in, or an API key, auth token or cloud provider from your environment. Carbon never reads its login (`Agents/AgentAdapter.cs`).

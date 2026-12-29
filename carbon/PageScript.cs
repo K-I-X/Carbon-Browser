@@ -30,17 +30,18 @@ static class PageScript
   return made.RootElement.GetProperty("executionContextId").GetInt64();
  }
  /// The evaluation's reply, or an empty element when the page can't run anything right now.
- public static async Task<JsonElement> EvaluateInOwnWorld(this CoreWebView2 core, string script, bool byValue = true)
+ /// wait: the script gives a promise (with the user's click behind it, for what needs one). It runs once: a page that goes away ends it.
+ public static async Task<JsonElement> EvaluateInOwnWorld(this CoreWebView2 core, string script, bool byValue = true, bool wait = false)
  {
   var world = worlds.GetOrCreateValue(core);
   for (int tries = 0; ; tries++) {
    var made = world.Id ??= NewWorld(core);
    try {
-    using var reply = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Runtime.evaluate", JsonSerializer.Serialize(new { expression = script, returnByValue = byValue, contextId = await made })));
+    using var reply = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Runtime.evaluate", JsonSerializer.Serialize(new { expression = script, returnByValue = byValue, awaitPromise = wait, userGesture = wait, contextId = await made })));
     return reply.RootElement.Clone();
    } catch (Exception ex) when (ex is ArgumentException or COMException) {
     if (world.Id == made) world.Id = null; // a new document: the world went with the old one
-    if (tries > 0) return default;
+    if (tries > 0 || wait) return default;
    }
   }
  }

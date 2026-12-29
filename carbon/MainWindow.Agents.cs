@@ -1580,7 +1580,7 @@ public partial class MainWindow
     var until = DateTime.UtcNow.AddMilliseconds(Math.Clamp(N(args, "timeoutMs", 10000), 100, 30000));
     while (true) {
      if ((await Js(core, WaitJs, q)).ValueKind == JsonValueKind.True) { Did(who, "Waited for the page"); return Reply(new { found = !q.gone, done = q.gone ? "It's gone" : "It's there", url = t.Url }); }
-     if (DateTime.UtcNow >= until) return Reply(new { found = q.gone, done = q.gone ? "Carbon there after waiting" : "Didn't appear in time", url = t.Url });
+     if (DateTime.UtcNow >= until) return Reply(new { found = q.gone, done = q.gone ? "Still there after waiting" : "Didn't appear in time", url = t.Url });
      await Task.Delay(250);
     }
    }

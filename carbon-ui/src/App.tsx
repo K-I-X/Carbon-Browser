@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import { CarbonMark } from "./CarbonMark"
 import type { CSSProperties, ReactNode } from "react"
 import { AnimatePresence, LayoutGroup, motion, MotionConfig, useReducedMotion } from "motion/react"
-import { Bot, Blocks, Cpu, Palette, SlidersHorizontal, Info, Settings, FileText, Flag, Plug, Sparkles, Users, CircleHelp, Bug, PanelLeftClose, PanelRightClose, PanelRightOpen, ArrowUpRight, ChevronDown, Folder, MessageSquare, SquarePen, Sun, Moon, Monitor, type LucideIcon, ArrowLeft, ArrowRight, RotateCw, Plus, X, Minus, Expand, Search, MoreHorizontal, Settings2, Bookmark, Shield, ShieldOff, BookOpen, Download, History, Pin, PinOff, VolumeX, Copy, MoonStar, EyeOff, ExternalLink, Keyboard, LockKeyhole, ChevronRight, Check, Loader2, Trash2, FolderOpen, Globe2, KeyRound, Puzzle, Cookie, ShieldCheck, Pencil, Square, UsersRound, UserX, Gift, Import, Columns2, FolderPlus, FolderMinus, ArrowLeftRight, SeparatorVertical, PanelLeft, Hand, Link2, Camera } from "lucide-react"
+import { Bot, Blocks, Cpu, Palette, SlidersHorizontal, Info, Settings, FileText, Flag, Plug, Sparkles, Users, CircleHelp, Bug, PanelLeftClose, PanelRightClose, PanelRightOpen, ArrowUpRight, ChevronDown, Folder, MessageSquare, SquarePen, Sun, Moon, Monitor, type LucideIcon, ArrowLeft, ArrowRight, RotateCw, Plus, X, Minus, Expand, Search, MoreHorizontal, Settings2, Bookmark, Shield, ShieldOff, BookOpen, Download, History, Pin, PinOff, VolumeX, Copy, MoonStar, EyeOff, ExternalLink, Keyboard, LockKeyhole, ChevronRight, Check, Loader2, Trash2, FolderOpen, Globe2, KeyRound, Puzzle, Cookie, ShieldCheck, Pencil, Square, UsersRound, UserX, Gift, Import, Columns2, FolderPlus, FolderMinus, ArrowLeftRight, SeparatorVertical, PanelLeft, Hand, Link2, Camera, Activity, AppWindow, Calculator, Crop, FastForward, GraduationCap, Highlighter, Languages, Layers, MoonStar as DarkSite, Volume2, Wand2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ApiProviders } from "./ApiProviders"
 import { AiPanel, AiPicker, ChatView, Composer, RunAnnouncer, RunningTasks, TierSettings, chatOf, clock, companionOf, doing, isRunning, since, useSettled, type AiState, type Skill } from "./AiSidebar"
@@ -22,8 +22,8 @@ import { DEFAULT_LOOK } from "./look"
 import { setSounds } from "./sound"
 import { UploadCard, type Upload } from "./UploadCard"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
-import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from "@/components/ui/command"
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuLabel } from "@/components/ui/dropdown-menu"
+import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem, CommandShortcut } from "@/components/ui/command"
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuLabel, DropdownMenuPortal, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu"
 import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut } from "@/components/ui/context-menu"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -36,6 +36,8 @@ import { Toaster } from "@/components/ui/sonner"
 import { toast } from "sonner"
 import { cn, MAC } from "@/lib/utils"
 import "./App.css"
+import "./tools.css"
+import { answer, siteSearch } from "./answers"
 import { homeIdeas, rankSuggestions, type AddressPick, type HomeIdea } from "./suggestions"
 import { BrowserTools } from "./BrowserTools"
 import { SaveLoginBar } from "./Passwords"
@@ -71,7 +73,7 @@ function ExtensionPanel({ panel }: { panel: ExtensionRef }) {
   <div className="ext-panel-slot" ref={slot} />
  </aside>
 }
-type State = { welcome?:boolean; welcomeTalk?:boolean; seenVersion?:string; qaNotes?:Record<string,{announce?:boolean;news?:string[]}>|null; noExtensions?:boolean; noAi?:boolean; sidePanel?:ExtensionRef|null; pinnedExtensions?:ExtensionRef[]; profileName:string; maximized:boolean; loginOffer?:{id:string;origin:string;username:string;password:string;update:boolean}; permission?:{id:string;site:string;kind:string}; update?:{version:string;current:string;ready?:boolean;progress?:number;busy?:boolean;selfUpdate?:boolean;downloading?:boolean}; version?:string; windows?:{id:string;name:string;title:string}[]; secondary?:boolean; incognito?:boolean; agent?:{client:string;pending:boolean;action:string;ask?:string;paused?:boolean;signIn?:string;tab?:string;key?:string;tool?:string;target?:string;since?:string;count?:number;recent?:string[]};working?:string[]; dialog?:{id:string;kind:string;message:string;defaultText:string;site:string}; mcpCommand?:string; activeId: string; dark: boolean; focusMode: boolean; fullScreen:boolean; appFullScreen?:boolean; preferences: { theme: string; search: string; restore: boolean; blocking: boolean; downloads: string; tracking:string; memory:boolean; autofill:boolean; startup:boolean; startupDisabled:boolean; isDefaultBrowser?:boolean; tearOff?:boolean; agents?:boolean; askInChat?:boolean; agentProfile?:string; companionSession?:boolean; tabLayout?:string; chatTitles?:string; sidebarWidth?:number; newTab?:string; interests?:string[]; sounds?:boolean; osSoundsOff?:boolean; drafts?:boolean; autoUpdate?:boolean; fastMode?:boolean }; zoom:number; tabs: Tab[]; history: Visit[]; bookmarks: Visit[]; downloads: DownloadItem[]; canBack: boolean; canForward: boolean; siteBlocking: boolean; chatPage?: { id: string; url: string; title: string; loading: boolean; favicon?: string } | null; groups?: Group[]; split?: { left: string; right: string; ratio: number } | null; picks?: AddressPick[] }
+type State = { welcome?:boolean; welcomeTalk?:boolean; seenVersion?:string; qaNotes?:Record<string,{announce?:boolean;news?:string[]}>|null; noExtensions?:boolean; noAi?:boolean; sidePanel?:ExtensionRef|null; pinnedExtensions?:ExtensionRef[]; profileName:string; maximized:boolean; loginOffer?:{id:string;origin:string;username:string;password:string;update:boolean}; permission?:{id:string;site:string;kind:string}; update?:{version:string;current:string;ready?:boolean;progress?:number;busy?:boolean;selfUpdate?:boolean;downloading?:boolean}; version?:string; windows?:{id:string;name:string;title:string}[]; secondary?:boolean; incognito?:boolean; agent?:{client:string;pending:boolean;action:string;ask?:string;paused?:boolean;signIn?:string;tab?:string;key?:string;tool?:string;target?:string;since?:string;count?:number;recent?:string[]};working?:string[]; dialog?:{id:string;kind:string;message:string;defaultText:string;site:string}; mcpCommand?:string; activeId: string; dark: boolean; focusMode: boolean; fullScreen:boolean; appFullScreen?:boolean; preferences: { theme: string; search: string; restore: boolean; blocking: boolean; downloads: string; tracking:string; memory:boolean; autofill:boolean; startup:boolean; startupDisabled:boolean; isDefaultBrowser?:boolean; tearOff?:boolean; agents?:boolean; askInChat?:boolean; agentProfile?:string; companionSession?:boolean; tabLayout?:string; chatTitles?:string; sidebarWidth?:number; newTab?:string; interests?:string[]; sounds?:boolean; osSoundsOff?:boolean; drafts?:boolean; autoUpdate?:boolean; darkSites?:boolean; floatVideo?:boolean; fastMode?:boolean }; zoom:number; tabs: Tab[]; history: Visit[]; bookmarks: Visit[]; downloads: DownloadItem[]; canBack: boolean; canForward: boolean; siteBlocking: boolean; chatPage?: { id: string; url: string; title: string; loading: boolean; favicon?: string } | null; groups?: Group[]; split?: { left: string; right: string; ratio: number } | null; picks?: AddressPick[] }
 type Bridge = { postMessage: (v: unknown) => void; addEventListener: (name: string, listener: (e: MessageEvent) => void) => void; removeEventListener: (name: string, listener: (e: MessageEvent) => void) => void }
 declare global { interface Window { chrome?: { webview?: Bridge } } }
 // What's waiting to be deleted behind an Undo toast stays out of every list (Undo.tsx).
@@ -96,8 +98,8 @@ const BUG = "https://github.com/K-I-X/Carbon-Browser/issues/new?template=bug_rep
 // Carbon's own pages by address, typed in the address bar: carbon://chats and so on. A home page, a panel, or Help.
 const CARBON_PAGES: [name: string, label: string, home?: HomeView][] = [["new", "New chat", "home"], ["chats", "Chat history", "chats"], ["files", "Files", "library"],
  ["companions", "Companions", "companions"], ["skills", "Skills", "skills"], ["plugins", "Plugins", "plugins"], ["settings", "Settings"], ["history", "History"], ["bookmarks", "Bookmarks"],
- ["downloads", "Downloads"], ["passwords", "Passwords"], ["profiles", "Profiles"], ["import", "Import"], ["extensions", "Extensions"], ["about", "About Carbon"], ["help", "Help"]]
-const CARBON_ALIASES: Record<string, string> = { "chat-history": "chats", "new-chat": "new", home: "new", "skills-and-plugins": "skills", library: "files" }
+ ["downloads", "Downloads"], ["workspaces", "Workspaces"], ["highlights", "Highlights"], ["performance", "Task manager"], ["passwords", "Passwords"], ["profiles", "Profiles"], ["import", "Import"], ["extensions", "Extensions"], ["about", "About Carbon"], ["help", "Help"]]
+const CARBON_ALIASES: Record<string, string> = { "chat-history": "chats", "new-chat": "new", home: "new", "task-manager": "performance", "skills-and-plugins": "skills", library: "files" }
 /// The page a carbon:// address names (any case; spaces read as dashes), "" for an unknown one, undefined for any other address.
 const carbonPage = (url: string) => { const m = /^carbon:\/*(.*?)\/*$/i.exec(url.trim()); if (!m) return undefined; const name = m[1].toLowerCase().replace(/[\s_]+/g, "-"); return CARBON_PAGES.find(p => p[0] === (CARBON_ALIASES[name] ?? name)) ?? null }
 const greeting = () => { const h = new Date().getHours(); return h < 5 ? "Hello, night owl" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening" }
@@ -106,7 +108,7 @@ const host = (url: string) => { try { return new URL(url).hostname.replace(/^www
 export const keys = (k: string) => MAC ? k.replace(/Ctrl Alt/g, "⌥⌘").replace(/Ctrl Shift/g, "⇧⌘").replace(/Ctrl/g, "⌘").replace(/Shift/g, "⇧").replace(/Alt/g, "⌥").replace(/Right/g, "→").replace(/Left/g, "←").replace(/ /g, "") : k
 // Where the Mac menu bar differs from Windows: Control+Tab stays Control, and the rest follow Safari.
 const MAC_KEYS: Record<string, [string, string]> = { "Private tab": ["Private window", "Ctrl Shift N"], "Recent tabs (hold Ctrl)": ["Recent tabs (hold Control)", "⌃Tab"], "Bookmarks": ["Bookmarks", "Ctrl Alt B"], "History": ["History", "Ctrl Y"], "Downloads": ["Downloads", "Ctrl Alt L"], "View page source": ["View page source", "Ctrl Alt U"], "Full screen": ["Full screen", "⌃⌘F"] }
-const shortcuts = [["Go to an address", "Ctrl L"], ["Find a tab", "Ctrl K"], ["Running tasks", "Ctrl Shift K"], ["Stop the AI", "Ctrl ."], ["Approve the card in front of you", "Ctrl Enter"], ["Close a preview", "Esc"], ["New tab", "Ctrl T"], ["Private tab", "Ctrl Shift N"], ["Close tab", "Ctrl W"], ["Reopen tab", "Ctrl Shift T"], ["Recent tabs (hold Ctrl)", "Ctrl Tab"], ["Next / previous tab", "Ctrl Alt Right / Left"], ["Tabs on top / on the side", "Ctrl Shift S"], ["Pin tab", "Ctrl Shift P"], ["Bookmark page", "Ctrl D"], ["Bookmarks", "Ctrl Shift B"], ["History", "Ctrl H"], ["Downloads", "Ctrl J"], ["Find in page", "Ctrl F"], ["Chat with your AI", "Ctrl Shift A"], ["View page source", "Ctrl U"], ["Reader", "Ctrl Shift R"], ["Hide an element", "Ctrl Shift H"], ["Full screen", "F11"], ["Exit full screen", "Esc"], ["Focus mode", "Ctrl Shift F"], ["Settings", "Ctrl ,"]].map(([label, key]) => MAC ? (MAC_KEYS[label] ?? [label, key]).map((v, i) => i ? keys(v) : v) : [label, key])
+const shortcuts = [["Go to an address", "Ctrl L"], ["Find a tab", "Ctrl K"], ["Running tasks", "Ctrl Shift K"], ["Stop the AI", "Ctrl ."], ["Approve the card in front of you", "Ctrl Enter"], ["Close a preview", "Esc"], ["New tab", "Ctrl T"], ["Private tab", "Ctrl Shift N"], ["Close tab", "Ctrl W"], ["Reopen tab", "Ctrl Shift T"], ["Recent tabs (hold Ctrl)", "Ctrl Tab"], ["Next / previous tab", "Ctrl Alt Right / Left"], ["Tabs on top / on the side", "Ctrl Shift S"], ["Pin tab", "Ctrl Shift P"], ["Bookmark page", "Ctrl D"], ["Bookmarks", "Ctrl Shift B"], ["History", "Ctrl H"], ["Downloads", "Ctrl J"], ["Find in page", "Ctrl F"], ["Chat with your AI", "Ctrl Shift A"], ["View page source", "Ctrl U"], ["Reader", "Ctrl Shift R"], ["Hide an element", "Ctrl Shift H"], ["Full screen", "F11"], ["Exit full screen", "Esc"], ["Focus mode", "Ctrl Shift F"], ["Settings", "Ctrl ,"], ...(MAC ? [] : [["Snip a part of the page", "Ctrl Shift X"], ["Read aloud", "Ctrl Shift U"], ["Task manager", "Shift Esc"]])].map(([label, key]) => MAC ? (MAC_KEYS[label] ?? [label, key]).map((v, i) => i ? keys(v) : v) : [label, key])
 
 // After a restart, once: the chats that were working when Carbon closed. Resume all picks up every one but a chat with a
 // step that may not have finished, which is resumed from the chat itself (it checks first and asks again).
@@ -141,10 +143,10 @@ type Finding = [string, string, string, string]
 const SETTINGS_FIND: Finding[] = [
  ["setup", "general", "Run setup again", "welcome first steps start over"], ["talk", "general", "Set me up with your companion", "setup questions layout"],
  ["search", "general", "Search engine", "google bing duckduckgo"], ["default", "general", "Default browser", "open links"], ["startup", "general", "Open Carbon at sign-in", "login start boot"],
- ["restore", "general", "Pick up where you left off", "restore tabs session reopen"], ["drafts", "general", "Save drafts", "draft unsent message prompt restore crash undo"], ["sounds", "general", "Sounds", "audio jingle mute"], ["downloads", "general", "Download folder", "files save location"],
+ ["restore", "general", "Pick up where you left off", "restore tabs session reopen"], ["float", "general", "Float videos", "picture in picture pop out player keep watching"], ["drafts", "general", "Save drafts", "draft unsent message prompt restore crash undo"], ["sounds", "general", "Sounds", "audio jingle mute"], ["downloads", "general", "Download folder", "files save location"],
  ["import", "general", "Import browsing data", "chrome edge firefox brave bookmarks history passwords"], ["export", "general", "Export bookmarks", "backup file"],
  ["profiles", "general", "Profiles", "spaces accounts separate"], ["extensions", "general", "Extensions", "chrome web store add-ons"],
- ["theme", "appearance", "Theme", "dark light black system mode colors"], ["layout", "appearance", "Tab layout", "classic modern side vertical tabs"], ["tearoff", "appearance", "Drag tabs into their own window", "tear off new window"],
+ ["theme", "appearance", "Theme", "dark light black system mode colors"], ["darksites", "appearance", "Dark websites", "force dark mode pages night"], ["layout", "appearance", "Tab layout", "classic modern side vertical tabs"], ["tearoff", "appearance", "Drag tabs into their own window", "tear off new window"],
  ["team", "companions", "Companions", "team add edit hire look"], ["memory", "companions", "What companions remember", "memory forget facts"],
  ["fast", "models", "Fast mode", "speed faster quick replies slow"], ["ai", "models", "Your models", "model settings ai add a model agents more agents opencode qwen copilot deepseek claude chatgpt grok gemini sign in log in effort thinking"], ["titles", "models", "Chat titles", "name rename model first message"], ["apis", "models", "API providers", "api key openai anthropic compatible base url provider price cost spending limit"],
  ["aiAdvanced", "models", "Advanced", "model effort pick by hand override"], ["tiers", "models", "Quick, Everyday and Thorough", "model effort tier mode haiku opus default reset plan"],
@@ -225,6 +227,7 @@ function TabGroupView({ group, tabs, top }: { group: Group; tabs: Tab[]; top: bo
     <div className="group-colors" role="radiogroup" aria-label="Group color">{GROUP_COLORS.map(c => <button key={c} role="radio" aria-checked={group.color === c} aria-label={c} className="group-dot" data-color={c} onClick={() => send("groupSet", { group: group.id, color: c })} />)}</div>
     <ContextMenuItem onSelect={() => send("groupSet", { group: group.id, collapsed: !group.collapsed })}>{group.collapsed ? <ChevronDown /> : <ChevronRight />}{group.collapsed ? "Show its tabs" : "Collapse"}</ContextMenuItem>
     <ContextMenuItem onSelect={() => send("groupUngroup", { group: group.id })}><FolderMinus />Ungroup</ContextMenuItem>
+    {!MAC && <ContextMenuItem onSelect={() => send("workspaceSave", { group: group.id, close: false })}><AppWindow />Save as workspace</ContextMenuItem>}
     <ContextMenuSeparator />
     <ContextMenuItem onSelect={() => send("groupClose", { group: group.id })}><X />Close group</ContextMenuItem>
    </ContextMenuContent></ContextMenu>}
@@ -490,7 +493,10 @@ export default function App() {
   if (pane !== "address") return []
   const q = query.trim(), items: { key: string; icon: React.ReactNode; title: string; sub: string; value?: string; run: () => void }[] = []
   if (/^carbon:/i.test(q)) { const lower = q.toLowerCase(); CARBON_PAGES.filter(p => ("carbon://" + p[0]).startsWith(lower) || lower.startsWith("carbon://" + p[0])).forEach(p => items.push({ key: "carbon." + p[0], icon: <Globe2 size={15} />, title: "carbon://" + p[0], sub: p[1], run: () => go("carbon://" + p[0]) })) }
+  else if (siteSearch(q)) { const to = siteSearch(q)!; items.push({ key: "site", icon: <Search size={15} />, title: to.query, sub: "Search " + to.name, run: () => go(q) }) }
   else if (q && q !== active?.url && !completion) items.push({ key: "go", icon: <Search size={15} />, title: q, sub: /^[^\s]+\.[^\s]+$/.test(q) || /^https?:/.test(q) ? "Go to address" : "Search " + state.preferences.search, run: () => go(q) })
+  const worked = answer(q)
+  if (worked) items.unshift({ key: "answer", icon: <Calculator size={15} />, title: "= " + worked.show, sub: "Copy", run: () => { send("copyText", { text: worked.copy }); close(); toast("Copied " + worked.show) } })
   // Anything that isn't an address can go to the AI as a task.
   if (q && !state.noAi && !/^[^\s]+\.[^\s]+$/.test(q) && !/^[a-z]+:/i.test(q)) items.push({ key: "ai", icon: <Face size={16} />, title: q, sub: "Start a chat", run: () => { send("aiAsk", { text: q }); close() } })
   suggestions.forEach(v => items.push({ key: "s" + v.url, icon: <Globe2 size={15} />, title: v.host, sub: v.bookmark ? v.title + " · Bookmark" : "Visited", value: prettyUrl(v.url), run: () => { learn(v.url); go(v.url) } }))
@@ -545,6 +551,7 @@ export default function App() {
  function open(name: string, value = "") { if (window.chrome?.webview) { send("openPanel", { name, value }); return } setQuery(value); setFilter(""); setDisplayPane(name); setPane(name) }
  function close() { setPane(""); send("panel", { name: "" }) }
  function go(url: string) {
+  url = siteSearch(url)?.url ?? url // "!yt cats"
   const page = carbonPage(url)
   if (page === undefined) { close(); send("navigate", { url }) }
   else if (!page) { close(); toast("Carbon has no page called " + url.trim() + ". Try carbon://chats or carbon://settings.") }
@@ -627,9 +634,31 @@ export default function App() {
  }, [active?.url])
 
  const commandOpen = pane === "tabs"
+ const hasAi = !!ai && !state.noAi
+ const web = /^https?:/.test(active?.url ?? "")
+ // What you can do with the page and with your tabs: in the menu, and by name in Ctrl K. The Mac app has none of these yet.
+ type Tool = { label: string; icon: ReactNode; keys?: string; off?: boolean; run: () => void }
+ const tool = (label: string, Icon: LucideIcon, run: () => void, off = false, keys?: string): Tool => ({ label, icon: <Icon />, run, off, keys })
+ const pageTools: Tool[] = [
+  ...(MAC ? [] : [tool("Snip a part of the page", Crop, () => send("snip"), !web, "Ctrl Shift X"), tool("Read aloud", Volume2, () => send("listen"), !web, "Ctrl Shift U"),
+   tool("Translate page", Languages, () => send("translatePage"), !web), tool("Highlight what's selected", Highlighter, () => send("highlight"), !web || active?.isPrivate), tool("Highlights", Highlighter, () => open("highlights"))]),
+  tool("Save page for offline", Download, () => send("savePage"), !active?.url || active.isPrivate), tool("Screenshot page", Camera, () => send("screenshotPage"), !active?.url)]
+ const studyTools: Tool[] = MAC || !hasAi || state.incognito ? [] : ([["quiz", "Quiz me on this page"], ["flashcards", "Make flashcards"], ["guide", "Make a study guide"], ["simple", "Explain it simply"]] as const)
+  .map(([what, label]) => tool(label, GraduationCap, () => send("askPage", { what }), !web || active?.isPrivate))
+ const tabTools: Tool[] = MAC ? [] : [tool("Workspaces", AppWindow, () => open("workspaces")), tool("Group tabs by site", Wand2, () => send("tidyTabs")), tool("Close duplicate tabs", Layers, () => send("closeDuplicates")), tool("Task manager", Activity, () => open("performance"), false, "Shift Esc")]
+ const speeds = [.75, 1, 1.25, 1.5, 1.75, 2, 3]
+ const commands: Tool[] = [tool("New tab", Plus, () => send("new"), false, "Ctrl T"), tool("New incognito window", LockKeyhole, () => send("incognitoWindow"), false, "Ctrl Shift N"), tool("Reopen closed tab", RotateCw, () => send("reopen"), false, "Ctrl Shift T"),
+  ...studyTools, ...pageTools, tool("Reading mode", BookOpen, () => send("reader"), !web, "Ctrl Shift R"), tool("Picture in picture", ExternalLink, () => send("pictureInPicture"), !web), tool("Hide an element", EyeOff, () => send("hide"), !web, "Ctrl Shift H"),
+  ...(MAC ? [] : speeds.map(rate => tool(`Video speed ${rate}×`, FastForward, () => send("videoSpeed", { rate }), !web))), ...tabTools,
+  ...(MAC ? [] : [tool(state.preferences.darkSites ? "Turn off dark websites" : "Turn on dark websites", DarkSite, () => preference("darkSites", String(!state.preferences.darkSites)))]),
+  tool("Focus mode", Expand, () => send("focus"), false, "Ctrl Shift F"), tool("Tabs on top or on the side", PanelLeft, () => preference("tabLayout", modern ? "Classic" : "Modern"), false, "Ctrl Shift S"),
+  tool("Bookmarks", Bookmark, () => open("bookmarks"), false, "Ctrl Shift B"), tool("History", History, () => open("history"), false, "Ctrl H"), tool("Downloads", Download, () => open("downloads"), false, "Ctrl J"), tool("Passwords", KeyRound, () => open("passwords")),
+  tool("Extensions", Puzzle, () => open("extensions")), tool("Profiles", UsersRound, () => open("profiles")), tool("Settings", Settings2, () => open("settings"), false, "Ctrl ,"), tool("Keyboard shortcuts", Keyboard, () => open("settings", "shortcuts"))]
+ const toolItem = (t: Tool) => <DropdownMenuItem key={t.label} disabled={t.off} onSelect={() => setTimeout(t.run, 0)}>{t.icon}{t.label}{t.keys && <DropdownMenuShortcut>{keys(t.keys)}</DropdownMenuShortcut>}</DropdownMenuItem>
+ const toolMenu = (label: string, icon: ReactNode, body: ReactNode) => <DropdownMenuSub><DropdownMenuSubTrigger className="tool-sub">{icon}{label}</DropdownMenuSubTrigger><DropdownMenuPortal><DropdownMenuSubContent className="w-72">{body}</DropdownMenuSubContent></DropdownMenuPortal></DropdownMenuSub>
  const openAddress = (_el?: Element | null) => { addressRef.current?.focus() }
  const dialogOpen = !!pane && !commandOpen && pane !== "find" && pane !== "address" && pane !== "downloads" && pane !== "recent"
- const title = ({ profiles:"Profiles", import:"Import browsing data", passwords:"Passwords", extensions:"Extensions", cookies:"Cookies", security:"Privacy & security", settings: "Settings", history: "History", bookmarks: "Bookmarks", downloads: "Downloads", site: host(active?.url ?? "") || "Site controls", shortcuts: "Keyboard shortcuts", about: "Carbon" } as Record<string, string>)[displayPane] ?? ""
+ const title = ({ workspaces:"Workspaces", highlights:"Highlights", performance:"Task manager", profiles:"Profiles", import:"Import browsing data", passwords:"Passwords", extensions:"Extensions", cookies:"Cookies", security:"Privacy & security", settings: "Settings", history: "History", bookmarks: "Bookmarks", downloads: "Downloads", site: host(active?.url ?? "") || "Site controls", shortcuts: "Keyboard shortcuts", about: "Carbon" } as Record<string, string>)[displayPane] ?? ""
  const filtered = (displayPane === "bookmarks" ? state.bookmarks : state.history).filter(v => (v.title + v.url).toLowerCase().includes(filter.toLowerCase())).slice(0, 100)
  const windowControls = (
 <div className="window-controls" aria-label="Window controls">
@@ -641,7 +670,6 @@ export default function App() {
  // Hidden until Carbon sends its state, or the stand-in would flash a browser before the welcome. It still renders, so the
  // page's bounds and every other measurement are in place when it shows.
  useLayoutEffect(() => { document.documentElement.classList.toggle("is-waiting", state === initial) }, [state])
- const hasAi = !!ai && !state.noAi
  const pageName = (id: string) => SETTING_PAGES.find(p => p[0] === id)?.[1] ?? ""
  const found = settingsFind.trim() ? [...SETTINGS_FIND, ...shortcuts.map(([label], i): Finding => ["key-" + i, "shortcuts", label, "keyboard key"])].filter(([id, page, label, more]) =>
   (hasAi || !AI_PAGES.includes(page)) && !(id === "talk" && !hasAi) && !(["askInChat", "dev"].includes(id) && !state.preferences.agents) && !(id === "dev" && !state.mcpCommand) && !(["ai", "titles"].includes(id) && !hasAi) &&
@@ -724,7 +752,7 @@ export default function App() {
        <DropdownMenuItem onSelect={() => open("extensions")}><Settings2 />Manage extensions</DropdownMenuItem>
       </DropdownMenuContent></DropdownMenu>}
      <DropdownMenu open={menu} onOpenChange={setMenu}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label="Menu" className="chrome-button expanding-button"><span className="chrome-icon"><MoreHorizontal /></span><span className="chrome-label" aria-hidden="true"><span>Menu</span></span></Button></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={10} className="w-60">
+      <DropdownMenuContent align="end" sideOffset={10} className="w-72">
        <DropdownMenuItem onSelect={() => send("new")}><Plus />New tab<DropdownMenuShortcut>{keys("Ctrl T")}</DropdownMenuShortcut></DropdownMenuItem>
        <DropdownMenuItem onSelect={() => send("incognitoWindow")}><LockKeyhole />New incognito window<DropdownMenuShortcut>Ctrl Shift N</DropdownMenuShortcut></DropdownMenuItem>
        <DropdownMenuItem onSelect={() => send("reopen")}><RotateCw />Reopen closed tab</DropdownMenuItem>
@@ -745,8 +773,11 @@ export default function App() {
        <MenuPanelItem name="find" label="Find in page" icon={<Search />} keys="Ctrl F" />
        <DropdownMenuItem onSelect={()=>send("reader")}><BookOpen/>Reading mode</DropdownMenuItem>
        <DropdownMenuItem onSelect={() => send("pictureInPicture")}><ExternalLink />Picture in picture</DropdownMenuItem>
-       <DropdownMenuItem disabled={!active?.url || active?.isPrivate} onSelect={() => send("savePage")}><Download />Save page for offline</DropdownMenuItem>
-       <DropdownMenuItem disabled={!active?.url} onSelect={() => send("screenshotPage")}><Camera />Screenshot page</DropdownMenuItem>
+       <DropdownMenuSeparator />
+       {toolMenu("Page tools", <Wand2 />, pageTools.map(toolItem))}
+       {studyTools.length > 0 && toolMenu("Study this page", <GraduationCap />, studyTools.map(toolItem))}
+       {!MAC && toolMenu("Video speed", <FastForward />, speeds.map(rate => <DropdownMenuItem key={rate} disabled={!web} onSelect={() => send("videoSpeed", { rate })}>{rate === 1 ? "Normal" : rate + "×"}</DropdownMenuItem>))}
+       {tabTools.length > 0 && toolMenu("Tabs", <Layers />, tabTools.map(toolItem))}
        <DropdownMenuSeparator />
        <DropdownMenuItem onSelect={() => send("fullscreen")}><Expand />Full screen<DropdownMenuShortcut>{MAC ? "⌃⌘F" : "F11"}</DropdownMenuShortcut></DropdownMenuItem>
        <DropdownMenuItem onSelect={() => send("focus")}><Expand />{state.focusMode ? "Leave focus mode" : "Focus mode"}</DropdownMenuItem>
@@ -935,25 +966,29 @@ export default function App() {
   {!state.welcome && !state.secondary && <Tour name={companion?.name ?? "Your companion"} ready={!modal && !!active && active.id !== "empty" && !active.url && !active.chatId && !active.isPrivate && !!ai && !state.noAi} />}
   <Dialog open={commandOpen} onOpenChange={o => { if (!o) close() }}>
    <DialogContent className={"command-dialog"} showCloseButton={false}>
-    <DialogTitle className="sr-only">{displayPane === "tabs" ? "Find a tab" : "Go somewhere"}</DialogTitle>
+    <DialogTitle className="sr-only">{displayPane === "tabs" ? "Find a tab or do something" : "Go somewhere"}</DialogTitle>
     <DialogDescription className="sr-only">Search the web, enter an address, or switch to an open tab.</DialogDescription>
-    <Command shouldFilter={displayPane === "tabs"}>
-     <CommandInput ref={commandRef} placeholder={displayPane === "tabs" ? "Find an open tab…" : "Search or enter an address…"} value={query} onValueChange={v=>{commandChoice.current=false;setQuery(v)}} onKeyDown={e=>{if(e.key==="Tab"&&!e.shiftKey&&displayPane==="address"&&suggestions.length){e.preventDefault();commandChoice.current=false;setQuery(suggestions[0].url);return}if(e.key==="ArrowDown"||e.key==="ArrowUp")commandChoice.current=true;if(e.key==="Enter"&&displayPane==="address"&&query.trim()&&!commandChoice.current){e.preventDefault();e.stopPropagation();go(query)}}} aria-label="Search or enter an address" />
-     <CommandList><CommandEmpty>No matching tabs.</CommandEmpty>
+    <Command shouldFilter={displayPane === "tabs"} filter={(value, search) => { const v = value.toLowerCase(); return search.toLowerCase().split(/\s+/).every(w => v.includes(w)) ? 1 : 0 }}>
+     <CommandInput ref={commandRef} placeholder={displayPane === "tabs" ? "Find a tab, or type what you want to do…" : "Search or enter an address…"} value={query} onValueChange={v=>{commandChoice.current=false;setQuery(v)}} onKeyDown={e=>{if(e.key==="Tab"&&!e.shiftKey&&displayPane==="address"&&suggestions.length){e.preventDefault();commandChoice.current=false;setQuery(suggestions[0].url);return}if(e.key==="ArrowDown"||e.key==="ArrowUp")commandChoice.current=true;if(e.key==="Enter"&&displayPane==="address"&&query.trim()&&!commandChoice.current){e.preventDefault();e.stopPropagation();go(query)}}} aria-label="Search or enter an address" />
+     <CommandList><CommandEmpty>Nothing matches.</CommandEmpty>
       {displayPane === "address" && suggestions.length > 0 && <CommandGroup heading="Suggested sites">{suggestions.map((v, i) => <CommandItem key={v.url} value={"suggestion " + v.url} onSelect={() => go(v.url)} data-suggestion={v.url}><Globe2 /><div className="command-row"><span>{v.host}</span><small>{v.bookmark ? v.title + " · Bookmark" : "Visited site"}</small></div>{i === 0 && <kbd className="ml-auto">Tab</kbd>}</CommandItem>)}</CommandGroup>}
       {displayPane === "address" && query.trim() && <CommandGroup><CommandItem value={query} onSelect={() => go(query)}><Search /><span>{query}</span><kbd className="ml-auto">Enter</kbd></CommandItem></CommandGroup>}
       <CommandGroup heading="Open tabs">{state.tabs.filter(t => displayPane === "tabs" || !query.trim() || (t.title + t.url).toLowerCase().includes(query.trim().toLowerCase())).map(t => <CommandItem key={t.id} value={"tab " + t.title + " " + t.url} onSelect={() => action("select", { id: t.id })}><span className="command-letter">{t.favicon?<img className="tab-favicon" src={t.favicon} alt=""/>:<Globe2 size={14}/>}</span><div className="command-row"><span>{t.title}</span><small>{host(t.url) || "New tab"}</small></div>{t.id === state.activeId && <Check className="ml-auto opacity-50" />}</CommandItem>)}</CommandGroup>
+      {displayPane === "tabs" && <CommandGroup heading="Do something">{commands.filter(c => !c.off).map(c => <CommandItem key={c.label} value={"do " + c.label} onSelect={() => { close(); setTimeout(c.run, 0) }}><span className="command-letter">{c.icon}</span><span>{c.label}</span>{c.keys && <CommandShortcut>{keys(c.keys)}</CommandShortcut>}</CommandItem>)}</CommandGroup>}
+      {displayPane === "tabs" && query.trim() && <>
+       <CommandGroup heading="Bookmarks and history">{[...state.bookmarks, ...state.history].filter((v, i, all) => (v.title + " " + v.url).toLowerCase().includes(query.trim().toLowerCase()) && all.findIndex(o => o.url === v.url) === i).slice(0, 6).map(v => <CommandItem key={v.url} value={"visit " + v.title + " " + v.url} onSelect={() => { close(); send("new", { url: v.url }) }}><span className="command-letter">{v.favicon ? <img className="tab-favicon" src={v.favicon} alt="" /> : <Globe2 size={14} />}</span><div className="command-row"><span>{v.title || host(v.url)}</span><small>{host(v.url)}</small></div></CommandItem>)}</CommandGroup>
+       {hasAi && <CommandGroup forceMount heading="Carbon AI"><CommandItem forceMount value={"ask " + query} onSelect={() => { close(); send("aiAsk", { text: query.trim() }) }}><Face size={18} /><span>{query.trim()}</span><CommandShortcut>Ask</CommandShortcut></CommandItem></CommandGroup>}</>}
 
      </CommandList>
-     <div className="command-footer"><span>{displayPane === "tabs" ? "Open tabs" : state.preferences.search}</span><span><kbd>↑</kbd><kbd>↓</kbd> to choose <kbd>Tab</kbd> to complete <kbd>Esc</kbd> to close</span></div>
+     <div className="command-footer"><span>{displayPane === "tabs" ? "Tabs and commands" : state.preferences.search}</span><span><kbd>↑</kbd><kbd>↓</kbd> to choose <kbd>Tab</kbd> to complete <kbd>Esc</kbd> to close</span></div>
     </Command>
    </DialogContent>
   </Dialog>
 
   <Dialog open={dialogOpen} onOpenChange={o => { if (!o) close() }}>
-   <DialogContent onEscapeKeyDown={e => { if (displayPane === "settings" && settingsFind) { e.preventDefault(); setSettingsFind("") } }} className={cn("app-dialog", displayPane === "settings" && "settings-dialog", ["history", "bookmarks", "cookies", "passwords", "extensions", "downloads", "security", "import", "profiles"].includes(displayPane) && "library-dialog")}>
-    <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{displayPane === "settings" ? "Changes save as you make them." : displayPane === "about" ? "The open-source agent browser, with a free AI built in." : displayPane === "profiles" ? "Separate spaces for your browsing." : displayPane === "import" ? "Import a browser profile or a saved export." : displayPane === "passwords" ? (MAC ? "Your logins, protected on this Mac." : "Your logins, protected on this PC.") : displayPane === "extensions" ? "Add tools to your browser." : displayPane === "cookies" ? "Manage website cookies." : displayPane === "security" ? "Browser protection and site permissions." : displayPane === "site" ? (active?.certificateError ? "The certificate could not be verified. Connection blocked." : active?.secure ? "Connection secured with HTTPS." : active?.loading ? "Checking this connection…" : "This page does not have a verified HTTPS connection.") : displayPane === "history" ? "Your recent visits, kept on this PC." : displayPane === "bookmarks" ? "The pages you want to come back to." : displayPane === "downloads" ? "Files from this session." : "Keep your hands on the keys."}</DialogDescription></DialogHeader>
-    {["passwords","extensions","cookies","security","profiles","import"].includes(displayPane)&&<BrowserTools key={displayPane} pane={displayPane} data={toolData[displayPane]??{}} send={send} url={active?.url??""} tracking={state.preferences.tracking} memory={state.preferences.memory} autofill={state.preferences.autofill}/> }
+   <DialogContent onEscapeKeyDown={e => { if (displayPane === "settings" && settingsFind) { e.preventDefault(); setSettingsFind("") } }} className={cn("app-dialog", displayPane === "settings" && "settings-dialog", ["history", "bookmarks", "cookies", "passwords", "extensions", "downloads", "security", "import", "profiles", "workspaces", "highlights", "performance"].includes(displayPane) && "library-dialog")}>
+    <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{displayPane === "settings" ? "Changes save as you make them." : displayPane === "about" ? "The open-source agent browser, with a free AI built in." : displayPane === "workspaces" ? "Sets of tabs you can close and bring back." : displayPane === "highlights" ? "What you marked on the pages you read, kept on this PC." : displayPane === "performance" ? "What each tab is using right now." : displayPane === "profiles" ? "Separate spaces for your browsing." : displayPane === "import" ? "Import a browser profile or a saved export." : displayPane === "passwords" ? (MAC ? "Your logins, protected on this Mac." : "Your logins, protected on this PC.") : displayPane === "extensions" ? "Add tools to your browser." : displayPane === "cookies" ? "Manage website cookies." : displayPane === "security" ? "Browser protection and site permissions." : displayPane === "site" ? (active?.certificateError ? "The certificate could not be verified. Connection blocked." : active?.secure ? "Connection secured with HTTPS." : active?.loading ? "Checking this connection…" : "This page does not have a verified HTTPS connection.") : displayPane === "history" ? "Your recent visits, kept on this PC." : displayPane === "bookmarks" ? "The pages you want to come back to." : displayPane === "downloads" ? "Files from this session." : "Keep your hands on the keys."}</DialogDescription></DialogHeader>
+    {["passwords","extensions","cookies","security","profiles","import","workspaces","highlights","performance"].includes(displayPane)&&<BrowserTools key={displayPane} pane={displayPane} data={toolData[displayPane]??{}} send={send} url={active?.url??""} tracking={state.preferences.tracking} memory={state.preferences.memory} autofill={state.preferences.autofill}/> }
     {displayPane === "settings" && <div className="set-shell">
      <nav className="set-nav" aria-label="Settings sections">
       <label className="set-search"><Search /><input aria-label="Search settings" placeholder="Search settings" value={settingsFind} onChange={e => setSettingsFind(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && found[0]) jumpTo(found[0]) }} /></label>
@@ -974,6 +1009,7 @@ export default function App() {
         <SetRow id="default" title="Default browser" help={state.preferences.isDefaultBrowser ? "Carbon opens your links." : `Open links from other apps in Carbon. ${MAC ? "macOS" : "Windows"} asks you to confirm.`}>{state.preferences.isDefaultBrowser ? <span className="tool-caption">✓ Default</span> : <Button variant="outline" size="sm" onClick={() => send("defaultBrowser")}>Make default</Button>}</SetRow>
         <SetRow id="startup" title="Open Carbon at sign-in" help={<>{MAC ? "Start with your launch profile when you log in to your Mac." : "Start with your launch profile when you sign in to Windows."}{state.preferences.startupDisabled && <> {MAC ? "It's switched off in Login Items. " : "Windows has disabled this startup entry. "}<Button variant="link" className="h-auto p-0 text-xs" onClick={() => send("startupSettings")}>{MAC ? "Open Login Items" : "Open Windows startup settings"}</Button></>}</>}><Switch aria-label="Open Carbon at sign-in" checked={state.preferences.startup} onCheckedChange={enabled => send("startup", { enabled })} /></SetRow>
         <SetRow id="restore" title="Pick up where you left off" help="Restore tabs when Carbon opens."><Switch aria-label="Restore tabs" checked={state.preferences.restore} onCheckedChange={v => preference("restore", String(v))} /></SetRow>
+        {!MAC && <SetRow id="float" title="Float videos" help="When you leave a tab that's playing a video, it floats in a corner until you come back."><Switch aria-label="Float videos" checked={!!state.preferences.floatVideo} onCheckedChange={v => preference("floatVideo", String(v))} /></SetRow>}
         <SetRow id="drafts" title="Save drafts" help="Keep what you type in a message box until it's sent, even if Carbon closes. Drafts stay on this computer, never for private windows.">
          <Switch aria-label="Save drafts" checked={state.preferences.drafts !== false && !isGone("drafts")} onCheckedChange={v => v ? preference("drafts", "true") : destroy({ key: "drafts", title: "Turn off Save drafts?", action: "Turn off", done: "Save drafts is off",
           body: "Drafts you haven't sent are deleted, and nothing you type is kept until you turn it on again.", run: () => preference("drafts", "false") })} /></SetRow>
@@ -991,6 +1027,7 @@ export default function App() {
        <SetCard title="Theme"><div className="set-pad" id="set-theme"><div className="theme-choices">{["Light", "Dark", "System"].map(theme => <Button key={theme} variant="outline" className={cn("theme-choice", state.preferences.theme === theme && "chosen")} onClick={() => preference("theme", theme)}>
         <div className={cn("theme-preview", theme.toLowerCase())}><i /><span /><b /></div><span>{theme === "Dark" ? "Black" : theme}{state.preferences.theme === theme && <Check />}</span>
        </Button>)}</div></div></SetCard>
+       {!MAC && <SetCard title="Websites"><SetRow id="darksites" title="Dark websites" help="Draws light websites dark, whatever theme Carbon uses. Sites with a dark theme of their own use it."><Switch aria-label="Dark websites" checked={!!state.preferences.darkSites} onCheckedChange={v => preference("darkSites", String(v))} /></SetRow></SetCard>}
        <LookSettings />
        <SetCard title="Tabs">
         <SetRow id="layout" title="Tab layout" help="Classic puts tabs across the top. Modern puts them down the side, with your chats."><Select value={state.preferences.tabLayout ?? "Classic"} onValueChange={v => preference("tabLayout", v)}><SelectTrigger className="w-32" aria-label="Tab layout"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Classic">Classic</SelectItem><SelectItem value="Modern">Modern</SelectItem></SelectContent></Select></SetRow>

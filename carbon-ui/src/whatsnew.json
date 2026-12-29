@@ -1,4 +1,11 @@
 {
+ "1.1.0": { "announce": true, "news": [
+  "Study any page: Carbon AI quizzes you or makes flashcards you can flip through, right in the chat.",
+  "Snip a part of a page (Ctrl Shift X) and ask Carbon AI about it, copy it or save it.",
+  "Do anything from Ctrl K: find a tab, run a command, search your history or ask Carbon AI.",
+  "Workspaces save a set of tabs under a name and bring them all back later.",
+  "Highlight text, listen to a page, translate it, speed up its video and make every website dark."
+ ] },
  "1.0.0": { "announce": false, "news": [
   "Carbon AI is built in: a free AI with no account, ready on the first start.",
   "It understands the page you're on, types into documents for you, and makes Word documents.",

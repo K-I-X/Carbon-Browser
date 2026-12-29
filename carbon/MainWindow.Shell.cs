@@ -271,6 +271,8 @@ public partial class MainWindow
        case "agents":Prefs.AgentsEnabled=value=="true";if(!Prefs.AgentsEnabled){approvedAgents.Clear();Prefs.ApprovedAgents.Clear();AnswerAgent(false);}SaveLater();foreach(var w in Windows)w.ShellPublish();break;
        case "memory":Prefs.MemorySaver=value=="true";foreach(var w in Windows)w.ApplyMemoryPolicy();break;
        case "sounds":Prefs.Sounds=value=="true";foreach(var w in Windows)w.ShellPublish();break;
+       case "darkSites":Prefs.DarkSites=value=="true";foreach(var w in Windows){foreach(var t in w.tabs)if(t.View?.CoreWebView2 is {} darkCore)_=w.ApplyDarkSites(darkCore);w.ShellPublish();}break;
+       case "floatVideo":Prefs.FloatVideo=value=="true";foreach(var w in Windows)w.ShellPublish();break;
        case "fastMode":Prefs.FastMode=value=="true";foreach(var w in Windows)w.ShellPublish();break;
        case "drafts":Prefs.SaveDrafts=value=="true";if(!Prefs.SaveDrafts)DeleteDrafts();foreach(var w in Windows)w.ShellPublish();break;
        case "autoUpdate":Prefs.AutoUpdate=value=="true";if(Prefs.AutoUpdate&&!App.IsQa)_=CheckForUpdate();foreach(var w in Windows)w.ShellPublish();break;
@@ -320,6 +322,7 @@ public partial class MainWindow
      case "reopen":ReopenTab();break;
      case "savePage":_=SavePageOffline();break;
      case "screenshotPage":_=ScreenshotPage();break;
+     case "snip" or "listen" or "highlight" or "videoSpeed" or "translatePage" or "askPage" or "highlightRemove" or "highlightsCopy" or "tidyTabs" or "closeDuplicates" or "workspaceSave" or "workspaceOpen" or "workspaceDelete":await HandlePageTool(op,data);break;
      case "focus":focusMode=!focusMode;ApplyLayout();break;
      case "panel":panel=S("name");break;
      case "drag":ReleaseCapture();SendMessage(new WindowInteropHelper(this).Handle,0xA1,new IntPtr(2),IntPtr.Zero);break;
@@ -369,7 +372,7 @@ public partial class MainWindow
    ShellSend(new{
     kind="state",activeId=active?.Id,sidePanel=SidePanelData(),pinnedExtensions=PinnedExtensionsData(),dark,focusMode,fullScreen=contentFullScreen,appFullScreen=IsFullScreen,panel,profileName=ProfileCatalog.CurrentName(),loginOffer=LoginOfferData(),permission=PermissionData(),update=UpdateData(),incognito,agent=AgentData(),working=AtWork().Select(w=>agentTabs.GetValueOrDefault(w.Key)).Where(id=>id!=null),dialog=PageDialogData(),mcpCommand=Environment.ProcessPath,windows=WindowsData(),secondary,version=CurrentVersion.ToString(3),maximized=WindowState==WindowState.Maximized,zoom=(int)Math.Round((active?.View?.ZoomFactor??1)*100),
     welcome=state.Welcome&&!secondary&&!incognito,welcomeTalk,seenVersion=state.SeenVersion,qaNotes=QaNotes,
-    preferences=new{fastMode=Prefs.FastMode,theme=Prefs.Theme,agentProfile=Prefs.AgentProfile,search=Prefs.SearchEngine,restore=Prefs.RestoreTabs,blocking=Prefs.Blocking,downloads=Prefs.DownloadFolder,tracking=Prefs.Tracking,memory=Prefs.MemorySaver,autofill=Prefs.Autofill,sounds=Prefs.Sounds,osSoundsOff=OsSoundsOff,drafts=Prefs.SaveDrafts,autoUpdate=Prefs.AutoUpdate,startup=StartupRegistration.Enabled,tearOff=Prefs.TabTearOff,agents=Prefs.AgentsEnabled,askInChat=Prefs.AgentsAskInChat,isDefaultBrowser=BrowserRegistration.IsDefault,tabLayout=Prefs.TabLayout,chatTitles=Prefs.ChatTitles,newTab=Prefs.NewTab,interests=Prefs.Interests,sidebarWidth=Prefs.SidebarWidth,startupDisabled=StartupRegistration.DisabledByWindows},
+    preferences=new{fastMode=Prefs.FastMode,darkSites=Prefs.DarkSites,floatVideo=Prefs.FloatVideo,theme=Prefs.Theme,agentProfile=Prefs.AgentProfile,search=Prefs.SearchEngine,restore=Prefs.RestoreTabs,blocking=Prefs.Blocking,downloads=Prefs.DownloadFolder,tracking=Prefs.Tracking,memory=Prefs.MemorySaver,autofill=Prefs.Autofill,sounds=Prefs.Sounds,osSoundsOff=OsSoundsOff,drafts=Prefs.SaveDrafts,autoUpdate=Prefs.AutoUpdate,startup=StartupRegistration.Enabled,tearOff=Prefs.TabTearOff,agents=Prefs.AgentsEnabled,askInChat=Prefs.AgentsAskInChat,isDefaultBrowser=BrowserRegistration.IsDefault,tabLayout=Prefs.TabLayout,chatTitles=Prefs.ChatTitles,newTab=Prefs.NewTab,interests=Prefs.Interests,sidebarWidth=Prefs.SidebarWidth,startupDisabled=StartupRegistration.DisabledByWindows},
     tabs=tabs.Select(t=>new{id=t.Id,group=t.Group,title=t.Title,url=t.Url,pinned=t.Pinned,agent=t.Agent,runChat=t.RunChat,engine=t.Private?null:t.Engine??"Default",driverChat=t.AgentKey is{} k&&runs.ContainsKey(k)?k:null,aiGroup=t.AgentGroup,chatId=t.ChatId,home=t.Home,inChat=t.InChat,isPrivate=t.Private,loading=t.Loading,sleeping=(t.View==null&&t.Url.Length>0)||t.View?.CoreWebView2?.IsSuspended==true,blocked=t.Blocked,muted=t.View?.CoreWebView2?.IsMuted==true,inUse=t.InUse,favicon=t.Favicon,secure=t.Secure,certificateError=t.CertificateError}),
     history=(active?.Private==true&&panel=="address"?Enumerable.Empty<Visit>():state.History).Take(panel is "history" or "address"?2000:100).Select(h=>new{title=h.Title,url=h.Url,at=h.At}),
     groups=state.Groups.Where(g=>tabs.Any(t=>t.Group==g.Id)).Select(g=>new{id=g.Id,name=g.Name,color=g.Color,collapsed=g.Collapsed}),
@@ -388,7 +391,7 @@ public partial class MainWindow
   int request=++panelRequestVersion;
   panel=name;
   if(name!="find")await ShellOverlay(true);
-  if(new[]{"passwords","extensions","cookies","security","profiles","import"}.Contains(name))await PublishBrowserTools(name);
+  if(new[]{"passwords","extensions","cookies","security","profiles","import","workspaces","highlights","performance"}.Contains(name))await PublishBrowserTools(name);
   if(request!=panelRequestVersion||closing)return;
   ShellSend(new{kind="panel",name,value});ShellPublish();shellView?.Focus();
  }

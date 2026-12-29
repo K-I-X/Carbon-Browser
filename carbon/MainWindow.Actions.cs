@@ -180,7 +180,7 @@ public partial class MainWindow
  static bool IsShortcut(Key key, ModifierKeys mods)
  {
   bool ctrl = mods.HasFlag(ModifierKeys.Control), alt = mods.HasFlag(ModifierKeys.Alt), shift = mods.HasFlag(ModifierKeys.Shift);
-  return (key is Key.Escape or Key.F11) || (alt && key is Key.Left or Key.Right) || (ctrl && (key is Key.L or Key.K or Key.T or Key.W or Key.Tab or Key.R or Key.D or Key.H or Key.J or Key.F or Key.OemComma or Key.Add or Key.Subtract or Key.OemPlus or Key.OemMinus or Key.D0 or Key.OemPeriod || shift && key is Key.N or Key.B or Key.P or Key.S or Key.A || key >= Key.D1 && key <= Key.D9));
+  return (key is Key.Escape or Key.F11) || (alt && key is Key.Left or Key.Right) || (ctrl && (key is Key.L or Key.K or Key.T or Key.W or Key.Tab or Key.R or Key.D or Key.H or Key.J or Key.F or Key.OemComma or Key.Add or Key.Subtract or Key.OemPlus or Key.OemMinus or Key.D0 or Key.OemPeriod || shift && key is Key.N or Key.B or Key.P or Key.S or Key.A or Key.X or Key.U || key >= Key.D1 && key <= Key.D9));
  }
  void WindowKeyDown(object s, KeyEventArgs e)
  {
@@ -194,6 +194,7 @@ public partial class MainWindow
  {
   bool ctrl = mods.HasFlag(ModifierKeys.Control), shift = mods.HasFlag(ModifierKeys.Shift), alt = mods.HasFlag(ModifierKeys.Alt);
   if(key==Key.F11){await ToggleFullScreen();return;}
+  if (key == Key.Escape && shift) { ShellOpen("performance"); return; }
   if (key == Key.Escape && recent != null) { await PickRecent(null); return; }
   if (key == Key.Escape) {
    ShellSend(new{kind="escape"});
@@ -229,6 +230,8 @@ public partial class MainWindow
   else if (key == Key.F) ShowFind();
   else if (key == Key.P && shift && active != null) { active.Pinned = !active.Pinned; if (active.Pinned) LeaveGroup(active); RenderTabs(); SaveLater(); }
   else if (key == Key.A && shift) await HandleAi("aiToggle", default);
+  else if (key == Key.X && shift) _ = Snip();
+  else if (key == Key.U && shift) await Listen();
   else if (key == Key.U && active?.Url is { Length: > 0 } source && !source.StartsWith("view-source:")) await NewTab("view-source:" + source, active.Private, false);
   else if (key == Key.OemComma) ShowSettings();
   else if (active?.View is { } v) {

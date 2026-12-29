@@ -37,6 +37,7 @@ public sealed class BrowserTab
  [JsonIgnore] public bool Edited { get; set; } // has typed text: memory saver never unloads it, so nothing is lost
  [JsonIgnore] public bool Media { get; set; } // played sound: memory saver leaves it alone so video/music never breaks
  [JsonIgnore] public bool Reader { get; set; }
+ [JsonIgnore] public bool Floating { get; set; } // its video floats over other windows until you come back (MainWindow.Tools.cs)
  [JsonIgnore] public int Blocked { get; set; }
  [JsonIgnore] public string Navigating { get; set; } = ""; // the address the tab itself is going to: never blocked
  [JsonIgnore] public string? HideScriptId { get; set; }
@@ -116,6 +117,8 @@ public sealed class Preferences
  public bool Autofill { get; set; } = true;
  public bool SaveDrafts { get; set; } = true; // Settings > Save drafts: message boxes keep what's typed until it's sent
  public bool AutoUpdate { get; set; } = true; // Settings > About > Update automatically: off, a new version downloads and installs only when you click Update
+ public bool DarkSites { get; set; } // Settings > Appearance > Dark websites: light sites are drawn dark
+ public bool FloatVideo { get; set; } // Settings > General > Float videos: a playing video floats when you leave its tab
  public bool Sounds { get; set; } = true; // setup, the intro and the look editor; browsing never makes a sound
  public bool RestoreTabs { get; set; } = true;
  public string DownloadFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
@@ -141,6 +144,28 @@ public sealed class TabGroup
  public string Color { get; set; } = "blue";
  public bool Collapsed { get; set; }
 }
+/// A set of tabs kept under a name (MainWindow.Tools.cs).
+public sealed class Workspace
+{
+ public string Id { get; set; } = Guid.NewGuid().ToString("N");
+ public string Name { get; set; } = "";
+ public DateTime Saved { get; set; } = DateTime.Now;
+ public List<Visit> Tabs { get; set; } = [];
+}
+/// What you highlighted on a page: each piece of text, with a little of what's around it to find it again.
+public sealed class HighlightedPage
+{
+ public string Url { get; set; } = "";
+ public string Title { get; set; } = "";
+ public DateTime At { get; set; } = DateTime.Now;
+ public List<Mark> Marks { get; set; } = [];
+}
+public sealed class Mark
+{
+ public string Text { get; set; } = "";
+ public string Before { get; set; } = "";
+ public string After { get; set; } = "";
+}
 public sealed class AddressPick
 {
  public string Typed { get; set; } = "";
@@ -161,6 +186,8 @@ public sealed class SavedState
  public List<TabGroup> Groups { get; set; } = [];
  public List<AddressPick> AddressPicks { get; set; } = []; // what you typed and the site you picked (never private tabs)
  public Dictionary<string, List<string>> Hidden { get; set; } = [];
+ public List<Workspace> Workspaces { get; set; } = [];
+ public List<HighlightedPage> Highlights { get; set; } = []; // never from private tabs
 }
 public sealed class DownloadItem
 {

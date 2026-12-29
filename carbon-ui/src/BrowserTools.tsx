@@ -11,8 +11,9 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 import { DataTools } from "./DataTools"
 import { PasswordsPane, type LoginOffer } from "./Passwords"
 import { destroy, isGone, useGone } from "./Undo"
+import { HighlightsPane, PerformancePane, WorkspacesPane, type ToolPaneData } from "./ToolPanes"
 type Send = (op:string,payload?:Record<string,unknown>)=>void
-export type ToolData={site?:string;origin?:string;states?:Record<string,string>;inUse?:string;off?:string[];external?:{busy:boolean;error:string;done:string;profile:string;blocked?:string;sources:{id:string;name:string}[];preview?:{id:string;name:string;bookmarks:number;history:number;passwords:number;cookies:number;cookiesLocked:boolean;skipped:number;warnings:string[];picked?:boolean;sites?:string[]}};error?:string;vault?:{id:string;origin:string;username:string;weak:boolean;reused:boolean}[];never?:string[];cookies?:{id:string;name:string;domain:string;path:string;secure:boolean;httpOnly:boolean;session:boolean}[];extensions?:{id:string;name:string;enabled:boolean;hasPage:boolean;hasPopup?:boolean;icon?:string|null;}[];candidate?:{name:string;permissions:string[];desktopCompanion?:boolean};permissions?:{origin:string;kind:string;state:string}[];engine?:string;isPrivate?:boolean;profiles?:{id:string;name:string;current:boolean;launch:boolean;permanent:boolean;running:boolean}[];preview?:{id:string;file:string;kind:string;logins:number;bookmarks:number;history:number;tabs:number;skipped:number};offer?:LoginOffer;passwordOptions?:{save:boolean;fill:boolean};downloading?:boolean}
+export type ToolData=ToolPaneData&{site?:string;origin?:string;states?:Record<string,string>;inUse?:string;off?:string[];external?:{busy:boolean;error:string;done:string;profile:string;blocked?:string;sources:{id:string;name:string}[];preview?:{id:string;name:string;bookmarks:number;history:number;passwords:number;cookies:number;cookiesLocked:boolean;skipped:number;warnings:string[];picked?:boolean;sites?:string[]}};error?:string;vault?:{id:string;origin:string;username:string;weak:boolean;reused:boolean}[];never?:string[];cookies?:{id:string;name:string;domain:string;path:string;secure:boolean;httpOnly:boolean;session:boolean}[];extensions?:{id:string;name:string;enabled:boolean;hasPage:boolean;hasPopup?:boolean;icon?:string|null;}[];candidate?:{name:string;permissions:string[];desktopCompanion?:boolean};permissions?:{origin:string;kind:string;state:string}[];engine?:string;isPrivate?:boolean;profiles?:{id:string;name:string;current:boolean;launch:boolean;permanent:boolean;running:boolean}[];preview?:{id:string;file:string;kind:string;logins:number;bookmarks:number;history:number;tabs:number;skipped:number};offer?:LoginOffer;passwordOptions?:{save:boolean;fill:boolean};downloading?:boolean}
 export function BrowserTools({pane,data,send,url,tracking,memory,autofill}:{pane:string;data:ToolData;send:Send;url:string;tracking:string;memory:boolean;autofill:boolean}){
  const [filter,setFilter]=useState("")
  const [confirmation,setConfirmation]=useState<{title:string;body:string;run:()=>void}|null>(null)
@@ -23,6 +24,9 @@ export function BrowserTools({pane,data,send,url,tracking,memory,autofill}:{pane
  return <div className="browser-tools">
   {data.error&&<p className="tool-error" role="alert">{data.error}</p>}
   {(pane==="profiles"||pane==="import")&&<DataTools pane={pane} data={data} send={send}/>}
+  {pane==="workspaces"&&<WorkspacesPane data={data} send={send}/>}
+  {pane==="highlights"&&<HighlightsPane data={data} send={send}/>}
+  {pane==="performance"&&<PerformancePane data={data} send={send}/>}
   {pane==="passwords"&&<PasswordsPane data={data} send={send} ask={ask} url={url}/>}
   {pane==="extensions"&&<>
    <div className="tool-intro"><Puzzle/><p>Open any extension in the Chrome Web Store and press <strong>Add to Carbon</strong> next to the address bar. You review its permissions before it installs.</p></div>

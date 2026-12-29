@@ -173,7 +173,7 @@ public partial class MainWindow : Window
   for (int i = 0; i < keys.Length; i++) Application.Current.Resources[keys[i]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[i]));
   int theme = dark ? 1 : 0;
   DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, 20, ref theme, 4);
-  foreach (var tab in tabs) if (tab.View?.CoreWebView2 is { } core) core.Profile.PreferredColorScheme = dark ? CoreWebView2PreferredColorScheme.Dark : CoreWebView2PreferredColorScheme.Light;
+  foreach (var tab in tabs) if (tab.View?.CoreWebView2 is { } core) _ = ApplyDarkSites(core);
   RenderTabs(); UpdateChrome(); SaveLater();
  }
  void ApplyLayout()
@@ -302,6 +302,8 @@ public partial class MainWindow : Window
   if(active!=tab&&contentFullScreen)await ExitContentFullScreen();
   CloseSheet(false); CancelUpload();
   var pair = tab == splitLeft ? splitRight : tab == splitRight ? splitLeft : null; // switching within a split keeps the other half up
+  if (Prefs.FloatVideo && active is { Closed: false } playing && playing != tab && playing != pair && playing.View?.CoreWebView2 is { IsDocumentPlayingAudio: true }) _ = FloatVideo(playing, true);
+  if (tab.Floating) _ = FloatVideo(tab, false);
   foreach (var t in tabs) if (t.View != null && t != pair) t.View.Visibility = Visibility.Hidden;
   var leaving=active; if(leaving!=null)leaving.LastActive=DateTime.UtcNow;
   active = tab;tab.LastActive=DateTime.UtcNow;
@@ -434,7 +436,7 @@ public partial class MainWindow : Window
    ApplyProtection(core);
    // Setup's first task works on a made-up comparison page that ships with Carbon: an https address agents may open.
    core.SetVirtualHostNameToFolderMapping(SampleHost, Path.Combine(await AppContent.ShellFolder, "sample"), CoreWebView2HostResourceAccessKind.DenyCors);
-   core.Profile.PreferredColorScheme = dark ? CoreWebView2PreferredColorScheme.Dark : CoreWebView2PreferredColorScheme.Light;
+   await ApplyDarkSites(core);
    if (Directory.Exists(Prefs.DownloadFolder)) core.Profile.DefaultDownloadFolderPath = Prefs.DownloadFolder;
    // Black while a page loads (no white flash in the dark theme), then the normal canvas: white unless the page asks for dark, as in Edge.
    core.DOMContentLoaded += (_, _) => view.DefaultBackgroundColor = System.Drawing.Color.White;
@@ -523,6 +525,7 @@ public partial class MainWindow : Window
     state.History.Insert(0, new Visit { Title = tab.Title, Url = tab.Url });
     if (state.History.Count > 2000) state.History.RemoveRange(2000, state.History.Count - 2000);
     SaveLater();
+    if (state.Highlights.Count > 0 && state.Highlights.Any(p => p.Url == PageKey(tab.Url))) _ = PaintHighlights(tab);
    }
    if(showError){
     // Show a full-page error for this cause; keep the address on the page that failed.

@@ -26,6 +26,16 @@ Carbon isn't code-signed yet, so Windows SmartScreen may warn about an unknown p
 - **Streams as it writes.** Replies start right away.
 - **Use another AI too.** Claude, ChatGPT, Grok, Gemini, OpenCode and any OpenAI- or Claude-compatible API work as well (from Still).
 
+### New in 1.1: study and page tools
+- **Quizzes and flashcards.** Right-click a page and choose *Study with Carbon AI*. The quiz marks itself and explains what you missed, and the flashcards copy straight into Quizlet or Anki.
+- **Snip and ask.** Press Ctrl+Shift+X, drag over a problem or a picture, then ask Carbon AI about it, copy it or save it.
+- **Highlighter.** Select text, right-click, *Highlight*. It's still marked when you come back, and *Highlights* lists everything you marked.
+- **Read aloud, translate, video speed.** Ctrl+Shift+U reads a page out loud with Windows' own voices. The menu translates a page with Google Translate and plays videos from 0.75× to 3×.
+- **Ctrl+K does everything.** Find a tab, run any command, search bookmarks and history, or ask Carbon AI.
+- **A smarter address bar.** Type `15% of 80` or `5 km in miles` for the answer, or `!yt lofi` to search YouTube directly (`!w` Wikipedia, `!s` Google Scholar, `!gh` GitHub and more).
+- **Tidy tabs.** Save a set of tabs as a *workspace* and bring it back later, group tabs by site, and close duplicates.
+- **Task manager** (Shift+Esc) shows what each tab uses. **Dark websites** and **Float videos** are in Settings.
+
 ### Signal Run, when you're offline
 The "You're offline" page has a game. Carby, a little carbon ring, runs through the dead zone: jump the static, duck dropped packets, double-jump firewalls and clear the gaps. It has electron combos, close calls, boosts and magnets, three new missions every day, skins you unlock, and a flag where your best run ended. The page also lists the pages you saved for offline reading, and says when you're back online.
 

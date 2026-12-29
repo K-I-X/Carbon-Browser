@@ -1,0 +1,63 @@
+# Runs Carbon itself on Windows: builds the test (QA) version and drives it with the scripts in tests/desktop. Nothing here
+# is published. Pictures of what the tools suite saw are in the run's files and, small, at the end of its log.
+name: Desktop check
+
+on:
+  push:
+    branches: [main]
+    paths: ["carbon/**", "tests/desktop/**", ".github/workflows/desktop-check.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish carbon/Carbon.csproj -c Release -r win-x64 --self-contained true -p:CarbonQa=true -p:DebugType=None -o artifacts/Carbon-QA -nologo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Carbon-QA
+          path: artifacts/Carbon-QA
+          retention-days: 3
+  suite:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        suites: ["tools --ai", "carbonpages whatsnew settings", "tabs tabstrip tabclose tabkeep"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Carbon-QA
+          path: artifacts/Carbon-QA
+      - run: python -m pip install --quiet pillow
+      - name: Run
+        shell: pwsh
+        env:
+          SUITES: ${{ matrix.suites }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          $words = $env:SUITES -split ' '; $options = @($words | Where-Object { $_ -like '--*' }); $failed = @()
+          foreach ($suite in $words | Where-Object { $_ -notlike '--*' }) {
+            Write-Host "== $suite"
+            python "tests/desktop/$suite.py" artifacts/Carbon-QA/Carbon.exe @options
+            if ($LASTEXITCODE) { $failed += $suite }
+          }
+          if ($failed) { throw "Failed: $($failed -join ', ')" }
+      - name: Pictures
+        if: always() && startsWith(matrix.suites, 'tools')
+        run: |
+          python -c "import base64, io, pathlib; from PIL import Image; [(lambda i, b: (i.thumbnail((900, 600)), i.save(b, 'JPEG', quality=55), print('SHOT', f.stem, base64.b64encode(b.getvalue()).decode())))(Image.open(f).convert('RGB'), io.BytesIO()) for f in sorted(pathlib.Path('artifacts/screens').glob('tools-*.png'))]"

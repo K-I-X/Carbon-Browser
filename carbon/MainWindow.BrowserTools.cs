@@ -61,6 +61,9 @@ public partial class MainWindow
    if(name=="passwords")data=PasswordsData();
    if(name=="profiles")data=ProfileData();
    if(name=="site")data=await SitePermissionData();
+   if(name=="workspaces")data=WorkspacesData();
+   if(name=="highlights")data=HighlightsData();
+   if(name=="performance")data=await PerformanceData();
    if(name=="import"){DiscoverExternalProfiles();data=ImportData();}
    if(name=="cookies"){
     var core=active?.View?.CoreWebView2??await ManagementCore();var manager=core.CookieManager;

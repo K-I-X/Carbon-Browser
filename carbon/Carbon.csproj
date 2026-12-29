@@ -5,7 +5,7 @@
   <Authors>Carbon</Authors><Product>Carbon</Product>
   <DefineConstants Condition="'$(CarbonQa)' == 'true'">$(DefineConstants);CARBON_QA</DefineConstants>
   <Deterministic>true</Deterministic>
-  <Version>1.0.0</Version>
+  <Version>1.1.0</Version>
   <CarbonBuild Condition="'$(CarbonBuild)' == ''">0</CarbonBuild>
   <RuntimeIdentifier>win-x64</RuntimeIdentifier><SelfContained>true</SelfContained>
   <PublishSingleFile>true</PublishSingleFile><IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
@@ -16,7 +16,7 @@
  <ItemGroup>
   <AssemblyMetadata Include="CarbonBuild" Value="$(CarbonBuild)" />
   <EmbeddedResource Include="Shell\**\*" LogicalName="Carbon.Content.Shell/%(RecursiveDir)%(Filename)%(Extension)" />
-  <EmbeddedResource Include="Assets\Readability.js;Assets\LoginObserver.js;Assets\offline-game.js;Assets\setup.md;Assets\make.md" LogicalName="Carbon.Content.Assets/%(Filename)%(Extension)" />
+  <EmbeddedResource Include="Assets\Readability.js;Assets\LoginObserver.js;Assets\offline-game.js;Assets\page-tools.js;Assets\setup.md;Assets\make.md" LogicalName="Carbon.Content.Assets/%(Filename)%(Extension)" />
   <EmbeddedResource Include="Assets\roles\**\*.md" LogicalName="Carbon.Content.Assets/roles/%(RecursiveDir)%(Filename)%(Extension)" />
   <EmbeddedResource Include="Assets\skills\*.md" LogicalName="Carbon.Content.Assets/skills/%(Filename)%(Extension)" />
   <Content Include="Assets\carbon.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />

@@ -290,7 +290,7 @@ static partial class AdBlock
       video.muted = true;
       if (isFinite(video.duration) && video.duration > 0) video.currentTime = Math.max(0, video.duration - 0.05);
       try { video.playbackRate = 16; } catch (e) { }
-     } else if (video && muted !== null) { video.muted = muted; muted = null; if (video.playbackRate === 16) video.playbackRate = 1; }
+     } else if (video && muted !== null) { video.muted = muted; muted = null; if (video.playbackRate === 16) video.playbackRate = video.defaultPlaybackRate || 1; }
      document.querySelectorAll('.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad button, .ytp-ad-overlay-close-button').forEach(b => b.click());
     };
     new MutationObserver(skip).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });

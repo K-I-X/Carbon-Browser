@@ -31,21 +31,28 @@ public partial class MainWindow
    string quote = sel.Length > 2000 ? sel[..2000] + "…" : sel;
    var asks = new List<(string Label, string Prompt)>();
    if (sel.Length > 0) {
-    asks.Add(("Explain with Carbon AI", "Explain this simply, from the page I'm on:\n\n> " + quote.ReplaceLineEndings("\n> ")));
-    asks.Add(("Answer with Carbon AI", "Answer this question from the page I'm on, and show how you got it:\n\n> " + quote.ReplaceLineEndings("\n> ")));
+    asks.Add(("Explain with Carbon AI", "Explain this simply, from the page I'm on:\n\n" + Quote(quote)));
+    asks.Add(("Answer with Carbon AI", "Answer this question from the page I'm on, and show how you got it:\n\n" + Quote(quote)));
    }
    if (at.IsEditable) asks.Add(("Write here with Carbon AI", "Write what belongs in the box my cursor is in on this page, and type it there."));
    if (sel.Length == 0 && !at.IsEditable) asks.Add(("Summarize page with Carbon AI", "Summarize this page: the main points in a few bullets."));
    int place = 0;
-   foreach (var (label, prompt) in asks) {
+   Microsoft.Web.WebView2.Core.CoreWebView2ContextMenuItem Item(string label, Func<Task> run)
+   {
     var item = core.Environment.CreateContextMenuItem(label, null, Microsoft.Web.WebView2.Core.CoreWebView2ContextMenuItemKind.Command);
-    item.CustomItemSelected += (_, _) => Dispatcher.BeginInvoke(async () => {
-     if (active != tab) return; // shortcut: asks about the tab on screen, which is the one right-clicked
-     aiOpen = true; aiError = ""; aiChat = null;
-     _ = CheckAis(); PublishAi(); // the side chat opens at once
-     await RunAi(null, prompt);
-    });
-    e.MenuItems.Insert(place++, item);
+    item.CustomItemSelected += (_, _) => Dispatcher.BeginInvoke(async () => { if (active == tab) await run(); }); // shortcut: about the tab on screen, which is the one right-clicked
+    return item;
+   }
+   foreach (var (label, prompt) in asks) e.MenuItems.Insert(place++, Item(label, () => AskBeside(prompt)));
+   if (sel.Length > 0 && !at.IsEditable) e.MenuItems.Insert(place++, Item("Highlight", () => HighlightSelection(tab, core)));
+   if (!at.IsEditable) {
+    if (sel.Length == 0) {
+     var study = core.Environment.CreateContextMenuItem("Study with Carbon AI", null, Microsoft.Web.WebView2.Core.CoreWebView2ContextMenuItemKind.Submenu);
+     foreach (var s in Studies) study.Children.Add(Item(s.Label, () => AskBeside(s.Prompt)));
+     e.MenuItems.Insert(place++, study);
+     e.MenuItems.Insert(place++, Item("Snip and ask", Snip));
+    }
+    e.MenuItems.Insert(place++, Item("Read aloud", Listen));
    }
    if (place > 0) e.MenuItems.Insert(place, core.Environment.CreateContextMenuItem("", null, Microsoft.Web.WebView2.Core.CoreWebView2ContextMenuItemKind.Separator));
   };
