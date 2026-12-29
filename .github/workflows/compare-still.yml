@@ -1,5 +1,5 @@
 # One-off: runs the older desktop suites on Carbon and on the Still version it came from, to tell a bug Carbon added from a
-# check that can't pass on a build machine. Removed again before the release.
+# check that can't pass on a build machine. Removed again before the release (run 3).
 name: Compare with Still
 
 on:

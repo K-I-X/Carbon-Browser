@@ -90,7 +90,7 @@ def main():
         "Preferences": {"AgentsEnabled": True, "Companions": CREW, "AiHarness": "gone"}}))
     p = launch(EXE, PROFILE)
     try:
-        until(lambda: "A little less work" in (js(p, "document.querySelector('.ob-talk')?.innerText ?? ''") or ""), 20)
+        until(lambda: "Less busywork" in (js(p, "document.querySelector('.ob-talk')?.innerText ?? ''") or ""), 20)
         time.sleep(2.5)
         click(p, ".ob-next")
         check(until(lambda: js(p, "Number(document.querySelector('.ob-dots')?.getAttribute('aria-valuenow') ?? 0)") == 2, 6), "Setup reaches Connect")
