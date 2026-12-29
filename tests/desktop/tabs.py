@@ -187,7 +187,7 @@ def app_tab():
     wait(lambda: click('[role=menuitem]', 'Open in new tab'))
     check(settled(lambda: len(tabs_now()) == count + 2) and any(t.get('ChatId') == 'chat3' for t in tabs_now()), "The menu's Open in new tab opens a chat in a tab of its own")
     send('select', id=app); at('home:chats')
-    click('.history-open', 'Chat 2')
+    settled(lambda: click('.history-open', 'Chat 2'), 10)
     own = next(t['Id'] for t in tabs_now() if t.get('ChatId') == 'chat2')
     check(settled(lambda: rpc()['activeId'] == own) and len(tabs_now()) == count + 2 and spot_of(next(t for t in tabs_now() if t['Id'] == app)) == 'home:chats',
           'Opening a chat that has its own tab goes to that tab, and the Carbon tab stays where it was')
@@ -211,7 +211,7 @@ def app_tab():
     running = active_tab().get('ChatId')
     check(pid and running, f'A chat started from the home runs in the Carbon tab ({running})')
     send('appHome', view='chats'); at('home:chats')
-    click('.history-open', 'Chat 1'); at('chat:chat1')
+    settled(lambda: click('.history-open', 'Chat 1'), 10); at('chat:chat1')
     send('back'); at('home:chats'); send('back')
     check(at('chat:' + str(running)) and qa.alive(pid), 'Opening other chats in place and coming back leaves the running chat running')
     send('aiStop', id=running)
