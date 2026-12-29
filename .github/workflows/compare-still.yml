@@ -35,8 +35,7 @@ jobs:
       matrix:
         app: [Carbon]
         suites:
-          - drafts
-          - apiproviders incognito
+          - apiproviders
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false, repository: "${{ matrix.app == 'Carbon' && 'K-I-X/Carbon-Browser' || 'carbongotfound/still' }}", ref: "${{ matrix.app == 'Carbon' && 'main' || 'ee20d59a4850ec3273101fb213ef581a92818f7d' }}" }

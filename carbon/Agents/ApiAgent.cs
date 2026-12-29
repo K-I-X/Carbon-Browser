@@ -151,6 +151,7 @@ public sealed class ApiRun : AgentRun
  // A key never reaches an error, a log or the chat, even when a provider repeats it back.
  string Plain(string text) => ApiKeyStore.Read(p.Id) is { Length: > 0 } key ? text.Replace(key, "(key)") : text;
 
+ DateTime? limited; // set once this turn has waited out a rate limit twice: when to try again
  async Task Turn()
  {
   string key = ApiKeyStore.Read(p.Id) ?? (p.NoKey ? "" : throw new ApiFailure("needs a key. Add one in Settings → Models."));
@@ -186,6 +187,7 @@ public sealed class ApiRun : AgentRun
      // Busy (overloaded) or out of its quota: the next of the provider's models answers instead, and the chat says so.
      tried.Add(model);
      string? next = p.Models.Select(m => m.Id).FirstOrDefault(m => !tried.Contains(m));
+     if (next == null && limited is { } until) throw new ApiFailure($"is still limiting requests. Try again after {until:t}.");
      if (next == null) throw new ApiFailure("is very busy right now, or its free use for today is used up. Try again in a few minutes.");
      Say(new AgentEvent.Note($"{model} was busy, so {next} is answering."));
      model = next; step--; continue;
@@ -307,7 +309,7 @@ public sealed class ApiRun : AgentRun
    }
    if (status == HttpStatusCode.TooManyRequests) {
     var at = DateTime.Now + wait;
-    if (tries == 2) throw p.Models.Count > 1 ? new ApiFailure("busy") : new ApiFailure($"is still limiting requests. Try again after {at:t}.");
+    if (tries == 2 || limited != null) { limited = at; throw new ApiFailure("busy"); } // waited enough: any other model gets one try, with no waits of its own
     Say(new AgentEvent.Note($"{p.Name} is limiting requests. Trying again at {at:t}."));
     await Task.Delay(wait, stop.Token);
     continue;
@@ -475,6 +477,7 @@ public sealed class ApiRun : AgentRun
    catch (ApiFailure f) {
     checks.Add(f.Message switch {
      "model" => ("Model", false, $"{p.Name} doesn't offer {model}. Pick one it offers."),
+     "busy" => ("Model", false, $"{p.Name} is very busy or limiting requests right now. Try again in a few minutes."),
      var m when m.StartsWith("Key not accepted", StringComparison.Ordinal) => ("Key", false, refused),
      var m => ("Streaming", false, $"The request failed: {m}"),
     });
