@@ -42,7 +42,7 @@ export function takeDrafts(data: Record<string, Draft>) {
  for (const [k, d] of Object.entries(data ?? {})) if (d && typeof d.text === "string") kept.set(k, d)
  try {
   for (const k of Object.keys(localStorage)) if (k.startsWith("carbon.draft.")) {
-   const key = k.slice(12), raw = localStorage.getItem(k) ?? ""
+   const key = k.slice("carbon.draft.".length), raw = localStorage.getItem(k) ?? ""
    localStorage.removeItem(k)
    if (kept.has(key) || !saving || privateWindow) continue
    let d: Draft = { text: raw }

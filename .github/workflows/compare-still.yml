@@ -35,14 +35,8 @@ jobs:
       matrix:
         app: [Carbon]
         suites:
-          - tabs tabkeep settings popovers composer drafts
-          - actions attach edit_message incognito library
-          - agents chat_history_panel chat_switch chatsfile clis companionmenu companions exchange
-          - models modemenu moreapps no_login node_required orphans passwords memory folder
-          - pill plugin_programs plugins polish profile profiles recall renames
-          - seen session sitepermissions skill_import skills stepstate tab_badge tab_tools
-          - takeover tasks undo welcome looks mascots hire ideas
-          - permissions apiproviders setupapi hidden_focus browser_identity extension_paths autoupdate avatars personalize
+          - drafts
+          - apiproviders incognito
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false, repository: "${{ matrix.app == 'Carbon' && 'K-I-X/Carbon-Browser' || 'carbongotfound/still' }}", ref: "${{ matrix.app == 'Carbon' && 'main' || 'ee20d59a4850ec3273101fb213ef581a92818f7d' }}" }

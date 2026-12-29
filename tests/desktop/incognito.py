@@ -257,7 +257,7 @@ def main():
 
         # The chat says what still leaves the machine, and keeps no draft on disk.
         note = until(lambda: window(p, w, "shellEval", script="document.querySelector('.chat-incognito')?.innerText"), 10) or ""
-        check("keeps nothing" in note and "carbon get what's sent to them" in note and "own record" in note, "The chat says what Carbon keeps and what the AI and sites still get")
+        check("keeps nothing" in note and "still get what's sent to them" in note and "own record" in note, "The chat says what Carbon keeps and what the AI and sites still get")
         check(not window(p, w, "shellEval", script="!!document.querySelector('.chat-memory')"), "and has no Don't remember switch")
         window(p, w, "capture", name="incognito-chat.png")
         box = "[aria-label=Message]"

@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suites: ["tools --ai", "carbonpages whatsnew settings", "tabs tabstrip tabclose tabkeep"]
+        suites: ["tools --ai", "carbonpages whatsnew settings", "tabs tabstrip tabclose tabkeep", "attach edit_message chat_switch incognito exchange"]
     steps:
       - uses: actions/checkout@v4
         with:

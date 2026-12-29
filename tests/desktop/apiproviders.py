@@ -197,7 +197,7 @@ def main():
         started = time.monotonic()
         t = ask(p, "RATE limited", 60, until_text="is limiting requests") or ""
         check("is limiting requests. Trying again at" in t, "A rate limit says when it will try again")
-        t = until(lambda: (x := text(p)) and "carbon limiting requests" in x and x, 40) or ""
+        t = until(lambda: (x := text(p)) and "still limiting requests" in x and x, 40) or ""
         check("Try again after" in t and time.monotonic() - started >= 13, "After two waits it stops and says when to try (%.0fs)" % (time.monotonic() - started))
         idle(p)
 
@@ -218,8 +218,8 @@ def main():
         time.sleep(1)
         send(p, "aiModel", harness=pid, model="gone-model", effort="")
         until(lambda: prefs().get("AiModels", {}).get(pid) == "gone-model", 10)
-        t = ask(p, "hello again", until_text="so this ran on fake-small") or ""
-        check("gone-model isn't available at Fake OpenAI, so this ran on fake-small" in t, "A model the provider doesn't have falls back to its first, saying so")
+        t = ask(p, "hello again", until_text="so fake-small is answering") or ""
+        check("gone-model isn't available at Fake OpenAI, so fake-small is answering" in t, "A model the provider doesn't have falls back to its first, saying so")
         idle(p)
         send(p, "aiModel", harness=pid, model="", effort="")
         send(p, "aiAdvanced", on=False)
@@ -319,7 +319,7 @@ def main():
               "An incognito API chat writes no transcript")
         check("Secret plans one" in second.get("user", ""), "Its next turn brings the chat so far instead")
         note = rpc(p, "shellEval", window=wid, script="document.querySelector('.chat-incognito')?.innerText") or ""
-        check("Carbon writes none of it to disk" in note and "carbon get what's sent to them" in note, "Its note says the provider still gets what's sent")
+        check("Carbon writes none of it to disk" in note and "still get what's sent to them" in note, "Its note says the provider still gets what's sent")
         post("closeWindow")
 
         # Keys stay out of every file, and removing one deletes it.
