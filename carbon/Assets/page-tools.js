@@ -182,7 +182,7 @@ globalThis.carbonTools ??= (() => {
  const float = async on => {
   if (!on) { if (floated && document.pictureInPictureElement === floated) await document.exitPictureInPicture(); floated = undefined; return "back"; }
   if (document.pictureInPictureElement) return "already";
-  const video = [...document.querySelectorAll("video")].filter(v => !v.paused && !v.ended && v.readyState > 2 && !v.disablePictureInPicture).sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
+  const video = [...document.querySelectorAll("video")].filter(v => !v.muted && v.volume && !v.paused && !v.ended && v.readyState > 2 && !v.disablePictureInPicture).sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
   if (!video) return "none";
   await video.requestPictureInPicture(); floated = video;
   return "floating";

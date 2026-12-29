@@ -60,8 +60,8 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 port = server.server_address[1]
 A, B = f"http://127.0.0.1:{port}/", f"http://localhost:{port}/"
 profile = RUN / "profile"; profile.mkdir(parents=True)
-downloads = RUN / "downloads"
-(profile / "state.json").write_text(json.dumps({"UiVersion": 6, "Welcome": False, "Preferences": {"Theme": "Light", "Width": 1280, "Height": 800, "DownloadFolder": str(downloads)},
+downloads = profile / "Downloads"  # where a test build always saves
+(profile / "state.json").write_text(json.dumps({"UiVersion": 6, "Welcome": False, "Preferences": {"Theme": "Light", "Width": 1280, "Height": 800},
     "Tabs": [{"Id": "one", "Title": "One", "Url": A + "one"}], "ActiveId": "one"}))
 p = launch(EXE, profile)
 state = lambda: rpc(p)
@@ -133,7 +133,7 @@ def highlighter():
     send(p, "highlight")
     kept = until(lambda: [m["Text"] for h in saved().get("Highlights", []) for m in h["Marks"]], 10)
     check(kept == [text], "a highlight is kept", (kept, text))
-    painted = lambda: any(pixel[0] > 200 and pixel[1] > 170 and pixel[2] < 170 for _, pixel in (picture().crop((0, 90, 700, 250)).getcolors(200000) or []))
+    painted = lambda: any(all(abs(a - b) < 4 for a, b in zip(pixel, (255, 224, 102))) for _, pixel in (picture().crop((0, 90, 700, 250)).getcolors(200000) or []))
     page("getSelection().removeAllRanges(), 1")
     check(until(painted, 6), "it's painted on the page")
     page("location.reload(), 1"); time.sleep(1.5)
@@ -219,7 +219,9 @@ def floating():
     print("  floating video, away:", rpc(p, "evalTab", id=home, script=where), flush=True)
     send(p, "select", id=home); time.sleep(2)
     print("  floating video, back:", rpc(p, "evalTab", id=home, script=where), flush=True)
-    clicked("v.pause()")
+    send(p, "pictureInPicture"); time.sleep(1.5)
+    print("  the menu's Picture in picture:", rpc(p, "evalTab", id=home, script=where), toasts(), flush=True)
+    clicked("document.exitPictureInPicture().catch(() => 0).then(() => v.pause())")
 
 
 def study():

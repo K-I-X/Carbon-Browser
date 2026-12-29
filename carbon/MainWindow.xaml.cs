@@ -302,7 +302,7 @@ public partial class MainWindow : Window
   if(active!=tab&&contentFullScreen)await ExitContentFullScreen();
   CloseSheet(false); CancelUpload();
   var pair = tab == splitLeft ? splitRight : tab == splitRight ? splitLeft : null; // switching within a split keeps the other half up
-  if (Prefs.FloatVideo && active is { Closed: false } playing && playing != tab && playing != pair && playing.View?.CoreWebView2 is { IsDocumentPlayingAudio: true }) _ = FloatVideo(playing, true);
+  if (Prefs.FloatVideo && active is { Closed: false } playing && playing != tab && playing != pair) _ = FloatVideo(playing, true);
   if (tab.Floating) _ = FloatVideo(tab, false);
   foreach (var t in tabs) if (t.View != null && t != pair) t.View.Visibility = Visibility.Hidden;
   var leaving=active; if(leaving!=null)leaving.LastActive=DateTime.UtcNow;
