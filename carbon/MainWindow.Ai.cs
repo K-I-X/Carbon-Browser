@@ -555,7 +555,7 @@ public partial class MainWindow
   model = Prefs.AiModels.GetValueOrDefault(on, ""), effort = Prefs.AiEfforts.GetValueOrDefault(on, ""),
   usage = aiUsage.GetValueOrDefault(on, ""), @checked = aiChecked, node = HasNode(),
   harnesses = AiClis.Select(c => new { id = c.Id, name = c.Name, app = c.App, maker = c.Maker, installed = FindCli(c.Command) != null, status = aiStatus.GetValueOrDefault(c.Id, ""), installer = c.Installer, installCommand = c.InstallCommand, site = c.Site, secondary = c.Secondary, compatible = c.Compatible, forgets = c.Forgets, gaps = c.Gaps, terminalSignIn = c.TerminalSignIn, api = c is ApiAdapter, free = c is CarbonAiAdapter, progress = c is CarbonAiAdapter ? CarbonAi.Progress : "", billing = c.Billing }),
-  setup = new { line = aiSetupLine }, pending = aiPending.Length > 0,
+  setup = new { line = aiSetupLine }, pending = aiPending.Text.Length > 0,
   chatId = shown?.Id, chatHarness = shown?.Harness, chatCompanion = shown?.Companion, chatFolder = shown == null ? null : FolderOf(shown), nextFolder,
   messagesFrom = Math.Max(0, (shown?.Messages.Count ?? 0) - 300), // where the last 300 start: the interface keys its rows by it, so a long chat doesn't redraw every row on each step
   messages = (shown?.Messages ?? []).TakeLast(300).Select(m => new { role = m.Role, text = m.Text, who = m.Who, to = m.To, status = m.Status, reply = m.Reply, chat = m.Chat, title = m.Title, answer = m.Answer, took = m.Took, model = m.Model, effort = m.Effort, files = m.Files?.Select(f => new { id = f.Id, name = f.Name, size = f.Size }) }),
@@ -1220,7 +1220,8 @@ public partial class MainWindow
   if (chat.Ephemeral) CompanionMemory.Incognito.Add(chat.Id); // its stores refuse anything from it, whatever asks
   if (chat.Ephemeral && OwnerOf(chat) != this) { if (OwnerOf(chat) is { closing: false } owner) await owner.RunAi(chat, text, shown, into, companion, noMemory, asker, files); return; }
   if (chat.Harness.Length == 0) chat.Harness = Companions.FirstOrDefault(c => c.Id == chat.Companion) is { Ai.Length: > 0 } own ? own.Ai : Prefs.AiHarness;
-  if (chat.Harness.Length == 0) { aiPending = text; aiPendingChat = chat; return; } // asked before picking an AI: runs once it's set up
+  var asked = (Text: text, Shown: shown, Files: files); // the request as it came: sent again whole if it has to wait or a run is retried
+  if (chat.Harness.Length == 0) { aiPending = asked; aiPendingChat = chat; return; } // asked before picking an AI: runs once it's set up
   var cli = AiClis.FirstOrDefault(c => c.Id == chat.Harness) ?? AiClis[0];
   // A chat an earlier build of Carbon handed to another AI when Carbon AI couldn't answer goes back to Carbon AI: Carbon AI
   // never hands a chat to another AI (that used the user's own plan, which may have run out).
@@ -1230,7 +1231,7 @@ public partial class MainWindow
    chat.Harness = CarbonAi.Id; chat.Session = null; chat.Started = false; cli = CarbonAi.Adapter;
   }
   if (FindCli(cli.Command) is not { } exe) {
-   aiPending = shown ?? text; aiPendingChat = chat;
+   aiPending = asked; aiPendingChat = chat;
    if (cli is CarbonAiAdapter) { // sent once it's ready; meanwhile the chat says why nothing has happened yet
     if (aiStatus.GetValueOrDefault(cli.Id) != "installing") _ = PrepareCarbonAi();
     Toast(CarbonAi.Error.Length > 0 ? CarbonAi.Error + " Carbon is trying again; your message goes once it's ready." : "Carbon AI is getting ready (a one-time download). Your message goes as soon as it's done.");
@@ -1339,7 +1340,7 @@ public partial class MainWindow
     runs.Remove(chat.Id); run.Dispose(); run = null;
     me.Task.State = "interrupted"; // the new session carries on this task
     if (me.Task.Steps.Count > 0 || shown.Length == 0) chat.Messages.Add(new() { Role = "note", Text = $"{cli.App} couldn't continue the earlier session, so Carbon started a new one from where the task got to." });
-    await RunAi(chat, shown.Length > 0 ? shown : ResumeBrief(me.Task), shown: shown, asker: asker);
+    await RunAi(chat, shown.Length > 0 ? asked.Text : ResumeBrief(me.Task), shown: shown, asker: asker, files: files);
     return;
    }
    // The model isn't on the user's plan: the same message once more on the AI's default model, and the chat says so.
@@ -1351,7 +1352,7 @@ public partial class MainWindow
     chat.Session = null; chat.Started = false; chat.Error = "";
     runs.Remove(chat.Id); run.Dispose(); run = null;
     me.Task.State = "interrupted"; // the run on the default model carries on this task
-    await RunAi(chat, shown.Length > 0 ? shown : ResumeBrief(me.Task), shown: shown, asker: asker);
+    await RunAi(chat, shown.Length > 0 ? asked.Text : ResumeBrief(me.Task), shown: shown, asker: asker, files: files);
     return;
    }
    // Carbon AI: a free model that failed or said nothing in time rests for a while, and the next free model answers the same
@@ -1370,7 +1371,7 @@ public partial class MainWindow
      chat.Session = null; chat.Started = false; chat.Error = "";
      runs.Remove(chat.Id); run.Dispose(); run = null;
      me.Task.State = "interrupted";
-     await RunAi(chat, shown.Length > 0 ? shown : ResumeBrief(me.Task), shown: shown, asker: asker);
+     await RunAi(chat, shown.Length > 0 ? asked.Text : ResumeBrief(me.Task), shown: shown, asker: asker, files: files);
      return;
     }
     carbonTries.Remove(chat.Id);
@@ -1404,7 +1405,7 @@ public partial class MainWindow
   }
   if (!said && cli is not CarbonAiAdapter && await NeedsSignIn(cli, chat.Error)) { // Carbon AI has nothing to sign in to
    // Signed out: the chat shows the command to sign in from a terminal (Carbon never runs it), and the message runs again once the user says they're done.
-   chat.Error = ""; aiStatus[cli.Id] = "signedOut"; aiPending = shown ?? text; aiPendingChat = chat;
+   chat.Error = ""; aiStatus[cli.Id] = "signedOut"; aiPending = asked; aiPendingChat = chat;
    TaskState(me, "waiting", "signin");
    if (chat.Messages.LastOrDefault()?.Role == "user") chat.Messages.RemoveAt(chat.Messages.Count - 1);
   }
@@ -1437,7 +1438,7 @@ public partial class MainWindow
  static Process? aiSetupProcess;
  static bool aiSetupCancelled;
  static string aiSetupLine = "";
- string aiPending = ""; // asked before the AI was ready: runs once setup finishes
+ (string Text, string? Shown, List<AiFile>? Files) aiPending = ("", null, null); // asked before the AI was ready: runs once setup finishes
  AiChat? aiPendingChat; // the chat it was asked in
  /// Adds a companion, or saves the changes to one: the profile panel, the library and setup's hires. Returns it.
  Companion SaveCompanion(JsonElement data)
@@ -1588,10 +1589,10 @@ public partial class MainWindow
  async Task RunPending()
  {
   var chat = aiPendingChat ?? aiChat;
-  if (aiPending.Length == 0 || Busy(chat)) return;
-  string ask = aiPending; aiPending = ""; aiPendingChat = null;
+  if (aiPending.Text.Length == 0 || Busy(chat)) return;
+  var ask = aiPending; aiPending = ("", null, null); aiPendingChat = null;
   if (chat == null) aiOpen = true; // a chat tab shows it itself
-  await RunAi(chat, ask); PublishAi();
+  await RunAi(chat, ask.Text, ask.Shown, files: ask.Files); PublishAi();
  }
 
  /// Check again, or I'm done after signing in from a terminal: a message waiting on the app runs once it's ready.
