@@ -88,8 +88,8 @@ def click_new():
     wait(lambda: len(rpc()['tabs']) == count + 1)
     # The tab opens its address panel; Esc shuts it. On the Mac Esc also has the interface shut the panel a moment later,
     # which can land on the next tab's panel first: so Esc only if it's open, and done once none is.
-    if settled(lambda: rpc()['panel'] == 'address', 1): rpc('key',key='Escape',mods='None')
-    wait(lambda: not rpc()['panel'] and evaluate(SELECTED))
+    if settled(lambda: rpc()['panel'] == 'address', 10): rpc('key',key='Escape',mods='None')
+    if not settled(lambda: not rpc()['panel'] and evaluate(SELECTED), 20): raise AssertionError(f"New tab {count + 1}: panel {rpc()['panel']!r}, selected tab in view {evaluate(SELECTED)}")
 
 # The Carbon app tab. A stand-in AI app: answers at once, or stays busy for two minutes when asked to.
 FAKE = r'''

@@ -1,6 +1,6 @@
 # Builds Carbon for Windows on every push to main. A pushed commit with [release] in its message also publishes the
 # installer as the GitHub Release v<Version> (from carbon/Carbon.csproj), which Carbon's updater reads. The installer is
-# named Carbon-Setup-x64.exe, and the notes carry its build number in a hidden line (<!-- carbon-build: N -->), so a newer
+# named Carbon-Setup-x64.exe, and the notes list what's new (carbon-ui/src/whatsnew.json) and carry its build number in a hidden line (<!-- carbon-build: N -->), so a newer
 # build of the same version also reaches installed copies.
 name: Windows
 
