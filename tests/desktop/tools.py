@@ -228,7 +228,7 @@ def study():
     send(p, "select", id=tabs()[0]["Id"]); time.sleep(1.5)
     began = time.monotonic(); send(p, "askPage", what="quiz")
     sent = lambda: (profile / "qa-prompts.jsonl").read_text(encoding="utf-8") if (profile / "qa-prompts.jsonl").exists() else ""
-    check(until(lambda: "In mitosis one cell splits" in sent() and "```quiz" in sent(), 60), "the quiz request carries the page's text and how to write the cards", js(p, "document.body.innerText")[-500:])
+    check(until(lambda: "In mitosis one cell splits" in sent() and "quiz block, like" in sent(), 60), "the quiz request carries the page's text and how to write the cards", sent()[-300:])
     done = until(lambda: js(p, "!!document.querySelector('.study .ask-option')") or (js(p, "document.querySelector('.ai-error')?.innerText") or None), 150, .5)
     print("  quiz after", round(time.monotonic() - began), "s:", done, flush=True)
     check(done is True, "Carbon AI's quiz shows as a card", (js(p, "document.querySelector('.ai-panel, .ai-sidebar, aside')?.innerText") or "")[-600:])

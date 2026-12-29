@@ -7,13 +7,15 @@ public partial class MainWindow
  async Task PrepareCarbonAi()
  {
   var cli = CarbonAi.Adapter;
-  if (CarbonAi.Ready) { _ = CarbonAiServer.Ensure(); _ = Task.Run(CarbonAi.Update); await LoadAiModels(cli); return; } // the server starts now, so the first message is quick
+  // The server starts now, so the first message is quick. The model list waits for it: both make OpenCode's database the
+  // first time, and side by side one of them sometimes failed on it.
+  if (CarbonAi.Ready) { _ = Task.Run(CarbonAi.Update); await CarbonAiServer.Ensure(); await LoadAiModels(cli); return; }
   aiStatus[cli.Id] = "installing"; aiSetupLine = ""; PublishAiEverywhere();
   bool ok = await CarbonAi.Install(() => Dispatcher.BeginInvoke(() => { aiSetupLine = CarbonAi.Progress; PublishAiEverywhere(); }));
   aiStatus.Remove(cli.Id); aiSetupLine = "";
   await CheckAi(cli);
   if (!ok) aiError = CarbonAi.Error;
-  else { aiError = ""; _ = CarbonAiServer.Ensure(); aiModels.Remove(cli.Id); await LoadAiModels(cli); await RunPending(); }
+  else { aiError = ""; await CarbonAiServer.Ensure(); aiModels.Remove(cli.Id); await LoadAiModels(cli); await RunPending(); }
   PublishAiEverywhere();
  }
 }

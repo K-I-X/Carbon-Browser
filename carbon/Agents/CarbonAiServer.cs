@@ -33,7 +33,9 @@ static partial class CarbonAiServer
  {
   if (root != null && process is { HasExited: false }) return Task.FromResult<Uri?>(root);
   if (failures >= 2 || !CarbonAi.Ready) return Task.FromResult<Uri?>(null);
-  lock (Log) return starting ??= Task.Run(Launch);
+  lock (Log) return starting ??= Task.Run(async () => {
+   try { return await Launch() ?? (failures < 2 ? await Launch() : null); } finally { starting = null; }
+  });
  }
  /// Something went wrong talking to it: the next message starts a fresh one.
  public static void Broken() { try { job?.Kill(); } catch (Exception) { } root = null; process = null; }
@@ -59,14 +61,14 @@ static partial class CarbonAiServer
    });
    _ = Task.Run(async () => { while (await p.StandardError.ReadLineAsync() is { } line) Keep(line); });
    var at = await listening.Task.WaitAsync(TimeSpan.FromSeconds(45));
-   if (at == null || p.HasExited) throw new InvalidOperationException("OpenCode's server didn't start");
+   if (at == null || p.HasExited) { await Task.Delay(200); lock (Log) throw new InvalidOperationException("OpenCode's server didn't start: " + string.Join(" | ", Log.TakeLast(8))); } // its last words may still be coming in
    auth = "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("opencode:" + password));
    root = at; failures = 0;
    return at;
   } catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or System.ComponentModel.Win32Exception) {
    App.Log(e); Keep("server: " + e.Message); failures++; Broken();
    return null;
-  } finally { starting = null; }
+  }
  }
 
  // ---------- HTTP ----------
