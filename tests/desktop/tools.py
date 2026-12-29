@@ -61,7 +61,7 @@ port = server.server_address[1]
 A, B = f"http://127.0.0.1:{port}/", f"http://localhost:{port}/"
 profile = RUN / "profile"; profile.mkdir(parents=True)
 downloads = profile / "Downloads"  # where a test build always saves
-(profile / "state.json").write_text(json.dumps({"UiVersion": 6, "Welcome": False, "Preferences": {"Theme": "Light", "Width": 1280, "Height": 800},
+(profile / "state.json").write_text(json.dumps({"UiVersion": 6, "Welcome": False, "Preferences": {"Theme": "Light", "FastMode": True, "Width": 1280, "Height": 800},
     "Tabs": [{"Id": "one", "Title": "One", "Url": A + "one"}], "ActiveId": "one"}))
 p = launch(EXE, profile)
 state = lambda: rpc(p)

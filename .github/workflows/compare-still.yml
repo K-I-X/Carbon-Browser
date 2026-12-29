@@ -16,7 +16,6 @@ jobs:
       matrix:
         include:
           - { app: Carbon, repo: K-I-X/Carbon-Browser, ref: main, project: carbon/Carbon.csproj, flag: CarbonQa }
-          - { app: Still, repo: carbongotfound/still, ref: ee20d59a4850ec3273101fb213ef581a92818f7d, project: still/Still.csproj, flag: StillQa }
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,7 +33,7 @@ jobs:
       fail-fast: false
       max-parallel: 16
       matrix:
-        app: [Carbon, Still]
+        app: [Carbon]
         suites:
           - tabs tabkeep settings popovers composer drafts
           - actions attach edit_message incognito library

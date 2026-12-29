@@ -140,8 +140,13 @@ def until_started(process, seconds=START):
 
 
 def launch(exe, profile, env=None):
-    """Starts Carbon on a test profile and waits until it's ready."""
+    """Starts Carbon on a test profile and waits until it's ready. Fast mode, on by default, leaves out the tips, the AI-made
+    titles and each companion's own model, which these suites check: it's off here unless the profile says otherwise."""
     import subprocess
+    state = Path(profile) / "state.json"
+    if state.exists() and "FastMode" not in (kept := json.loads(state.read_text(encoding="utf-8"))).setdefault("Preferences", {}):
+        kept["Preferences"]["FastMode"] = False
+        state.write_text(json.dumps(kept), encoding="utf-8")
     return until_started(subprocess.Popen([str(Path(exe).resolve()), "--qa", "--profile", str(profile), "--profiles-root", str(profile)], env=env))
 
 

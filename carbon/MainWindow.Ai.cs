@@ -530,7 +530,8 @@ public partial class MainWindow
  static string? FindCli(string name)
  {
   if (name.Length == 0) return ""; // an API provider: Carbon runs it itself
-  if (Path.IsPathRooted(name)) return File.Exists(name) ? name : null; // Carbon AI: its program in Carbon's folder
+  // A full path to the program itself (Carbon AI's, in Carbon's folder). One without its ending, as a custom AI's can be, is looked up below.
+  if (Path.IsPathRooted(name) && Path.GetExtension(name).ToLowerInvariant() is ".exe" or ".cmd") return File.Exists(name) ? name : null;
   string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
   var dirs = $"{(App.IsQa ? Environment.GetEnvironmentVariable("CARBON_QA_CLIS") : "")};{Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User)};{Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.Machine)};{Environment.GetEnvironmentVariable("PATH")}"
    .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
