@@ -25,9 +25,12 @@ RUN = ROOT / "artifacts" / ("tools-" + uuid.uuid4().hex[:8])
 CHECKS = []
 PAGE = """<!doctype html><title>%s</title><style>body{margin:40px;background:#fff;color:#111;font:18px sans-serif}#box{position:absolute;left:60px;top:260px;width:300px;height:90px;background:rgb(20,200,60)}</style>
 <h1>Cells</h1><p>The cell is the unit of life. It was first seen in 1665 by Robert Hooke.</p><p>In mitosis one cell splits into two identical cells. In meiosis one cell makes four different cells.</p>
-<div id=box>Green box words</div><video id=v muted playsinline></video>
-<script>const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');setInterval(()=>{x.fillStyle='#'+Math.random().toString(16).slice(2,8);x.fillRect(0,0,64,64)},50);
-const v=document.getElementById('v');v.srcObject=c.captureStream(20);v.play()</script>"""
+<div id=box>Green box words</div><video id=v loop playsinline style="position:absolute;left:420px;top:420px"></video>
+<script>const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),v=document.getElementById('v');
+// A short video with sound, recorded here, so the test needs no file: start it with a click behind it.
+window.film=async()=>{const paint=setInterval(()=>{x.fillStyle='#'+Math.random().toString(16).slice(2,8);x.fillRect(0,0,64,64)},50),a=new AudioContext(),o=a.createOscillator(),d=a.createMediaStreamDestination();o.connect(d);o.start();
+const r=new MediaRecorder(new MediaStream([...c.captureStream(20).getTracks(),...d.stream.getTracks()])),got=[];r.ondataavailable=e=>got.push(e.data);r.start();await new Promise(f=>setTimeout(f,2500));
+await new Promise(f=>{r.onstop=f;r.stop()});clearInterval(paint);v.src=URL.createObjectURL(new Blob(got,{type:r.mimeType}));await v.play();return 'playing'}</script>"""
 
 
 class Pages(http.server.BaseHTTPRequestHandler):
@@ -88,18 +91,40 @@ def press(key, code):
         cdp("Input.dispatchKeyEvent", type=kind, key=key, code=key, windowsVirtualKeyCode=code, **({"text": "\r"} if key == "Enter" and kind == "keyDown" else {}))
 
 
+def clicked(script):
+    """Runs a script on the page as a person's click would: sound and picture in picture are allowed."""
+    return cdp("Runtime.evaluate", expression=script, userGesture=True, awaitPromise=True, returnByValue=True).get("result", {}).get("value")
+
+
+def press_tool(label):
+    """Clicks a button of a page tool. They're in a closed shadow root, which only the browser itself sees into."""
+    def find(node):
+        a = node.get("attributes", [])
+        if node["nodeName"] == "BUTTON" and label in a[1::2]:
+            return node["nodeId"]
+        return next((hit for part in ("children", "shadowRoots") for child in node.get(part, []) if (hit := find(child))), None)
+    button = until(lambda: find(cdp("DOM.getDocument", depth=-1, pierce=True)["root"]), 5)
+    q = cdp("DOM.getBoxModel", nodeId=button)["model"]["content"]; x, y = (q[0] + q[4]) / 2, (q[1] + q[5]) / 2
+    for kind in ("mouseMoved", "mousePressed", "mouseReleased"):
+        cdp("Input.dispatchMouseEvent", type=kind, x=x, y=y, button="none" if kind == "mouseMoved" else "left", clickCount=0 if kind == "mouseMoved" else 1)
+
+
 def snip():
     page("document.activeElement?.blur(), 1")
     send(p, "snip")
     check(until(lambda: page("!!document.querySelector('carbon-tool')"), 8), "Snip opens over the page")
-    drag(60, 260, 360, 350); time.sleep(.4)
-    press("Tab", 9); press("Tab", 9); press("Enter", 13)  # Ask, Copy, Save
+    drag(60, 260, 360, 350)
+    press_tool("Save this part as a picture")
     files = until(lambda: sorted(downloads.glob("Snip *.png")) if downloads.exists() else [], 8)
     check(files, "Save puts the picture in the download folder", toasts())
     if files:
         shot = Image.open(files[0]).convert("RGB"); ratio = shot.width / shot.height
         check(abs(ratio - 300 / 90) < .1 and shot.getpixel((shot.width - 4, shot.height - 4)) == (20, 200, 60), "the picture is the part that was picked, without the dimming", (shot.size, shot.getpixel((shot.width - 4, shot.height - 4))))
     check(not page("!!document.querySelector('carbon-tool')"), "nothing is left on the page")
+    send(p, "snip"); until(lambda: page("!!document.querySelector('carbon-tool')"), 8)
+    drag(60, 260, 360, 350); time.sleep(.4); press("Tab", 9); press("Enter", 13)  # Ask, then Copy
+    said = []
+    check(until(lambda: said.append(toasts()) or "Copied" in said[-1], 6), "Tab and Enter pick Copy by keyboard", sorted(set(said)))
 
 
 def highlighter():
@@ -135,6 +160,7 @@ def dark_sites():
 
 
 def media():
+    print("  video:", clicked("film()"), flush=True)
     send(p, "videoSpeed", rate=1.5)
     check(until(lambda: page("document.getElementById('v').playbackRate") == 1.5, 8), "Video speed plays the video at 1.5x", page("document.getElementById('v').playbackRate"))
     send(p, "videoSpeed", rate=1)
@@ -187,9 +213,13 @@ def floating():
     """Told, not checked: whether a test machine without a screen or speakers gets picture in picture isn't Carbon's doing."""
     home = tabs()[0]["Id"]; send(p, "select", id=home); time.sleep(1)
     send(p, "preference", key="floatVideo", value="true")
-    page("(async () => { const a = new AudioContext(), o = a.createOscillator(); o.connect(a.destination); o.start(); await a.resume(); return a.state })(), 1"); time.sleep(3)
+    print("  video:", clicked("film()")); time.sleep(2)
     send(p, "new"); time.sleep(2)
-    print("  floating video:", rpc(p, "evalTab", id=home, script="String(document.pictureInPictureElement?.id)"), flush=True)
+    where = "String(document.pictureInPictureElement?.id) + ', paused ' + document.getElementById('v').paused"
+    print("  floating video, away:", rpc(p, "evalTab", id=home, script=where), flush=True)
+    send(p, "select", id=home); time.sleep(2)
+    print("  floating video, back:", rpc(p, "evalTab", id=home, script=where), flush=True)
+    clicked("v.pause()")
 
 
 def study():
