@@ -24,7 +24,7 @@ EXE = Path(sys.argv[1]).resolve()
 RUN = ROOT / "artifacts" / ("tools-" + uuid.uuid4().hex[:8])
 CHECKS = []
 PAGE = """<!doctype html><title>%s</title><style>body{margin:40px;background:#fff;color:#111;font:18px sans-serif}#box{position:absolute;left:60px;top:260px;width:300px;height:90px;background:rgb(20,200,60)}</style>
-<h1>Cells</h1><p>The cell is the unit of life. It was first seen in 1665 by Robert Hooke.</p><p>In mitosis one cell splits into two identical cells. In meiosis one cell makes four different cells.</p>
+<h1>Cells</h1><p>The cell is the unit of life. It was first seen in 1665 by Robert Hooke.</p><p>In mitosis one cell splits into two identical cells. In meiosis one cell makes four different cells. Plants, animals and fungi all grow this way.</p>
 <div id=box>Green box words</div><video id=v loop playsinline style="position:absolute;left:420px;top:420px"></video>
 <script>const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),v=document.getElementById('v');
 // A short video with sound, recorded here, so the test needs no file: start it with a click behind it.
@@ -225,6 +225,8 @@ def floating():
 def study():
     send(p, "select", id=tabs()[0]["Id"]); time.sleep(1.5)
     began = time.monotonic(); send(p, "askPage", what="quiz")
+    sent = lambda: (profile / "qa-prompts.jsonl").read_text(encoding="utf-8") if (profile / "qa-prompts.jsonl").exists() else ""
+    check(until(lambda: "In mitosis one cell splits" in sent() and "```quiz" in sent(), 60), "the quiz request carries the page's text and how to write the cards", js(p, "document.body.innerText")[-500:])
     done = until(lambda: js(p, "!!document.querySelector('.study .ask-option')") or (js(p, "document.querySelector('.ai-error')?.innerText") or None), 150, .5)
     print("  quiz after", round(time.monotonic() - began), "s:", done, flush=True)
     check(done is True, "Carbon AI's quiz shows as a card", (js(p, "document.querySelector('.ai-panel, .ai-sidebar, aside')?.innerText") or "")[-600:])

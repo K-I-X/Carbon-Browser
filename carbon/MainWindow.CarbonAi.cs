@@ -48,7 +48,7 @@ public partial class MainWindow
    if (!at.IsEditable) {
     if (sel.Length == 0) {
      var study = core.Environment.CreateContextMenuItem("Study with Carbon AI", null, Microsoft.Web.WebView2.Core.CoreWebView2ContextMenuItemKind.Submenu);
-     foreach (var s in Studies) study.Children.Add(Item(s.Label, () => AskBeside(s.Prompt)));
+     foreach (var s in Studies) study.Children.Add(Item(s.Label, () => Study(s.Id, "")));
      e.MenuItems.Insert(place++, study);
      e.MenuItems.Insert(place++, Item("Snip and ask", Snip));
     }

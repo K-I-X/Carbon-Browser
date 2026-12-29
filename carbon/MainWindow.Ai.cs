@@ -1265,7 +1265,7 @@ public partial class MainWindow
   bool hadSetup = setupSkill != null && chat.Messages.Any(m => m.Role == "tool" && m.Text == "Used skill " + setupSkill.Name);
   bool setup = setupSkill != null && regular && who!.Setup == "pending" && !(hadSetup && chat.Started);
   var skills = Skill.Invoked(shown); // the user asked for these by name; a companion's own load with load_skill
-  if (skills.Any(k => k.Source.Length > 0) && ExchangeOf(chat).Root is var fromWeb) { fromWeb.Read = Math.Max(fromWeb.Read, 1); fromWeb.Web = Math.Max(fromWeb.Web, 1); } // someone else's text, like a page
+  if ((skills.Any(k => k.Source.Length > 0) || text.Contains(PageWords)) && ExchangeOf(chat).Root is var fromWeb) { fromWeb.Read = Math.Max(fromWeb.Read, 1); fromWeb.Web = Math.Max(fromWeb.Web, 1); } // someone else's text, like a page
   if (setup) { skills.Insert(0, setupSkill!); who!.SetupChat = chat.Id; if (!kickoffs.Contains(chat.Id)) text = Activation(who, false) + "\n\n" + text; }
   foreach (var k in skills) if (k.Id != Skill.SetupId) Step(chat, "Used skill " + k.Name); else if (!hadSetup) chat.Messages.Add(new() { Role = "tool", Text = "Used skill " + k.Name }); // Setup's step shows even before a hello
   var list = ListOf(chat); list.Remove(chat); list.Insert(0, chat); SaveAiChats(); PublishAiEverywhere();
