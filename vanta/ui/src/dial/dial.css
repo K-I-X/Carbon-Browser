@@ -8,7 +8,8 @@
 .day-scale { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
 /* On a picture the scale needs a ground of its own: as much as makes its figures readable, which is measured. */
 .day-band { position: absolute; inset: 0 0 auto; font: var(--fine); color: var(--ink2); pointer-events: none; }
-.day-band::before { content: ""; position: absolute; inset: 0; opacity: var(--shade, 0); background: radial-gradient(circle at var(--x) var(--y), #0000 calc(var(--r) - var(--b) - .5px), var(--page) calc(var(--r) - var(--b) + .5px) calc(var(--r) + 20px), #0000 calc(var(--r) + 64px)); }
+.day-band::before { content: ""; position: absolute; inset: 0; opacity: var(--ground, 0); background: radial-gradient(circle at var(--x) var(--y), #0000 calc(var(--r) - var(--b) - .5px), var(--page) calc(var(--r) - var(--b) + .5px) calc(var(--r) + 20px), #0000 calc(var(--r) + 64px)); }
+.day-band > i { position: absolute; }
 /* A point on the rim and nothing else: turned round the dial's middle it carries what stands on it along the curve. */
 .day-arm { position: absolute; left: 50%; width: 0; height: 0; pointer-events: none; }
 .day-hand { position: absolute; left: -30px; top: -60px; width: 60px; height: 60px; transform-origin: 50% 97%; border-radius: var(--r-key); }

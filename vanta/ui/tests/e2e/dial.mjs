@@ -47,8 +47,11 @@ assert.deepEqual(await page.evaluate(() => ({ ...window.drawn })), before, "noth
 // The next minute, and the dial's next mark with the pointer back at its other side.
 await page.clock.runFor(36_000);
 assert.equal(await figures(), "2:31 PM");
-await page.clock.runFor(4 * 60_000 + 4000);
+await page.clock.runFor(4 * 60_000);
 assert.equal(await figures(), "2:35 PM");
+assert.ok(await running() >= 1, "the bead goes on meanwhile");
+await settle();
+assert.ok(await page.evaluate(() => parseFloat(document.querySelector(".day-arm").style.rotate)) < 0, "the dial went on by one mark");
 assert.equal(await running(), 2);
 
 await dial.focus();

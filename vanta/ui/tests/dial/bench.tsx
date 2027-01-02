@@ -20,6 +20,7 @@ connect(mock);
 await start();
 const wants = new URLSearchParams(location.search);
 for (const [key, value] of wants) if (key.includes(".")) await call("settings", { cmd: "set", key, value });
+await call("settings", { cmd: "set", key: "appearance.wallpaper", value: wants.get("w") ?? "metal" });
 trying.value = THEMES.find((t) => t.id === wants.get("theme")) ?? null;
 
 const seeded = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -33,6 +34,8 @@ function week(now: number): Slice[] {
         slices.push({ at: t, minutes: Math.max(0.5, Math.min(5, random() * 3.6 + 1.4)), title: TITLES[Math.floor(random() * TITLES.length)]! });
   return slices;
 }
+/** A picture that is hard to read on: bright on one side, dark on the other. */
+const SKY = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><linearGradient id="a"><stop stop-color="#f7e3c0"/><stop offset=".45" stop-color="#c8785a"/><stop offset="1" stop-color="#141b33"/></linearGradient><path fill="url(#a)" d="M0 0h1600v900H0z"/></svg>')}`;
 const said = signal(""), low = signal(wants.has("low"));
 
 function Day() {
@@ -46,7 +49,7 @@ function Day() {
   })).sort((a, b) => a.at - b.at);
   return (
     <main style="position:absolute;inset:0;background:var(--page)">
-      <Wallpaper id={wants.get("w") ?? "metal"} />
+      <Wallpaper id={wants.get("w") ?? "metal"} source={SKY} />
       <DayDial {...(empty ? {} : { slices, planned })} {...(wants.has("moments") && { moments, onRestore: (m: Moment) => (said.value = `restored ${new Date(m.at).toISOString()}`), onForget: () => (said.value = "deleted") })} onSlice={(s) => (said.value = `opened ${s.title}`)} onPlanned={(p) => (said.value = `opened ${p.title}`)} onTurn={(t) => (said.value = `turned ${new Date(t).toISOString()}`)} {...(low.value && { top: 137, radius: 1900, band: 50, depth: 330, pointer: 50 })} />
       <div style="position:absolute;left:50%;top:88px;translate:-50% 0;pointer-events:none"><DialTime /></div>
       <button id="low" style="position:absolute;right:20px;bottom:20px" onClick={() => (low.value = !low.value)}>Other layout</button>

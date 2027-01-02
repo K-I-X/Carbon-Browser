@@ -6,7 +6,9 @@ import { openLayer, type Layer } from "../controls";
 import { theme } from "../look/look";
 import { isDark } from "../look/theme";
 import { lamp, onLamp, run, useAttached } from "../motion";
+import { settings } from "../state/store";
 import { onWallpaper } from "../wallpaper";
+import { again } from "../wallpaper/readable";
 import { forced, useCanvas } from "./canvas";
 import { angle, browsed, dayStart, daysAway, HOUR, type Planned, SLICE, type Slice, sliceAt, spell, step, ticks, timeAt } from "./day";
 import { dialTime } from "./DialTime";
@@ -42,6 +44,21 @@ const twelve = clock.resolvedOptions().hour12;
 const REACH = 150;
 const radiusFor = (width: number) => (width > 2900 ? 3000 : width > 2000 ? 1900 : 1180);
 const bell = (x: number, wide: number) => Math.exp(-((x / wide) ** 2));
+
+/** The wallpaper keeps its light off the hours, but the metal's own plate for them is dark as it is. Told in pieces along the curve, or it would dim half the metal for them. */
+const PIECE = 48;
+const legible = (element: HTMLElement | null) => (element ? onWallpaper(element) : undefined);
+const Piece = ({ style }: { style: Record<string, string> }) => <i style={{ width: `${PIECE}px`, ...style }} ref={legible} />;
+/** A picture can't dim itself, so there the scale gets one ground under all of it, as dark as its darkest piece asks for. */
+function shaded(band: HTMLElement) {
+  const seen = new MutationObserver(() => {
+    const most = String(Math.max(0, ...[...band.children].map((e) => Number((e as HTMLElement).style.getPropertyValue("--shade")))));
+    // Writing it is a change too, and would call this again.
+    if (band.style.getPropertyValue("--ground") !== most) band.style.setProperty("--ground", most);
+  });
+  seen.observe(band, { subtree: true, attributes: true, attributeFilter: ["style"], childList: true });
+  return () => seen.disconnect();
+}
 
 export function DayDial<S extends Slice, P extends Planned, M extends Moment>(props: Props<S, P, M>) {
   const { slices = [], planned = [], moments = [], onTurn, onSlice, onPlanned, onRestore, onForget, top = 276, band = 54, depth = 640, pointer = 60, stay = false } = props;
@@ -220,7 +237,7 @@ export function DayDial<S extends Slice, P extends Planned, M extends Moment>(pr
 
   // What the long-lived parts call is always what was drawn last.
   const latest = useRef({ picture, rested: () => {} });
-  latest.current = { picture, rested: () => onTurn?.(dial.current!.middle) };
+  latest.current = { picture, rested: () => (again(), onTurn?.(dial.current!.middle)) };
   useLayoutEffect(() => {
     const element = root.current!, [arm, bead] = element.querySelectorAll<HTMLElement>(".day-arm");
     const draw = () => latest.current.picture();
@@ -342,7 +359,7 @@ export function DayDial<S extends Slice, P extends Planned, M extends Moment>(pr
   const called = (entry: S | P | M) => (isMoment(entry) ? inWords(entry) : entry.title || "A page without a name");
   const reading = `${date.format(time)}, ${clock.format(time)}`;
   const words = chosen ? `${called(chosen)}. ${about(chosen)}` : slices.length ? `${reading}. ${spell(browsed(slices, time))} of browsing that day.` : `${reading}.`;
-  const tall = Math.min(height, Math.max(top, from) + radius - Math.sqrt(Math.max(0, radius * radius - (width / 2) ** 2)) + band + 8);
+  const tall = Math.min(height, Math.max(top, from) + radius - Math.sqrt(Math.max(0, (radius - band) ** 2 - (width / 2) ** 2)) + 8);
   return (
     <div
       class="day"
@@ -369,15 +386,20 @@ export function DayDial<S extends Slice, P extends Planned, M extends Moment>(pr
           }
         : { role: "img", "aria-label": `Clock, ${date.format(now)}, ${clock.format(now)}` })}
     >
-      <div class="day-band" ref={useAttached(onWallpaper)} style={{ height: `${tall}px`, "--x": `${width / 2}px`, "--y": `${top + radius}px`, "--r": `${radius}px`, "--b": `${band}px` }} />
+      <div class="day-band" ref={useAttached(shaded)} style={{ height: `${tall}px`, "--x": `${width / 2}px`, "--y": `${top + radius}px`, "--r": `${radius}px`, "--b": `${band}px` }}>
+        {(settings.value["appearance.wallpaper"] ?? "metal") !== "metal" && Array.from({ length: Math.ceil(width / PIECE) }, (_, i) => {
+          const rim = (x: number) => top + radius - Math.sqrt(Math.max(0, (radius - 35) ** 2 - (x - width / 2) ** 2)), ends = [rim(i * PIECE), rim((i + 1) * PIECE)], y = Math.min(...ends, Math.abs((i + 0.5) * PIECE - width / 2) < PIECE / 2 ? top + 35 : Infinity) - 7;
+          return y < height && <Piece key={i} style={{ left: `${i * PIECE}px`, top: `${y}px`, height: `${Math.max(...ends) + 7 - y}px` }} />;
+        })}
+      </div>
+      <div ref={names} aria-hidden="true">
+        {[...planned].sort((a, b) => a.at - b.at).map((p) => <p class="day-name" key={p.at} data-at={p.at} data-ground ref={legible}><b dir="auto">{p.title}</b><span dir="auto">{about(p)}</span></p>)}
+        {chosen && !isPlanned(chosen) && <p class="day-name" key="tip" data-ground ref={legible} data-tip data-at={isMoment(chosen) ? chosen.at : chosen.at + SLICE / 2}><b dir="auto">{called(chosen)}</b><span dir="auto">{about(chosen)}</span></p>}
+      </div>
       <canvas class="day-scale" ref={scale} style={{ height: `${tall}px` }} aria-hidden="true" />
       <canvas class="day-scale" ref={shine} style={{ height: `${tall}px` }} aria-hidden="true" />
       <div class="day-arm"><div class="day-hand" data-lamp data-intro-mark style={{ "--mark-shape": SHAPE }}><Mark size={60} onLight={!isDark(theme.value)} /></div></div>
       <div class="day-arm" style="opacity:0"><i class="day-bead" /></div>
-      <div ref={names} aria-hidden="true">
-        {[...planned].sort((a, b) => a.at - b.at).map((p) => <p class="day-name" key={p.at} data-at={p.at}><b dir="auto">{p.title}</b><span dir="auto">{about(p)}</span></p>)}
-        {chosen && !isPlanned(chosen) && <p class="day-name" key="tip" data-tip data-at={isMoment(chosen) ? chosen.at : chosen.at + SLICE / 2}><b dir="auto">{called(chosen)}</b><span dir="auto">{about(chosen)}</span></p>}
-      </div>
     </div>
   );
 }

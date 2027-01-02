@@ -17,7 +17,7 @@ const figures = (time: number) => clock.formatToParts(time).filter((p) => p.type
 
 export function DialTime({ class: name = "" }: { class?: string }) {
   const now = useNow(), turned = dialTime.value, time = turned ?? now;
-  const box = useRef<HTMLElement>(null), was = useRef({ text: "", turned: false });
+  const box = useRef<HTMLTimeElement>(null), was = useRef({ text: "", turned: false });
   const text = figures(time);
   // One minute goes over into the next; under the hand there is no time for that.
   useLayoutEffect(() => {
@@ -27,15 +27,9 @@ export function DialTime({ class: name = "" }: { class?: string }) {
     [...box.current!.children].forEach((figure, i) => before[i] !== text[i] && figure.animate({ translate: ["0 .22em", "0 0"], opacity: [0, 1] }, { duration: 340, easing: "cubic-bezier(.2,.8,.2,1)" }));
   }, [text]);
   return (
-    <div class={`dial-time ${name}`}>
-      <time ref={useBothRefs(box)} data-ground dateTime={new Date(time).toISOString().slice(0, 16)} aria-label={clock.format(time)}>{[...text].map((c, i) => <span key={i} data-thin={/\D/.test(c) || undefined} aria-hidden="true">{c}</span>)}</time>
-      <p ref={useAttached(onWallpaper)} data-ground>{date.format(time)}{turned !== null && <>, <b>{away(turned, now)}</b></>}</p>
+    <div class={`dial-time ${name}`} data-ground ref={useAttached(onWallpaper)}>
+      <time ref={box} dateTime={new Date(time).toISOString().slice(0, 16)} aria-label={clock.format(time)}>{[...text].map((c, i) => <span key={i} data-thin={/\D/.test(c) || undefined} aria-hidden="true">{c}</span>)}</time>
+      <p>{date.format(time)}{turned !== null && <>, <b>{away(turned, now)}</b></>}</p>
     </div>
   );
-}
-function useBothRefs(box: { current: HTMLElement | null }) {
-  return useAttached<HTMLElement>((element) => {
-    box.current = element;
-    return onWallpaper(element);
-  });
 }

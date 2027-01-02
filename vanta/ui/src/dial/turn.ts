@@ -36,15 +36,24 @@ export class Turn {
   /** Keep it where it is turned to. */
   stay = false;
   held = false;
+  /** Turned to another time by somebody, or on the way there. */
+  away = false;
   /** How much of the seconds' scale is there, 0 to 1. */
-  readonly seconds = new Spring([0], { quick: 9, damp: 1 }, ([v]) => ((this.bead.style.opacity = v!.toFixed(3)), this.changed()), 0.01);
+  readonly seconds = new Spring([0], { quick: 9, damp: 1 }, ([v]) => {
+    this.bead.style.opacity = v!.toFixed(3);
+    if (!v) this.stand();
+    this.changed();
+  }, 0.01);
   private spring = new Spring([0], SWING, () => this.turned(), 0.0006);
   private place: Spring;
   private tilt = new Spring([0], { ...NEEDLE, damp: 0.5 }, ([v]) => (this.hand.style.rotate = v ? `${v.toFixed(2)}deg` : ""), 0.03);
   private hand: HTMLElement;
   private changed: () => void;
   private rested: () => void;
-  private runs: Animation[] = [];
+  private travel?: Animation;
+  private round?: Animation;
+  /** For which scale of seconds the bead runs. */
+  private ran = 0;
   private minute = 0;
   private back = 0;
   private asleep = 0;
@@ -87,10 +96,6 @@ export class Turn {
   get shown() {
     return shownAt(this.middle, Date.now());
   }
-  /** Turned to another time, or on the way there. */
-  get away() {
-    return Math.abs(this.goal - home(Date.now())) > 4 * 60_000;
-  }
   get moving() {
     return this.spring.moving || this.place.moving;
   }
@@ -115,11 +120,17 @@ export class Turn {
     this.to(Math.max(this.since, Math.min(this.until, this.goal + by)));
   }
   to(time: number, feel = WHEEL) {
+    this.away = true;
+    this.send(time, feel);
+  }
+  home(feel = SWING) {
+    if (this.held || this.stay) return;
+    this.away = false;
+    this.send(home(Date.now()), feel);
+  }
+  private send(time: number, feel: Feel) {
     clearTimeout(this.back);
     this.spring.to([(time - BASE) / HOUR], feel);
-  }
-  home() {
-    if (!this.held && !this.stay) this.to(home(Date.now()), SWING);
   }
   /** Home in a while, unless it is turned again. */
   later(ms: number | null) {
@@ -130,7 +141,7 @@ export class Turn {
   fit(width: number) {
     const first = !this.width;
     this.width = width;
-    if (!width) return void this.runs.splice(0).forEach((run) => run.cancel());
+    if (!width) return this.travel?.cancel(), this.stand();
     if (first) this.home();
     this.moved();
   }
@@ -159,9 +170,14 @@ export class Turn {
   }
   /** By hand, while the dial moves, and where nothing moves by itself. */
   private halt() {
-    for (const run of this.runs.splice(0)) run.cancel();
+    this.travel?.cancel();
     this.arm.style.rotate = `${angle(this.shown, this.middle)}rad`;
     if (this.away || this.place.moving) this.seconds.to([0]);
+  }
+  /** Nobody sees the bead any more. */
+  private stand() {
+    this.round?.cancel();
+    this.round = undefined;
   }
   private settle() {
     this.halt();
@@ -170,11 +186,14 @@ export class Turn {
     if (this.away || life.peek() !== "full" || this.quiet) return void this.seconds.to([0]);
     // From here on the graphics card moves both, and no script runs.
     const TEN = 600_000, a = this.span();
-    const pointer = this.arm.animate({ rotate: [now, now + TEN].map((t) => `${angle(t, this.middle)}rad`) }, { duration: TEN });
-    const bead = this.bead.animate({ rotate: [`${-a}rad`, `${a}rad`] }, { duration: 60_000, iterations: Infinity });
-    // Under the pointer on the full minute.
-    bead.currentTime = (now + 30_000) % 60_000;
-    this.runs = [pointer, bead];
+    this.travel = this.arm.animate({ rotate: [now, now + TEN].map((t) => `${angle(t, this.middle)}rad`) }, { duration: TEN });
+    if (!this.round || a !== this.ran || this.behind(now)) {
+      this.stand();
+      this.round = this.bead.animate({ rotate: [`${-a}rad`, `${a}rad`] }, { duration: 60_000, iterations: Infinity });
+      // Under the pointer on the full minute.
+      this.round.currentTime = (now + 30_000) % 60_000;
+      this.ran = a;
+    }
     this.seconds.to([1]);
   }
   /** Half of the seconds' scale: a little more than what is in the window. */
@@ -185,7 +204,7 @@ export class Turn {
 
   private still() {
     this.quiet = true;
-    for (const run of this.runs.splice(0)) run.cancel();
+    this.travel?.cancel();
     this.arm.style.rotate = `${angle(this.shown, this.middle)}rad`;
     this.seconds.to([0]);
   }
@@ -201,21 +220,25 @@ export class Turn {
     if (document.hidden) return;
     const now = Date.now();
     seen = now;
-    if (this.width && !this.held && !this.away && this.goal !== home(now)) this.to(home(now), Math.abs(this.goal - now) < 2 * 300_000 ? MARK : SWING);
+    if (this.width && !this.held && !this.away && this.goal !== home(now)) this.home(Math.abs(this.goal - now) < 2 * 300_000 ? MARK : SWING);
     else if (this.width && !this.moving) this.resync(now);
     this.minute = window.setTimeout(this.tick, 60_000 - (now % 60_000) + 8);
   };
   /** The graphics card counts by itself; after the computer slept it is behind. */
+  private behind(now: number) {
+    const off = Math.abs((Number(this.round?.currentTime) % 60_000) - ((now + 30_000) % 60_000));
+    return off > 200 && off < 59_800;
+  }
   private resync(now: number) {
-    const bead = this.runs[1], off = bead ? Math.abs(Number(bead.currentTime) % 60_000 - ((now + 30_000) % 60_000)) : 1e9;
-    if (off > 200 && off < 59_800) this.follow();
+    if (this.behind(now)) this.follow();
     else this.changed();
   }
 
   stop() {
     this.stops();
     for (const timer of [this.minute, this.back, this.asleep]) clearTimeout(timer);
-    for (const run of this.runs) run.cancel();
+    this.travel?.cancel();
+    this.stand();
     // Another page's dial may have taken over.
     if (dialPlace.peek() === this.told) dialPlace.value = null;
     seen = Date.now();
