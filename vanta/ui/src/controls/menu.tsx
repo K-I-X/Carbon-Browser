@@ -119,7 +119,7 @@ function Lines({ layer, items, label, list }: { layer: Layer; items: Items; labe
   };
 
   return (
-    <div class="v-lines scroll" ref={box} role={list ? "listbox" : "menu"} aria-label={label} onKeyDown={keyDown}
+    <div class="v-lines scroll" ref={box} role={list ? "listbox" : "menu"} tabIndex={-1} aria-label={label} onKeyDown={keyDown}
       onFocusIn={(e) => lit.current!.show((e.target as Element).closest<HTMLElement>(".v-line"))} onFocusOut={(e) => box.current!.contains(e.relatedTarget as Node) || lit.current!.show(null)}
       onContextMenu={(e) => e.preventDefault()}>
       {shown.map((item, i) => {

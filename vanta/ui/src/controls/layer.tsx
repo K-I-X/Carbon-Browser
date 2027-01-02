@@ -133,7 +133,7 @@ function Frame({ layer }: { layer: Layer }) {
     const seen = new ResizeObserver(settle);
     seen.observe(element);
     addEventListener("resize", settle);
-    if (!quiet(layer)) (layer.first?.(element) ?? element.querySelector<HTMLElement>("[autofocus]") ?? (layer.kind === "menu" ? element : focusable(element)[0]) ?? element).focus({ preventScroll: true });
+    if (!quiet(layer)) (layer.first?.(element) ?? element.querySelector<HTMLElement>("[autofocus]") ?? (layer.kind === "menu" ? element.querySelector<HTMLElement>("[role=menu], [role=listbox]") : focusable(element)[0]) ?? element).focus({ preventScroll: true });
     const leave = quiet(layer) ? over(element) : undefined;
     return () => {
       seen.disconnect();

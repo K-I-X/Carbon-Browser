@@ -142,7 +142,7 @@
   .v-layer[data-side="left"] { transform-origin: 100% 20px; }
   .v-layer.v-dialog { transform-origin: 50% 50%; }
 
-  .v-lines { padding: 5px; min-height: 0; }
+  .v-lines { padding: 5px; min-height: 0; outline: 0; }
   .v-lines[role="listbox"] { max-height: 348px; }
   .v-line { width: 100%; min-height: var(--row-menu); border-radius: var(--r-key); display: flex; align-items: center; gap: 9px; padding: 0 8px; text-align: start; white-space: nowrap; outline: 0 !important; scroll-margin: 5px; }
   .v-line > .cut { max-width: 340px; flex: 1; }

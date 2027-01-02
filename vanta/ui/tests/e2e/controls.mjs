@@ -63,6 +63,8 @@ await takes(false);
 const target = page.getByRole("button", { name: "Right-click here" });
 await target.click({ button: "right", position: { x: 300, y: 20 } });
 const line = (name) => page.getByRole("menuitem", { name });
+await press("ArrowDown");
+assert.equal(await focused(), "New tab", "opened by mouse, the arrows work too");
 await line("Extensions").hover();
 await line("Reader").waitFor();
 assert.equal(await focused(), "Extensions", "a submenu opened by pointing doesn't take the keyboard");
