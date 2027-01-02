@@ -30,7 +30,8 @@ impl Engine {
             // Video as an overlay could freeze in full screen on NVIDIA cards while its sound played on.
             let mut arguments = "--disable-direct-composition-video-overlays".to_owned();
             if cfg!(feature = "qa") {
-                arguments += " --mute-audio ";
+                // A computer that runs tests has no speakers, and without an output Chromium plays nothing at all.
+                arguments += " --disable-audio-output ";
                 arguments += &std::env::var("VANTA_QA_ENGINE").unwrap_or_default();
             }
             options.set_additional_browser_arguments(arguments);
@@ -92,6 +93,7 @@ pub struct View {
     pub events: Events,
     place: Cell<Edges>,
     shown: Cell<bool>,
+    closed: Cell<bool>,
 }
 
 impl View {
@@ -126,6 +128,7 @@ impl View {
                 events: Events::default(),
                 place: Cell::default(),
                 shown: Cell::new(true),
+                closed: Cell::default(),
             })
         }
     }
@@ -212,10 +215,18 @@ impl View {
     /// A command of the DevTools protocol.
     pub async fn devtools(&self, method: &str, args: serde_json::Value) -> Result<serde_json::Value> {
         let (core, method, args) = (self.core.clone(), wide(method), wide(args.to_string()));
-        let json = wait!(CallDevToolsProtocolMethodCompletedHandler, |done| {
-            core.CallDevToolsProtocolMethod(method.ptr(), args.ptr(), &done)
-        })?;
-        Ok(serde_json::from_str(&json)?)
+        let mut work = std::pin::pin!(async move {
+            wait!(CallDevToolsProtocolMethodCompletedHandler, |done| {
+                core.CallDevToolsProtocolMethod(method.ptr(), args.ptr(), &done)
+            })
+        });
+        // A view that is closed, or whose engine died, leaves its calls without any answer.
+        while !self.closed.get() {
+            if let Some(json) = exec::within(std::time::Duration::from_secs(1), work.as_mut()).await {
+                return Ok(serde_json::from_str(&json?)?);
+            }
+        }
+        bail!("the page was closed")
     }
 
     /// Runs a script in the page and returns what it came to. `ExecuteScript` would count as the person's own click and
@@ -235,10 +246,19 @@ impl View {
     }
 }
 
+impl View {
+    /// Ends the page, whoever still holds the view.
+    pub fn close(&self) {
+        if !self.closed.replace(true) {
+            // Closing a view inside one of its own events would pull it out from under the engine.
+            let controller = self.controller.clone();
+            exec::spawn(exec::PROGRAM, async move { _ = unsafe { controller.Close() } });
+        }
+    }
+}
+
 impl Drop for View {
     fn drop(&mut self) {
-        // Closing a view inside one of its own events would pull it out from under the engine.
-        let controller = self.controller.clone();
-        exec::spawn(exec::PROGRAM, async move { _ = unsafe { controller.Close() } });
+        self.close();
     }
 }

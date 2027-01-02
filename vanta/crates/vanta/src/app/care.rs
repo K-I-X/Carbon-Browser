@@ -45,7 +45,7 @@ impl App {
                     (t.loading, t.can_back, t.can_forward, t.audible, t.camera, t.microphone) = Default::default();
                 });
             }
-            drop(pages);
+            pages.iter().for_each(|page| page.view.close());
             let recent = {
                 let mut all = self.breakdowns.borrow_mut();
                 all.retain(|at| at.elapsed() < Duration::from_secs(60));
@@ -136,7 +136,8 @@ impl App {
             let engine = self.engine.take();
             let gone = engine.as_ref().map(Engine::ended);
             self.making.borrow_mut().clear();
-            self.pages.borrow_mut().clear();
+            let pages: Vec<_> = self.pages.borrow_mut().drain().map(|(_, page)| page).collect();
+            pages.iter().for_each(|page| page.view.close());
             for window in window::all() {
                 window.destroy();
             }
@@ -202,7 +203,6 @@ impl App {
         self.apply(changes);
     }
 }
-
 
 /// Nine tenths of the computer's memory are in use, where Windows starts to slow down.
 fn short_of_memory() -> bool {

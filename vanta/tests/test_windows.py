@@ -60,6 +60,7 @@ def test_resize_maximize_restore(v):
 
 
 def test_the_title_bar_is_windows_own(v):
+    go(v, "/")
     HIT = {2: "title", 9: "maximize", 12: "top", 13: "corner", 1: "inside"}
     def part(x, y):
         x, y = v.screen(x, y)
@@ -96,11 +97,33 @@ def test_windows(v):
     v.call("tabs", window=v.window(1)["id"], cmd="detach", tabs=[moved], x=300, y=200)
     until("a window of its own", lambda: len(v.state()["windows"]) == 3 and v.pane(moved, 2))
     check(v.page("field.value", moved), "still here")
+    # Its far side can be off the screen: a window taken out of another one opens under the mouse.
+    user.SetWindowPos(v.window(2)["handle"], None, 0, 0, 0, 0, 1 | 4)
+    until("the page is drawn there", lambda: v.color(*v.middle(moved, 2), 2) == (255, 255, 255))
     v.page("field.value = ''", moved)
     v.click_ui('[aria-label="Close"]', 2)
     until("it closes", lambda: len(v.state()["windows"]) == 2)
     press("ctrl+shift+t")
     until("and comes back whole", lambda: len(v.state()["windows"]) == 3)
+
+
+def test_only_one_set_of_window_buttons(v):
+    go(v, "/")
+    width = int(v.window()["size"][0])
+    v.ui("document.documentElement.style.visibility = 'hidden'")
+    time.sleep(0.5)
+    picture, (x, y) = v.shot("see-through"), v.screen(width - 160, 0)
+    corner = picture.crop((x, y + 2, x + 140, y + 30)).convert("L")
+    low, high = corner.getextrema()
+    if high - low > 40:
+        raise Failed("Windows draws its own buttons under the interface's")
+    v.ui("document.documentElement.style.visibility = ''")
+    v.click_page("#press")
+    press("alt+space")
+    menu = until("Alt+Space opens the window's menu", lambda: user.FindWindowW("#32768", None))
+    check(bool(user.IsWindowVisible(menu)), True)
+    press("esc")
+    until("and Esc closes it", lambda: not user.FindWindowW("#32768", None))
 
 
 def test_closing_the_last_tab_ends_it(v):

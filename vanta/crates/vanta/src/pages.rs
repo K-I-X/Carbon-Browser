@@ -144,7 +144,12 @@ impl Page {
 
     /// The tab is in another window now.
     pub fn move_to(&self, window: &Window) -> Result<()> {
-        if self.parent.replace(window.handle.0 as isize) != window.handle.0 as isize {
+        let before = self.parent.replace(window.handle.0 as isize);
+        if before != window.handle.0 as isize {
+            // The compositor refuses a page that is still drawn in another window.
+            if let Some(before) = window::find(HWND(before as _)) {
+                before.arrange()?;
+            }
             unsafe { self.view.controller.SetParentWindow(window.handle)? };
             self.view.scale(window.scale())?;
         }

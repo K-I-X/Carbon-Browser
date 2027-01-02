@@ -64,8 +64,14 @@ def test_every_mouse_button(v):
     x, y = v.middle()
     v.page("seen.length = 0")
     v.click(x, y, button="middle")
-    until("the middle button", lambda: "auxclick:1:" in v.page("seen"))
-    press("esc")
+    until("the middle button", lambda: {"mousedown:1:", "mouseup:1:"} <= set(v.page("seen")))
+    v.move(x, y + 90)
+    until("the page scrolls by itself", lambda: v.page("scrollY") > 50)
+    v.click(x, y + 90)
+    time.sleep(0.3)
+    stopped = v.page("scrollY")
+    time.sleep(0.3)
+    check(v.page("scrollY"), stopped)
     v.click(x, y, button="right")
     until("the right button", lambda: "contextmenu:2:" in v.page("seen"))
     time.sleep(0.5)
@@ -261,7 +267,10 @@ def test_a_page_asks_before_it_closes(v):
 def test_sound_is_told(v):
     go(v, "/sound")
     v.click_page("#play")
-    until("the tab plays", lambda: v.tab()["audible"])
+    try:
+        until("the tab plays", lambda: v.tab()["audible"])
+    except Failed as error:
+        raise Failed(f"{error}; the page's sound is {v.page('[a.state, a.currentTime, a.baseLatency]')}")
     v.click_page("#stop")
     until("it is quiet again", lambda: not v.tab()["audible"])
 

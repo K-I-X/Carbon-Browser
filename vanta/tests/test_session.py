@@ -139,8 +139,7 @@ def test_without_webview2(exe):
     process = subprocess.Popen([exe, "--profile", tempfile.mkdtemp()], env=env)
     try:
         box = until("a message", lambda: user.FindWindowW("#32770", "VANTA"), 20)
-        text = user.FindWindowExW(box, None, "Static", None) and " ".join(read_texts(box))
-        check("WebView2" in text, True)
+        until("that names WebView2", lambda: any("WebView2" in text for text in read_texts(box)))
         user.PostMessageW(box, 0x10, 0, 0)
         process.wait(15)
     finally:
@@ -152,6 +151,7 @@ def read_texts(box):
     found, child = [], None
     while child := user.FindWindowExW(box, child, None, None):
         text = ctypes.create_unicode_buffer(2000)
-        user.GetWindowTextW(child, text, 2000)
+        # GetWindowText can't read another program's controls.
+        user.SendMessageW(child, 0x0D, 2000, ctypes.addressof(text))
         found.append(text.value)
     return found

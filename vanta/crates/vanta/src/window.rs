@@ -66,6 +66,8 @@ pub struct Window {
     pub scene: Scene,
     pub input: Input,
     pub interface: RefCell<Option<Rc<View>>>,
+    /// Windows' menu for a window: move, size, close.
+    menu: HMENU,
     /// The interface has asked for its `Boot`, so it can hear events.
     pub ready: Cell<bool>,
     pub layout: RefCell<LayoutReport>,
@@ -177,7 +179,12 @@ impl Window {
                 None,
             )
             .context("Windows couldn't open a window")?;
+            // With a system menu of its own the compositor draws Windows' three buttons too, and they show through the
+            // interface wherever it is see-through. So the menu is taken out first, and `system_menu` shows it.
+            let menu = GetSystemMenu(handle, false);
+            SetWindowLongW(handle, GWL_STYLE, (GetWindowLongW(handle, GWL_STYLE) as u32 & !WS_SYSMENU.0) as i32);
             let window = Rc::new(Self {
+                menu,
                 handle,
                 id,
                 ghost,
@@ -417,7 +424,13 @@ impl Window {
         self.showing.take();
         self.small.take();
         self.input.forget();
-        drop(self.interface.take());
+        self.close_interface();
+    }
+
+    fn close_interface(&self) {
+        if let Some(view) = self.interface.take() {
+            view.close();
+        }
     }
 
     pub fn toggle_fullscreen(self: &Rc<Self>) -> Result<()> {
@@ -461,6 +474,22 @@ impl Window {
     pub fn toggle_maximize(&self) {
         let way = if self.maximized() { SW_RESTORE } else { SW_MAXIMIZE };
         unsafe { _ = ShowWindow(self.handle, way) };
+    }
+
+    /// Alt+Space: the menu every window has, which also moves and sizes it by keyboard.
+    pub fn system_menu(&self) {
+        let (large, fixed) = (self.maximized(), self.maximized() || self.covers_screen());
+        unsafe {
+            for (item, off) in [(SC_RESTORE, !large), (SC_MAXIMIZE, fixed), (SC_MOVE, fixed), (SC_SIZE, fixed)] {
+                _ = EnableMenuItem(self.menu, item, if off { MF_GRAYED } else { MF_ENABLED });
+            }
+            let mut corner = POINT::default();
+            _ = ClientToScreen(self.handle, &mut corner);
+            let chosen = TrackPopupMenu(self.menu, TPM_RETURNCMD, corner.x, corner.y, None, self.handle, None);
+            if chosen.0 != 0 {
+                _ = PostMessageW(Some(self.handle), WM_SYSCOMMAND, WPARAM(chosen.0 as usize), LPARAM(0));
+            }
+        }
     }
 
     pub fn bring_forward(&self) {
@@ -603,7 +632,7 @@ impl Window {
                 exec::end(self.scope);
                 self.showing.take();
                 self.small.take();
-                self.interface.take();
+                self.close_interface();
             }
             _ => return Ok(None),
         }

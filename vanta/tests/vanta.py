@@ -339,6 +339,10 @@ class Vanta:
     def click_page(self, selector, tab=None, at=0, **more):
         self.click(*self.in_page(selector, tab, at), at, **more)
 
+    def color(self, x, y, at=0):
+        """What is on the screen there."""
+        return ImageGrab.grab(all_screens=True).convert("RGB").getpixel(self.screen(x, y, at))
+
     def shot(self, name):
         """A picture of the whole screen, as a person sees it."""
         SHOTS.mkdir(parents=True, exist_ok=True)

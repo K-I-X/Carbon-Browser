@@ -97,7 +97,11 @@ impl App {
         let page = self.pages.borrow_mut().remove(tab);
         if let Some(page) = page {
             // One that still downloads is kept by its download.
-            _ = page.view.show(false);
+            if page.downloading() {
+                _ = page.view.show(false);
+            } else {
+                page.view.close();
+            }
             self.arrange_around(tab);
         }
     }

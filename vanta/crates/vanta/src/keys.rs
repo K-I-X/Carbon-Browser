@@ -52,6 +52,11 @@ pub fn pressed(window: &Rc<Window>, from: &Target, args: &ICoreWebView2Accelerat
     if !matches!(kind, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN | COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN) {
         return Ok(false);
     }
+    if kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN && key == VK_SPACE.0 as u32 {
+        let window = window.clone();
+        exec::spawn(window.scope, async move { window.system_menu() });
+        return Ok(true);
+    }
     let Some(shortcut) = Shortcut::from_vk(key as u16, held(VK_CONTROL), held(VK_SHIFT), held(VK_MENU)) else { return Ok(false) };
     let Some((command, page_first)) = app().keymap.borrow().find(&shortcut) else { return Ok(false) };
     if ENGINE.contains(&command) && matches!(from, Target::Page(_)) {
