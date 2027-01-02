@@ -1,11 +1,13 @@
 // The kinds and what each can be filtered by. Every choice is an address, so back undoes it. A filter is only there when a source
 // that is on can really do it.
 import { signal } from "@preact/signals";
-import { Field, Key, menuProps, openPopover, type Items } from "../controls";
+import { Field, Key, menuProps, openPopover, toast, type Items } from "../controls";
 import { Icon } from "../icons/Icon";
 import { day, FILTERS, KINDS, turned } from "./address";
 import { ago, boot, fixed, go, say, search, sources, to, wished, writing } from "./state";
 import { LANGUAGES, REGIONS } from "./places";
+import { roughly } from "./Places";
+import { apart, ltr } from "./words";
 
 export function Kinds() {
   const now = search.value.kind;
@@ -42,6 +44,32 @@ function DateFilter() {
     </span>
   );
 }
+const place = signal(""), asking = signal<"" | "asking" | "failed">("");
+/** Where "near" is: nowhere, a place one writes, or where Windows says this computer is, asked for only on a click. */
+function NearFilter() {
+  const words = say.value, { near } = search.value, here = near && /^-?[\d.]+,-?[\d.]+$/.test(near);
+  const shown = !near ? words.near : words.nearNow(here ? ltr(near.replace(",", ", ")) : apart(near));
+  const locate = () => {
+    asking.value = "asking";
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      asking.value = "";
+      toast({ text: words.exact(writing.value.unit(coords.accuracy < 1000 ? coords.accuracy : coords.accuracy / 1000, coords.accuracy < 1000 ? "meter" : "kilometer", 1)), icon: "check", name: "near" });
+      // Long enough to read how exact it is; the answer itself is on the next page.
+      setTimeout(() => go({ near: roughly(coords.latitude, coords.longitude) }), 1200);
+    }, () => void (asking.value = "failed"), { timeout: 10_000, maximumAge: 600_000 });
+  };
+  const Body = () => (
+    <form class="s-own" onSubmit={(e) => (e.preventDefault(), go({ near: place.value.trim() || null }))}>
+      <Field label={words.place} placeholder={words.place} value={place.value} onInput={(v) => void (place.value = v)} autofocus />
+      <Key look="main" type="submit">{words.use}</Key>
+      <Key onClick={locate} disabled={asking.value === "asking"}>{words.locate}</Key>
+      {asking.value && <p role="status">{asking.value === "asking" ? words.locating : words.noPlace}</p>}
+      {near && <Key look="quiet" onClick={() => go({ near: null })}>{words.anywhere}</Key>}
+    </form>
+  );
+  return <button type="button" class="s-filter" data-on={near !== wished.value.near || undefined} aria-haspopup="dialog" onClick={(e) => (([place.value, asking.value] = [here ? "" : (near ?? ""), ""]), openPopover(e.currentTarget, words.near, () => <Body />))}><span>{shown}</span><Icon name="down" size={12} /></button>;
+}
+
 const first = signal(""), last = signal("");
 function OwnDates() {
   const words = say.value, wrong = !!first.value && !!last.value && first.value > last.value, today = day(Date.now());
@@ -77,9 +105,9 @@ function Written({ name }: { name: string }) {
 
 export const filtered = () => {
   const s = search.value, usual = wished.value;
-  return !!(s.from || s.to || s.lens || s.language !== usual.language || s.region !== usual.region || Object.keys(s.filters).length);
+  return !!(s.from || s.to || s.lens || s.near !== usual.near || s.language !== usual.language || s.region !== usual.region || Object.keys(s.filters).length);
 };
-export const unfiltered = () => ({ from: null, to: null, lens: null, filters: {}, language: wished.value.language, region: wished.value.region });
+export const unfiltered = () => ({ from: null, to: null, lens: null, filters: {}, language: wished.value.language, region: wished.value.region, near: wished.value.near });
 
 export function Filters() {
   const words = say.value, s = search.value, w = writing.value;
@@ -94,6 +122,7 @@ export function Filters() {
   return (
     <div class="s-filters" role="group" aria-label={words.filters}>
       {Object.entries(FILTERS[s.kind]).filter(([name]) => can(name)).map(([name, values]) => (values.length ? pick(name, values) : <Written key={name} name={name} />))}
+      {s.kind === "maps" && <NearFilter />}
       {can("date") && <DateFilter />}
       {can("language") && <Filter name={words.language} shown={s.language ? w.name("language", s.language) : words.anyLanguage} on={s.language !== wished.value.language} items={() => [
         { label: words.anyLanguage, on: !s.language, run: () => go({ language: null }) }, "-", ...list(LANGUAGES, "language").map(({ code, label }) => ({ label, on: s.language === code, run: () => go({ language: code }) })),

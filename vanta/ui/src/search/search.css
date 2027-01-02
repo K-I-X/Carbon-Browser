@@ -161,6 +161,48 @@ a.s-meta:hover { color: var(--ink); }
 .s-where { display: flex; gap: 6px; align-items: baseline; }
 .s-where > .s-host { flex: none; max-width: 70%; }
 
+/* ---------- places ---------- */
+.s-places { grid-column: 1 / -1 !important; padding-inline: var(--edge-in); display: grid; grid-template-columns: inherit; align-items: start; }
+.s-places[data-map] { grid-template-columns: minmax(320px, 440px) minmax(0, 1fr); gap: 24px; }
+.s-places:not([data-map]) { grid-column: 2 !important; padding: 0; grid-template-columns: minmax(0, calc(var(--from) + var(--axis) + var(--main))); }
+.s-nomap { margin: 0 0 16px; padding-inline-start: 46px; }
+.s-place { position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr) auto auto; padding: 12px 0; border-top: 1px solid var(--hair); align-items: start; }
+.s-place:first-child { border: 0; padding-top: 2px; }
+.s-number { width: 26px; height: 26px; display: grid; place-items: center; border-radius: var(--r-key); font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink2); box-shadow: inset 0 0 0 1px var(--edge); }
+.s-place[data-viewed] > .s-number { background: var(--face); color: var(--on-plate); box-shadow: var(--glint); }
+.s-place > .s-says { grid-column: 2; }
+.s-place h2 { font: var(--section); }
+.s-place h2 > a { text-decoration: none; }
+.s-place h2 > a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--ink2); }
+.s-place .s-source { margin-top: 4px; font: var(--fine); }
+.s-place > .v-tick { padding: 6px; opacity: 0; transition: opacity var(--t-fade); }
+.s-place:is(:hover, :focus-within, [data-chosen]) > .v-tick, .s-page:has([data-chosen]) .s-place > .v-tick { opacity: 1; }
+.s-place > .s-more { margin: -2px 0 0; opacity: 1; }
+.s-map { position: sticky; inset-block-start: 84px; height: calc(100vh - 236px); min-height: 320px; border-radius: var(--r-pane); overflow: hidden; background: var(--well); isolation: isolate; }
+.s-chart { position: absolute; inset: 0; direction: ltr; }
+.s-map > p[role="status"] { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--ink2); background: var(--well); }
+.s-chart .maplibregl-canvas-container, .s-chart canvas { position: absolute; inset: 0; }
+.s-chart .maplibregl-canvas-container.maplibregl-interactive { cursor: grab; touch-action: none; }
+.s-chart .maplibregl-canvas-container.maplibregl-interactive:active { cursor: grabbing; }
+.s-chart .maplibregl-marker { position: absolute; top: 0; left: 0; will-change: transform; }
+.s-chart .maplibregl-control-container { display: none; }
+/* The same plate as in the list, standing on its place. */
+.s-mark-on { min-width: 26px; height: 26px; padding: 0 5px; border-radius: var(--r-key); background: var(--up); color: var(--ink); font: var(--base); font-weight: 650; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 1px var(--edge-hi), var(--sh-key); margin-top: -7px; }
+.s-mark-on::after { content: ""; position: absolute; inset: 100% auto auto 50%; width: 1px; height: 7px; background: var(--ink); }
+.s-mark-on[data-on] { background: var(--face); color: var(--on-plate); z-index: 2; box-shadow: var(--glint), var(--sh-key); }
+.s-map-keys { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; display: grid; gap: 2px; padding: 3px; background: var(--up); border: 1px solid var(--rim); border-radius: var(--r-menu); box-shadow: var(--sh-key); }
+.s-map-keys > button { font: var(--second); font-weight: 650; }
+.s-map-keys > button > span { display: grid; }
+.s-here { position: absolute; inset-block-start: 12px; inset-inline: 0; margin-inline: auto; width: max-content; }
+.s-credit { position: absolute; inset-block-end: 0; inset-inline-end: 0; padding: 2px 8px; font: var(--fine); background: color-mix(in srgb, var(--page) 82%, transparent); border-start-start-radius: var(--r-key); }
+.s-credit a { text-underline-offset: 2px; text-decoration-color: var(--edge); }
+
+/* ---------- offers ---------- */
+.s-found p.s-offer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin-top: 6px; }
+.s-offer > b { font: 600 17px/24px var(--f); font-variant-numeric: tabular-nums; }
+.s-offer > span { color: var(--ink); }
+.s-offer > small { font: var(--fine); color: var(--ink2); }
+
 /* ---------- groups between the results ---------- */
 .s-strip { display: flex; flex-wrap: wrap; gap: 6px; height: 104px; overflow: hidden; }
 .s-strip > li { height: 104px; min-width: 64px; }
@@ -329,6 +371,8 @@ body:has(.s-tray) .v-toasts { bottom: 90px; }
 
 /* ---------- less room ---------- */
 @media (width < 900px) {
+  .s-places[data-map] { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .s-places > .s-map { grid-row: 1; height: 42vh; min-height: 240px; z-index: 2; inset-block-start: 76px; }
   /* The large picture takes the window; the wall waits where it is. */
   .s-wall[data-viewing] { grid-template-columns: minmax(0, 1fr); }
   .s-large { position: fixed; z-index: 7; inset: 0; max-height: none; padding: 12px var(--edge-in) 24px; background: var(--page); }

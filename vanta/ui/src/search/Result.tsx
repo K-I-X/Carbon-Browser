@@ -8,6 +8,7 @@ import { contextMenu, IconKey, Tick } from "../controls";
 import { Icon } from "../icons/Icon";
 import { choose, safe } from "./do";
 import { resultMenu } from "./menu";
+import { Price } from "./Offer";
 import { at, flag, isChosen, say, search, sourceName, writing } from "./state";
 import { openWhy } from "./Why";
 import { plain } from "./words";
@@ -60,6 +61,7 @@ export function Result({ found, children }: { found: Found; children?: Component
         <h2 dir="auto"><a {...linkProps(found.url)} data-result aria-describedby={`from ${found.url}`}>{title ? <Marked of={found.title} /> : found.shown.host}</a></h2>
         {found.snippet.length > 0 && <p dir="auto"><Marked of={found.snippet} /></p>}
         {children}
+        {found.offer && <Price offer={found.offer} />}
         {(found.visited || found.moved) && <p class="s-flags">{found.visited && <span><Icon name="check" size={12} />{words.visited}</span>}{found.moved && <button type="button" onClick={() => openWhy(found)}><Icon name="sort" size={12} />{words.moved}</button>}</p>}
       </div>
       {found.picture && !video && <img class="s-thumb" src={found.picture.small} alt="" width={96} height={64} loading="lazy" decoding="async" referrerpolicy="no-referrer" />}

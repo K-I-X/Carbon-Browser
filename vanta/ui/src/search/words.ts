@@ -80,7 +80,8 @@ const en = {
 
   author: "By", licence: "Licence", unknownLicence: "The source doesn't say. Ask before you use it.", sizeOf: "Size", openPage: "Open the page", openPicture: "Open the picture", previousPicture: "Previous picture", nextPicture: "Next picture", picture: "Picture", noPicture: "The picture couldn't be loaded.",
   lengthSay: (m: string) => `${m} long`, seller: "Seller", seenAt: (d: string) => `Price seen ${d}`, seenUnknown: "The source doesn't say when it saw this price.", noOffers: "No shop or price source is switched on, so there is nothing real to show here.",
-  map: "Map", hours: "Hours", phone: "Phone", address: "Address", moved: "Moved by your rules", onMap: "Show on the map", searchHere: "Search this area", flat: "From above", tilted: "With buildings", zoomIn: "Closer", zoomOut: "Further away", north: "North up", noMap: "The map couldn't be loaded. The list is complete without it.", directions: "Open in OpenStreetMap", noHours: "Hours aren't known",
+  map: "Map", hours: "Hours", phone: "Phone", address: "Address", moved: "Moved by your rules", onMap: "Show on the map", searchHere: "Search this area", flat: "From above", tilted: "With buildings", zoomIn: "Closer", zoomOut: "Further away", north: "North up", noMap: "The map couldn't be loaded. The list is complete without it.", directions: "OpenStreetMap", noHours: "Hours aren't known", mapOff: "The map itself is switched off, so this is the list alone.",
+  near: "Near", anywhere: "No place", nearNow: (p: string) => `Near ${p}`, place: "City or address", locate: "Where I am now", locating: "Asking Windows where this computer is", noPlace: "Windows didn't say where this computer is. Write a city instead.", exact: (km: string) => `Windows knows it to about ${km}. VANTA passes on no more than a square of one kilometre.`,
 
   settings: "Search settings", close: "Done", keys: "Keys", keyList: [
     ["/", "To the search field"], ["j k  ↓ ↑", "Next and previous result"], ["Enter", "Open"], ["Ctrl Enter", "Open in the background"], ["b", "Open beside the results"], ["x", "Choose to compare"], ["c", "Compare what is chosen"], ["h", "Hide the site"], ["w", "Why it is here"], ["m", "Everything for this result"], ["?", "This list"],
@@ -154,7 +155,8 @@ const ar: Said = {
 
   author: "تصوير", licence: "الترخيص", unknownLicence: "لا يذكره المصدر. استأذن قبل استخدامها.", sizeOf: "الأبعاد", openPage: "افتح الصفحة", openPicture: "افتح الصورة", previousPicture: "الصورة السابقة", nextPicture: "الصورة التالية", picture: "صورة", noPicture: "تعذّر تحميل الصورة.",
   lengthSay: (m) => `المدة ${m}`, seller: "البائع", seenAt: (d) => `شوهد السعر ${d}`, seenUnknown: "لا يذكر المصدر متى شاهد هذا السعر.", noOffers: "لا مصدر مفعّل للمتاجر والأسعار، فلا شيء حقيقي يُعرض هنا.",
-  map: "الخريطة", hours: "ساعات العمل", phone: "الهاتف", address: "العنوان", moved: "نقلته قواعدك", onMap: "أظهره على الخريطة", searchHere: "ابحث في هذه المنطقة", flat: "من الأعلى", tilted: "مع المباني", zoomIn: "تكبير", zoomOut: "تصغير", north: "الشمال إلى الأعلى", noMap: "تعذّر تحميل الخريطة. القائمة كاملة بدونها.", directions: "افتح في OpenStreetMap", noHours: "ساعات العمل غير معروفة",
+  map: "الخريطة", hours: "ساعات العمل", phone: "الهاتف", address: "العنوان", moved: "نقلته قواعدك", onMap: "أظهره على الخريطة", searchHere: "ابحث في هذه المنطقة", flat: "من الأعلى", tilted: "مع المباني", zoomIn: "تكبير", zoomOut: "تصغير", north: "الشمال إلى الأعلى", noMap: "تعذّر تحميل الخريطة. القائمة كاملة بدونها.", directions: "OpenStreetMap", noHours: "ساعات العمل غير معروفة", mapOff: "الخريطة نفسها متوقفة، فهذه القائمة وحدها.",
+  near: "قرب", anywhere: "بلا مكان", nearNow: (p) => `قرب ${p}`, place: "مدينة أو عنوان", locate: "مكاني الآن", locating: "نسأل Windows عن مكان هذا الجهاز", noPlace: "لم يحدد Windows مكان هذا الجهاز. اكتب اسم مدينة.", exact: (km) => `يعرفه Windows بدقة ${km} تقريباً، ولا يمرر VANTA إلا مربعاً طوله كيلومتر.`,
 
   settings: "إعدادات البحث", close: "تم", keys: "لوحة المفاتيح", keyList: [
     ["/", "إلى خانة البحث"], ["j k  ↓ ↑", "النتيجة التالية والسابقة"], ["Enter", "افتح"], ["Ctrl Enter", "افتح في الخلفية"], ["b", "افتح بجانب النتائج"], ["x", "اختر للمقارنة"], ["c", "قارن ما اخترته"], ["h", "أخفِ الموقع"], ["w", "لماذا هو هنا"], ["m", "كل ما يخص هذه النتيجة"], ["?", "هذه القائمة"],
@@ -209,7 +211,7 @@ export class Writing {
     }
   }
   day = (at: number, zone?: string) => new Intl.DateTimeFormat(this.locale, { weekday: "short", ...(zone && { timeZone: zone }) }).format(at);
-  unit = (n: number, unit: string) => new Intl.NumberFormat(this.locale, { style: "unit", unit, maximumFractionDigits: 0 }).format(n);
+  unit = (n: number, unit: string, most = 0) => new Intl.NumberFormat(this.locale, { style: "unit", unit, maximumFractionDigits: most }).format(n);
   days = (n: number) => (n > 0 ? new Intl.NumberFormat(this.locale, { style: "unit", unit: "day", unitDisplay: "long" }).format(n) : "");
   length(seconds: number) {
     const two = (n: number) => String(n).padStart(2, "0"), h = Math.floor(seconds / 3600), m = Math.floor(seconds / 60) % 60;

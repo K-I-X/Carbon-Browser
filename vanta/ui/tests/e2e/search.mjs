@@ -1,6 +1,7 @@
 // The results page against its stand-in. Needs `npm run dev` and Playwright.
 import assert from "node:assert/strict";
 import { browser, done, errors, until, URL_UI } from "./kit.mjs";
+import { serveTiles } from "./tiles.mjs";
 
 const PAGE = `${URL_UI}search.html`;
 async function open(query, { width = 1440, height = 900, ...more } = {}) {
@@ -250,6 +251,55 @@ const asked = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("s
   await page.locator(".s-change output", { hasText: "3.0725" }).waitFor();
   await page.goto(`${PAGE}?q=${encodeURIComponent("12*(3+4)")}`);
   assert.equal(await page.locator(".s-sum output").innerText(), "84");
+  await page.context().close();
+}
+{ // Places: the same numbers in the list and on the map, which is asked for only here, and the list alone when it can't be had.
+  const page = await open("?q=coffee"), asked = [];
+  page.on("request", (r) => r.url().includes("openfreemap") && asked.push(r.url()));
+  await page.waitForTimeout(300);
+  assert.deepEqual(asked, [], "no map is fetched for other kinds");
+  await serveTiles(page.context());
+  await page.goto(`${PAGE}?q=coffee&kind=maps`);
+  const marks = page.locator(".s-mark-on");
+  await until("every place has its mark", async () => (await marks.count()) === 5, 10_000);
+  await until("the map has streets", () => asked.some((url) => url.endsWith(".pbf")), 10_000);
+  await page.keyboard.press("j");
+  await page.keyboard.press("j");
+  await until("its mark is lit", async () => (await page.locator(".s-mark-on[data-on]").innerText()) === "2");
+  await page.getByRole("button", { name: "4. The Example Library" }).click();
+  assert.match(await page.locator(".s-place[data-viewed]").innerText(), /The Example Library/);
+  await page.getByRole("button", { name: "With buildings" }).click();
+  assert.equal(await page.getByRole("button", { name: "With buildings" }).getAttribute("aria-pressed"), "true");
+  assert.match(await page.locator(".s-credit").innerText(), /OpenStreetMap/);
+  const { x, y, width, height } = await page.locator(".s-chart").boundingBox();
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width / 2 + 90, y + height / 2 + 40, { steps: 6 });
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Search this area" }).click();
+  await page.waitForURL(/near=29\.\d\d(,|%2C)4[78]\.\d\d(&|$)/);
+
+  // Where this computer is goes no further than to a kilometre, and only after a click.
+  await page.context().grantPermissions(["geolocation"]);
+  await page.context().setGeolocation({ latitude: 29.376123, longitude: 47.977456, accuracy: 40 });
+  await page.getByRole("button", { name: /^Near/ }).click();
+  await page.getByRole("button", { name: "Where I am now" }).click();
+  await page.getByText("Windows knows it to about 40 m").waitFor();
+  await page.waitForURL(/near=29\.38(,|%2C)47\.98/);
+
+  await page.context().unroute("https://tiles.openfreemap.org/**");
+  await page.context().route("https://tiles.openfreemap.org/**", (route) => route.abort());
+  await page.goto(`${PAGE}?q=coffee&kind=maps`);
+  await page.getByText("The map couldn't be loaded.").waitFor({ timeout: 10_000 });
+  assert.equal(await page.locator(".s-place").count(), 5);
+  await page.evaluate(() => sessionStorage.setItem("stand-in", JSON.stringify({ settings: { "search.sourcesOff": ["openfreemap"] } })));
+  await page.reload();
+  await page.getByText("The map itself is switched off").waitFor();
+  assert.equal(await page.locator(".s-map").count(), 0);
+  // Prices are written as in the country, with when they were seen.
+  await page.goto(`${PAGE}?q=towers&kind=shopping`);
+  assert.match(await page.locator(".s-offer").first().innerText(), /KWD\s12\.500[^]*Price seen yesterday/);
+  assert.match(await page.locator(".s-offer").last().innerText(), /doesn't say when it saw/);
   await page.context().close();
 }
 { // Arabic: the whole page turns, each piece of text keeps its own direction, and nothing sticks out at any width.

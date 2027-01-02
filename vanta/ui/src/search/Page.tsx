@@ -4,6 +4,7 @@ import { Mark } from "../dial/Mark";
 import { Blocks } from "./Blocks";
 import { Field } from "./Field";
 import { Filters, Kinds } from "./Filters";
+import { Places } from "./Places";
 import { openSettings } from "./settings";
 import { boot, main, results, say, search, side, to, trouble, wide, writing } from "./state";
 import { Broken, End, Nothing, Notes, Status } from "./Status";
@@ -49,18 +50,18 @@ export function Page() {
   const words = say.value, r = results.value, { text, kind } = search.value, asked = !!text.trim();
   const beside = wide.value && side.value.length > 0;
   const empty = !!r?.done && !main.value.some((b) => b.is !== "personal" && b.is !== "related") && !side.value.some((b) => b.is === "about");
-  const wall = kind === "images";
+  const full = kind === "images" || kind === "maps", list = () => main.value.flatMap((b) => (b.is === "found" ? b.found : []));
   return (
     <div class="s-page" data-kind={kind}>
       {asked && <a class="s-skip" href="#results">{words.toResults}</a>}
       <Head />
       {asked && <div class="s-row s-choices"><div class="s-says"><Kinds /><Filters /></div></div>}
       {!asked ? <Welcome /> : trouble.value ? <Broken /> : (
-        <div class="s-body" data-wide={wall || undefined} id="results" tabIndex={-1}>
+        <div class="s-body" data-wide={full || undefined} id="results" tabIndex={-1}>
           <main aria-label={words.kind[kind]}>
             <div class="s-row s-top"><div class="s-says"><Status /><Notes /></div></div>
             {empty && <Nothing />}
-            {wall ? <Wall items={main.value.flatMap((b) => (b.is === "found" ? b.found : []))} /> : <Blocks of={main.value} />}
+            {kind === "images" ? <Wall items={list()} /> : kind === "maps" ? <Places items={list()} /> : <Blocks of={main.value} />}
             {r?.done && !empty && <Pages />}
             <End />
           </main>

@@ -28,6 +28,7 @@ export const SOURCES: Source[] = [
   source("wire", "Sample Newswire", ["news", "web"], { filters: ["date", "language", "region", "outlet", "order"] }),
   source("reels", "Sample Reels", ["videos"], { filters: ["length", "date", "order"] }),
   source("maps", "Sample Streets", ["maps"], { credit: "© Sample Streets contributors", filters: ["region", "open"] }),
+  source("openfreemap", "OpenFreeMap", ["maps"], { credit: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap", filters: [], link: "https://openfreemap.org/", sees: "Which part of the map you look at." }),
   source("forum", "Sample Forums", ["discussions", "web"], { filters: ["date", "order"] }),
   source("offers", "Sample Offers", ["shopping"], { filters: ["price", "shop", "stock", "region"] }),
   source("broad", "A web search service", ["web", "images", "videos", "news"], { on: false, needs: "It needs a key of your own. Nobody has given one yet." }),
@@ -120,6 +121,6 @@ export function found_for(search: Search, all = false): Results {
       .map(([question, text]) => ({ question: question!, answer: answer("passage", question!, text!, "https://encyclopedia.example/wiki/Kuwait_Towers", "Kuwait Towers - Sample Encyclopedia", NOW - 41 * DAY) })),
     related: !web || sum ? [] : arabic ? ["أبراج الكويت السعر", "مطعم أبراج الكويت", "متحف الكويت الوطني", "شارع الخليج العربي"] : ["kuwait towers restaurant", "kuwait towers ticket price", "liberation tower kuwait", "sune sample architect", "gulf road kuwait", "أبراج الكويت"],
     personal: web && /tower|أبراج/.test(text) ? [{ kind: "tab", title: "Plan for Saturday", url: "https://notes.example/saturday", shown: "notes.example/saturday", icon: null, tab: "t1" }, { kind: "bookmark", title: "Kuwait Towers, tickets", url: "https://www.kuwait-towers.example/tickets", shown: "kuwait-towers.example/tickets", icon: null, tab: null }] : [],
-    sources: [{ source: "own", ms: 9, count: items.length, trouble: null }, ...SOURCES.filter((s) => s.on && !s.own && s.kinds.includes(search.kind)).map((s, i) => ({ source: s.id, ms: 180 + i * 140, count: items.filter((f) => f.sources.includes(s.id)).length, trouble: null }))],
+    sources: [{ source: "own", ms: 9, count: items.length, trouble: null }, ...SOURCES.filter((s) => s.on && !s.own && s.id !== "openfreemap" && s.kinds.includes(search.kind)).map((s, i) => ({ source: s.id, ms: 180 + i * 140, count: items.filter((f) => f.sources.includes(s.id)).length, trouble: null }))],
   };
 }
