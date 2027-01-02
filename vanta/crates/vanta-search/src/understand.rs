@@ -438,6 +438,20 @@ pub fn read(search: &Search) -> Query {
     query.text = text;
     look_for_place(&mut query);
     look_for_wants(&mut query, search.kind);
+    // `TypeError: undefined is not a function`: what the value was at that moment, pages write `x` there.
+    if query.exact_words().iter().any(|w| is_code(w)) {
+        for part in query.all.iter_mut().flatten().filter(|p| !p.exact && p.words.iter().all(|w| matches!(w.exact.as_str(), "undefined" | "null"))) {
+            part.weak = true;
+        }
+    }
+    // `line by line`: the second time it says nothing new.
+    for n in 1..query.all.len() {
+        let [part] = query.all[n].as_slice() else { continue };
+        let same = |c: &Vec<Part>| c.len() == 1 && !c[0].weak && c[0].field == part.field && c[0].words.iter().map(|w| &w.stem).eq(part.words.iter().map(|w| &w.stem));
+        if !part.exact && query.all[..n].iter().any(same) {
+            query.all[n][0].weak = true;
+        }
+    }
     // When every word is small they are what was asked for: `the who`.
     if query.all.iter().flatten().all(|p| p.weak) {
         query.all.iter_mut().flatten().for_each(|p| p.weak = false);
@@ -528,7 +542,7 @@ const CUES: &[(Want, &str)] = &[
     (Want::Pictures, "~images of|~pictures of|~photos of|~pics of|images|photos|wallpaper|wallpapers|logo|~صور|خلفيات|شعار"),
     (Want::Videos, "video|videos|trailer|watch|فيديو|فيديوهات|مقطع|اعلان فيلم"),
     (Want::Buy, "~buy|price|prices|cheap|cheapest|deal|deals|discount|for sale|~شراء|سعر|اسعار|ارخص|عروض|للبيع|خصم"),
-    (Want::Talk, "reddit|forum|vs|versus|review|reviews|opinions|worth it|مراجعه|تقييم|تجربه|راي|منتدي"),
+    (Want::Talk, "~vs|~versus|~ضد|reddit|forum|review|reviews|opinions|worth it|مراجعه|تقييم|تجربه|راي|منتدي"),
     (Want::Site, "~official site|~official website|~website|~homepage|~login|~log in|~sign in|~الموقع الرسمي|~موقع|~تسجيل الدخول|~تسجيل دخول"),
     (Want::Weather, "weather|forecast|temperature|rain|sunrise|sunset|طقس|الطقس|حاله الجو|درجه الحراره|الشروق|الغروب"),
     (Want::Time, "time in|~what time|time now|current time|time zone|الساعه|الوقت في|التوقيت"),
@@ -648,6 +662,8 @@ mod tests {
             ("-intitle:old new1", "new1 -title:old"),
             ("the best phone", "the? best? phone"),
             ("the who", "the who"),
+            ("TypeError: undefined is not a function", "typeerror undefined? is? not? a? function"),
+            ("read file line by line", "read file line by? line?"),
             ("wi-fi router", "(wi fi) router"),
             ("27\" monitor", "27 monitor"),
             ("c++ -- test", "c++ test"),

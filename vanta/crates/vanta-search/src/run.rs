@@ -33,6 +33,8 @@ use vanta_core::{
 
 /// The id of VANTA's own index among the sources.
 pub const OWN: &str = "vanta";
+/// So much of what the best result has of the question must a result have too.
+const LEAST: f64 = 0.4;
 /// How long the first results wait for company. What comes later stands below.
 const PATIENCE: Duration = Duration::from_millis(700);
 /// A source that hasn't answered by then has given up.
@@ -584,6 +586,9 @@ impl Work {
         self.you.rules = rules;
         (self.hidden, self.undated, self.lens_left_out) = (self.hidden + hidden, self.undated + undated, self.lens_left_out + lens);
         out.retain(|i| !self.before.contains(&i.key));
+        // What lacks most of what was asked is no result when others have it: `error` alone for `error 1603`.
+        let most = out.iter().map(|i| i.covers).fold(0.0, f64::max);
+        out.retain(|i| i.covers >= most * LEAST);
         out.sort_by(|a, b| b.score.total_cmp(&a.score));
         Ok(out)
     }

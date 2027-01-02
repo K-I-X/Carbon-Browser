@@ -7,7 +7,10 @@ use crate::{
     weights::{self, Factor},
     words::{self, Word},
 };
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    ops::Range,
+};
 use vanta_core::{
     address::page_key,
     api::{
@@ -42,6 +45,8 @@ pub struct Item {
     names: Vec<Vec<Word>>,
     address: Vec<Word>,
     pub(crate) body: Vec<Word>,
+    /// Which words of `body` are a heading, for each one.
+    heads: Vec<Range<usize>>,
     /// Who found it, and for external sources at which place, from 0.
     pub sources: Vec<(Id, Option<usize>)>,
     pub parts: Vec<(Factor, f64)>,
@@ -56,17 +61,17 @@ impl Item {
     pub fn new(entry: Entry, text: String, source: Id, order: Option<usize>) -> Item {
         // The name of a site is also what stands before its `.com`, on its front page.
         let label = if is_front(&entry.url) { main_label(&entry.host) } else { "" };
-        Item {
+        let mut item = Item {
             title: words::split(bare_title(&entry.title, &entry.site, &entry.host)),
             names: entry.names.iter().map(String::as_str).chain([label]).map(words::split).filter(|n| !n.is_empty()).collect(),
             address: words::split(&vanta_core::address::show_text(&entry.url)),
-            body: words::split(&text),
             sources: vec![(source, order)],
             key: page_key(&entry.url),
             entry,
-            text,
             ..Item::default()
-        }
+        };
+        item.read(text);
+        item
     }
 
     /// From an external source.
@@ -91,6 +96,9 @@ impl Item {
     /// The text of a page of the index is read only when the page has a chance.
     pub fn read(&mut self, text: String) {
         self.body = words::split(&text);
+        let word_at = |at: usize| self.body.partition_point(|w| w.at.start < at);
+        let lines = text.split_inclusive('\n').scan(0, |at, line| Some((std::mem::replace(at, *at + line.len()), line)));
+        self.heads = lines.filter(|(_, l)| l.starts_with("# ")).map(|(at, l)| word_at(at)..word_at(at + l.len())).collect();
         self.text = text;
     }
 
@@ -125,21 +133,31 @@ impl Item {
             .fold((0.0, title.as_slice()), |a, b| if b.0 > a.0 { b } else { a });
         let everywhere: Vec<&[Hit]> = names.iter().map(Vec::as_slice).chain([title.as_slice(), &address, &body]).collect();
         let mut there = best(&everywhere);
+        // Mentioned once in a long page is there, but hardly what the page is about.
+        let mut about = best(&everywhere[..everywhere.len() - 1]);
+        let often = often(&body, self.body.len(), sought);
+        for hit in &body {
+            if let Some(b) = about.get_mut(hit.clause) {
+                *b = b.max(hit.fit * (0.7 + 0.3 * often[hit.clause]));
+            }
+        }
         if !whole {
             // The index found it, so the words are there; only how well isn't known yet.
-            there.iter_mut().for_each(|b| *b = b.max(0.75));
+            there.iter_mut().chain(&mut about).for_each(|b| *b = b.max(0.75));
         }
         let strong: f64 = sought.strong().map(|(_, c)| c.weight).sum();
         self.covers = if strong > 0.0 { sought.strong().map(|(n, c)| there[n] * c.weight).sum::<f64>() / strong } else { share(&there) };
-        self.part(Factor::Words, share(&there).powi(2));
+        self.part(Factor::Words, share(&about).powi(2));
         self.part(Factor::Title, named);
 
         let exact_name = self.names.iter().zip(&names).chain([(&self.title, &title)]).map(|(words, hits)| sameness(words, hits, sought)).fold(0.0, f64::max);
         self.part(Factor::Whole, exact_name);
 
         if whole {
-            self.part(Factor::Text, density(&body, self.body.len(), sought, total));
-            self.part(Factor::Close, closeness(&title, sought).max(closeness(&body, sought)));
+            let inside = |head: &Range<usize>| body.iter().filter(|h| head.contains(&h.at)).copied().collect::<Vec<Hit>>();
+            self.part(Factor::Heads, self.heads.iter().map(|h| share(&best(&[&inside(h)]))).fold(0.0, f64::max));
+            self.part(Factor::Text, share(&often));
+            self.part(Factor::Close, [&title, &body].map(|h| closeness(h, sought).max(run(h, sought))).into_iter().fold(0.0, f64::max));
         }
         self.part(Factor::Address, share(&best(&[&address])));
 
@@ -248,8 +266,8 @@ fn sameness(words: &[Word], hits: &[Hit], sought: &Sought) -> f64 {
     (has / strong).powi(2) * covered.iter().filter(|c| **c).count() as f64 / content as f64
 }
 
-/// How much of a text is about the clauses: every further mention counts less, and long texts need more of them.
-fn density(hits: &[Hit], long: usize, sought: &Sought, total: f64) -> f64 {
+/// How much a text is about each clause, 0 to 1: every further mention counts less, and long texts need more of them.
+fn often(hits: &[Hit], long: usize, sought: &Sought) -> Vec<f64> {
     let mut times = vec![0.0f64; sought.clauses.len()];
     for hit in hits {
         if let Some(t) = times.get_mut(hit.clause) {
@@ -257,7 +275,7 @@ fn density(hits: &[Hit], long: usize, sought: &Sought, total: f64) -> f64 {
         }
     }
     let slow = 1.2 * (0.4 + 0.6 * (long as f64 / 400.0).min(8.0));
-    if total <= 0.0 { 0.0 } else { times.iter().zip(&sought.clauses).map(|(t, c)| c.weight * t / (t + slow)).sum::<f64>() / total }
+    times.into_iter().map(|t| t / (t + slow)).collect()
 }
 
 /// 1 when all strong clauses stand side by side, less the further apart. Nothing for a question of one word.
@@ -284,6 +302,21 @@ fn closeness(hits: &[Hit], sought: &Sought) -> f64 {
         }
     }
     best.min(1.0)
+}
+
+/// The longest piece of what was typed that stands there word after word, small words too: `is not a function`. Under three words
+/// it says nothing.
+fn run(hits: &[Hit], sought: &Sought) -> f64 {
+    // Where a piece ends: behind which word, and with which clause.
+    let mut ends: HashMap<(usize, usize), usize> = HashMap::new();
+    let mut longest = 0;
+    for hit in hits.iter().filter(|h| h.clause < sought.clauses.len()) {
+        let before = hit.clause.checked_sub(1).and_then(|c| ends.get(&(hit.at, c))).copied().unwrap_or(0);
+        let end = ends.entry((hit.at + hit.long, hit.clause)).or_default();
+        *end = (*end).max(before + 1);
+        longest = longest.max(*end);
+    }
+    if longest < 3 { 0.0 } else { longest as f64 / sought.clauses.len() as f64 }
 }
 
 /// `/` or `/en/`
@@ -438,13 +471,20 @@ mod tests {
 
     #[test]
     fn the_better_page_comes_first() {
+        let long = &format!("{} One tuple was faster. {}", "Something else is new and better. ".repeat(300), "More was done for other things. ".repeat(300));
         for (asked, best, worse) in [
             // The title before the text, however known the other one is.
             ("otter food", ("https://a.example/1", "What otters eat: food of the otter", "Fish and crabs.", 0.2), ("https://b.example/1", "My holiday", "We saw an otter. Later we had food.", 0.9)),
             // All the words before some.
             ("rust borrow checker", ("https://a.example/1", "The borrow checker", "Rust has a borrow checker.", 0.2), ("https://b.example/1", "Rust rust rust", "Rust is a language. Rust rust.", 1.0)),
+            // A page about it before a long one that mentions it somewhere.
+            ("python tuple", ("https://a.example/1", "Tuples", "A tuple of Python holds values. A tuple never changes.", 0.4), ("https://b.example/1", "What is new in Python", long, 0.7)),
+            // A heading about it before the same words anywhere.
+            ("read a file", ("https://a.example/1", "Input and output", "It is easy.\n# How to read a file\nOpen it first.", 0.4), ("https://b.example/1", "Input and output", "Open it first. Then read what is in a file, all of it.", 0.5)),
             // Close together before far apart.
             ("golden gate", ("https://a.example/1", "Bridges", "The Golden Gate is a strait.", 0.3), ("https://b.example/1", "Bridges", "The gate was open and behind it the field lay all golden in the sun.", 0.3)),
+            // An error message, with the name of the thing in place of `undefined`.
+            ("TypeError: undefined is not a function", ("https://a.example/1", "TypeError: \"x\" is not a function", "It was called like a function but is none.", 0.5), ("https://b.example/1", "TypeError: \"x\" is read-only", "It was undefined, and a function can not set it.", 0.5)),
             // As it was typed before another ending.
             ("news", ("https://a.example/1", "News", "News of the day.", 0.3), ("https://b.example/1", "New", "New things.", 0.3)),
             ("running", ("https://a.example/1", "Running", "Running is good.", 0.3), ("https://b.example/1", "Run", "Run well.", 0.3)),

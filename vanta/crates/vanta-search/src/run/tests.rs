@@ -266,7 +266,7 @@ fn what_is_shown_never_moves_and_late_ones_come_below() {
     let engine = engine(
         "moves",
         vec![
-            sample("fast", 30, &[("https://fast.example/1", "Otter facts for everyone", "All about otters and what they do."), ("https://wiki.example/Otter", "Otter", "Otters are mammals"), ("https://unknown.example/otters", "Otters of unknown kind", "Otters")]),
+            sample("fast", 30, &[("https://fast.example/1", "Otter facts for everyone", "All about otters and what they do."), ("https://wiki.example/Otter", "Otter", "Otters are mammals"), ("https://news.example/otter-returns", "Otter returns to the city river", "An otter")]),
             sample("late", 1100, &[("https://late.example/1", "Otters", "Otters, the very best page about otters")]),
             sample("gone", 404, &[]),
         ],
@@ -288,7 +288,7 @@ fn what_is_shown_never_moves_and_late_ones_come_below() {
     assert!(last.sources.iter().all(|h| h.ms.is_some()));
     assert!(last.answers.iter().any(|a| a.source == "late"));
     let agreed = |url: &str| lock(&running.work).as_ref().unwrap().shown.iter().any(|i| i.entry.url == url && i.parts.iter().any(|p| p.0 == Factor::Agreed));
-    assert!(agreed("https://unknown.example/otters"));
+    assert!(agreed("https://news.example/otter-returns"), "{:?}", urls(&told[0]));
     assert!(!agreed("https://wiki.example/Otter"), "it stood there before the other source answered");
 }
 

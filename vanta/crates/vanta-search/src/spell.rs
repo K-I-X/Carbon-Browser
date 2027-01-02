@@ -63,6 +63,8 @@ fn rare(reader: &Reader, word: &Word) -> bool {
         && names::others(&word.exact).is_empty()
         && crate::places::find(&word.exact).is_none()
         && known(reader, &word.exact).is_none_or(|k| !k.named && k.docs < 50)
+        // Half a word, `promis`, finds all that `promise` finds.
+        && reader.docs_with(&word.stem).unwrap_or(0) < 50
 }
 
 fn known(reader: &Reader, word: &str) -> Option<Known> {

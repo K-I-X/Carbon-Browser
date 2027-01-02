@@ -1,6 +1,6 @@
 //! `!w otters` goes straight to another site's own search. The list is from Kagi's public one, see `shortcuts.tsv`; the
 //! person's own come first.
-use vanta_core::address::encode;
+use vanta_core::{address::encode, api::search::SearchKind};
 
 /// One on each line: name, other names, title, site, address with `%s`.
 static ALL: &str = include_str!("shortcuts.tsv");
@@ -25,10 +25,33 @@ pub fn take(text: &str, own: &[Shortcut], arabic: bool) -> Option<(Shortcut, Str
     let (before, last) = text.rsplit_once(char::is_whitespace).unwrap_or(("", text));
     [(first, after), (last, before)].into_iter().find_map(|(word, rest)| {
         let name = name(word)?;
+        // VANTA's own views, see `view`.
+        if kind(&name).is_some() && !own.iter().any(|s| s.name.to_lowercase() == name) {
+            return None;
+        }
         let found = own.iter().find(|s| s.name.to_lowercase() == name).cloned().or_else(|| find(&name))?;
         // Wikipedia in the language of the page.
         let found = if arabic && found.site == "wikipedia.org" { find("war").unwrap_or(found) } else { found };
         Some((found, rest.trim().to_string()))
+    })
+}
+
+/// `!i otters` opens VANTA's own pictures, `!n` news, `!v` videos, `!m` maps: the view and the rest of the words. Ask `take` first:
+/// a shortcut of the person's own with the same name wins.
+pub fn view(text: &str) -> Option<(SearchKind, String)> {
+    let text = text.trim();
+    let (first, after) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
+    let (before, last) = text.rsplit_once(char::is_whitespace).unwrap_or(("", text));
+    [(first, after), (last, before)].into_iter().find_map(|(word, rest)| Some((kind(&word.strip_prefix('!')?.to_lowercase())?, rest.trim().to_string())))
+}
+
+fn kind(name: &str) -> Option<SearchKind> {
+    Some(match name {
+        "i" => SearchKind::Images,
+        "n" => SearchKind::News,
+        "v" => SearchKind::Videos,
+        "m" => SearchKind::Maps,
+        _ => return None,
     })
 }
 
@@ -120,6 +143,16 @@ mod tests {
         let own = Shortcut { name: "W".into(), url: "https://my.wiki/?q=%s".into(), site: "my.wiki".into(), ..find("w").unwrap() };
         assert_eq!(take("!w x", &[own], true).unwrap().0.go("x"), "https://my.wiki/?q=x");
         assert_eq!(take("!w x", &[], true).unwrap().0.site, "ar.wikipedia.org");
+    }
+
+    #[test]
+    fn four_letters_open_vantas_own_views() {
+        assert_eq!(view("!i sea otters"), Some((SearchKind::Images, "sea otters".into())));
+        assert_eq!(view("salmiya !M"), Some((SearchKind::Maps, "salmiya".into())));
+        assert_eq!((view("!w x"), view("i x"), view("")), (None, None, None));
+        assert_eq!(take("!i x", &[], false), None);
+        let own = Shortcut { name: "i".into(), ..find("w").unwrap() };
+        assert!(take("!i x", &[own], false).is_some());
     }
 
     #[test]

@@ -12,6 +12,8 @@ pub enum Factor {
     Title,
     /// The title, or a name of the thing, is what was asked and nothing else.
     Whole,
+    /// How much of it is in one heading.
+    Heads,
     /// How often it is in the text, next to the text's length.
     Text,
     /// How close together.
@@ -47,6 +49,8 @@ const ALL: &[(Factor, f64, [&str; 2], [&str; 2])] = &[
     (Title, 1.6, ["Your words are in its title", "كلماتك في عنوانها"], ["", ""]),
     // `kuwait` means the country before any page with Kuwait in a longer title.
     (Whole, 1.4, ["Its name is exactly what you asked for", "اسمها هو ما طلبته بالضبط"], ["", ""]),
+    // A part of the page that is about it is worth more than mentions all over.
+    (Heads, 0.9, ["One of its headings has your words", "كلماتك في أحد عناوينها الفرعية"], ["", ""]),
     (Text, 1.0, ["Its text is about your words", "نصها عن كلماتك"], ["", ""]),
     (Close, 0.8, ["Your words stand close together", "كلماتك متقاربة فيها"], ["", ""]),
     // Little: addresses are easy to fill with words.
@@ -104,7 +108,7 @@ mod tests {
 
     #[test]
     fn every_factor_has_a_weight_and_words_in_both_languages() {
-        for (n, f) in [Words, Title, Whole, Text, Close, Address, Official, Standing, Fresh, Language, Region, Near, Fits, Order, Agreed, You, Lens].iter().enumerate() {
+        for (n, f) in [Words, Title, Whole, Heads, Text, Close, Address, Official, Standing, Fresh, Language, Region, Near, Fits, Order, Agreed, You, Lens].iter().enumerate() {
             assert_eq!(ALL[n].0, *f);
             assert!(f.weight() > 0.0 && !f.says(true, false).is_empty() && !f.says(true, true).is_empty());
             assert_eq!(f.says(false, false).is_empty(), f.says(false, true).is_empty());

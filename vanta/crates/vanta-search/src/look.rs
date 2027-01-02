@@ -92,6 +92,10 @@ impl Sought {
                     add(&part.words.iter().map(|w| w.exact.as_str()).collect::<String>());
                 }
                 let [word] = part.words.as_slice() else { continue };
+                // A page about `tar` helps who asks for `tar.gz`.
+                if let Some((first, _)) = word.exact.split_once('.').filter(|(first, _)| first.chars().count() >= 3 && first.chars().all(char::is_alphabetic)) {
+                    add(first);
+                }
                 // `iphone15` is `iphone 15`
                 if let Some(at) = word.exact.find(|c: char| c.is_ascii_digit()).filter(|at| *at > 1)
                     && word.exact[..at].chars().all(char::is_alphabetic)
@@ -101,8 +105,9 @@ impl Sought {
                 }
                 // And, with, for: one letter in front of an Arabic word. Taken off or put on only when the index knows both.
                 if words::is_arabic(&word.exact) && word.exact.chars().count() >= 3 {
-                    for letter in ["و", "ب", "ل", "ف", "ك"] {
-                        if docs_with(&format!("{letter}{}", word.stem)) > 0 {
+                    for letter in ["و", "ب", "ل", "ف", "ك", "ا"] {
+                        // `انسخ`, I copy, is also `نسخ`, but nobody who asks for copying means what I do.
+                        if letter != "ا" && docs_with(&format!("{letter}{}", word.stem)) > 0 {
                             add(&format!("{letter}{}", word.stem));
                         }
                         if let Some(rest) = word.exact.strip_prefix(letter).filter(|r| r.chars().count() >= 3)
