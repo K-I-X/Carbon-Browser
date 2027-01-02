@@ -19,7 +19,7 @@ function entryOf(item: Offer, fill: (text: string) => void): Entry {
   if (item.fill) return { id: `keyword:${item.title}`, title: item.title, note: label, icon, verb: "go on with the words", stays: true, run: () => fill(item.fill!) };
   return {
     id: `${item.kind}:${item.url}`, title: item.title, note: answer ? "" : item.kind === "search" ? label : item.shown !== item.title ? item.shown : "", icon, site: item.icon, large: answer,
-    verb: answer ? "copy it" : item.kind === "search" ? label.replace("Search", "search") : "open it", run: () => go(item),
+    verb: answer ? "copy it" : item.kind === "search" ? label.replace(/^Search /, "search ") : "open it", run: () => go(item),
     ...(!answer && { more: [{ keys: "Ctrl+Enter", label: "in a new tab", run: () => go(item, "tab") }, { keys: "Alt+B", label: "in the background", stays: true, run: () => go(item, "background") }] }),
   };
 }

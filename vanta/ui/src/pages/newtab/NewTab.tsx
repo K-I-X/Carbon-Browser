@@ -12,20 +12,12 @@ import { body, PANEL, useAttached } from "../../motion";
 import { activeTab, settings } from "../../state/store";
 import { glass, onWallpaper, Wallpaper } from "../../wallpaper";
 import { Board } from "./Board";
+import { places } from "./places";
 import { Change, changing } from "./Change";
 import { optionsOf } from "./options";
 import "./newtab.css";
 
-/** Where everything stands, from the size of the page. */
-export function places(width: number, height: number, productive: boolean) {
-  // Low pages pull together; very large ones take their time.
-  const k = Math.max(0.62, Math.min(1.35, height / 852)), at = (n: number) => Math.round(n * k);
-  const dial = productive ? { top: at(194), band: 44, pointer: Math.round(44 * Math.min(1, k)) } : { top: at(276), band: 54, pointer: Math.round(56 * Math.min(1, k)) };
-  const field = productive ? at(286) : at(430);
-  return { dial: { ...dial, depth: Math.max(200, height - dial.top + 60) }, time: at(productive ? 30 : 74), figures: at(productive ? 48 : 68), field, board: field + 56 + 26, wide: Math.min(640, width - 32) };
-}
-
-function Glass({ top, width }: { top: number; width: number }) {
+function Glass({ top, width, front }: { top: number; width: number; front: boolean }) {
   const of = useMemo(() => new Finder(), []), field = useRef<HTMLInputElement>(null), element = useRef<HTMLDivElement | null>(null);
   const lit = of.items.value[of.at.value], open = of.open.value && of.items.value.length > 0;
   const attach = useAttached<HTMLDivElement>((e) => {
@@ -36,13 +28,15 @@ function Glass({ top, width }: { top: number; width: number }) {
   });
   useEffect(() => of.end, []);
   useEffect(() => (offerField("newtab", field.current), () => offerField("newtab", null)), []);
+  // A new tab is for typing. Only a dialog keeps the keyboard.
+  useEffect(() => void (front && !document.activeElement?.closest("[role=dialog]") && field.current?.focus()), [front]);
   const room = useRef(0);
   room.current = Math.max(120, (element.current?.parentElement?.clientHeight ?? 800) - top - 56 - 20);
   // The suggestions grow out of the glass. Its height is a spring's, so more letters in the middle of it only send it elsewhere.
   useLayoutEffect(() => {
     const list = element.current!.querySelector<HTMLElement>(".a-list")!;
     list.style.maxHeight = `${room.current}px`;
-    body(element.current!).to({ h: 56 + (open ? Math.min(room.current, list.scrollHeight) + 15 : 0) }, PANEL);
+    body(element.current!).to({ h: 56 + (open ? Math.min(room.current, list.scrollHeight) + 1 : 0) }, PANEL);
   }, [of.items.value, open, top]);
   const done = () => {
     of.close();
@@ -77,10 +71,10 @@ export function NewTab({ tab }: { tab: Tab }) {
       {width > 0 && <>
         <Wallpaper id={wallpaper} options={optionsOf(get("appearance.wallpaperOptions", []), wallpaper)} />
         {clock && <>
-          <DayDial top={place.dial.top} band={place.dial.band} depth={place.dial.depth} pointer={place.dial.pointer} />
+          <DayDial {...place.dial} />
           <div class="n-time" style={{ top: `${place.time}px`, "--figures": `300 ${place.figures}px/${place.figures}px var(--f)` }}><DialTime /></div>
         </>}
-        <Glass top={clock ? place.field : Math.round(height * (productive ? 0.12 : 0.36))} width={place.wide} />
+        <Glass top={clock ? place.field : Math.round(height * (productive ? 0.12 : 0.36))} width={place.wide} front={front} />
         {productive && <Board top={clock ? place.board : Math.round(height * 0.12) + 82} />}
         {!changing.value && <Key look="quiet" icon="edit" class="n-change" onClick={() => (changing.value = true)}>Change this page</Key>}
         {front && <Change />}

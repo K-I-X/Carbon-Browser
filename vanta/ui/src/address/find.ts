@@ -41,7 +41,7 @@ export function from({ kind, url }: Suggestion): { label: string; icon: IconName
   const [label, icon] = FROM[kind];
   if (kind !== "search") return { label, icon };
   const engine = engines.value.find((e) => url.startsWith(e.url.split("%s")[0]!));
-  return { label: engine ? `Search ${engine.name}` : label, icon };
+  return { label: !engine ? label : /search/i.test(engine.name) ? engine.name : `Search ${engine.name}`, icon };
 }
 
 /** A suggestion, or a search engine's `!` keyword still waiting for words: choosing that one puts `fill` into the field. */

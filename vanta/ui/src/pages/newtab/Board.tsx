@@ -21,7 +21,7 @@ export const place = (id: string, on: boolean) => {
 };
 
 export function Board({ top }: { top: number }) {
-  const list = standing();
+  const list = standing(), columns = Math.min(4, list.reduce((n, p) => n + SIZES[p.size][0], 0));
   const name = (row: HTMLElement) => widgets.value.find((w) => w.id === row.dataset.id)?.name ?? "";
   const [ref, sort] = useSort<HTMLDivElement>({
     items: ".n-widget", axis: "both", id: (row) => row.dataset.id!, name,
@@ -38,7 +38,7 @@ export function Board({ top }: { top: number }) {
   ];
   return (
     <div class="n-board scroll" style={{ top: `${top}px` }}>
-      <div class="n-grid" ref={ref}>
+      <div class="n-grid" ref={ref} style={{ "--count": columns }}>
         {list.map((now) => <Card key={now.id} now={now} widget={widgets.value.find((w) => w.id === now.id)!} menu={menu} />)}
       </div>
     </div>
