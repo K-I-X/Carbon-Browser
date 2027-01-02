@@ -59,7 +59,7 @@ def test_pictures_of_a_page(v):
     copied = until("it is on the clipboard", ImageGrab.grabclipboard).convert("RGB")
     check([abs(a - b) <= 1 for a, b in zip(copied.size, (100 * v.window()["scale"], 60 * v.window()["scale"]))], [True, True])
     check([near(copied.getpixel((5, y)), c) for y, c in ((2, (255, 0, 0)), (copied.size[1] - 3, (0, 0, 255)))], [True, True])
-    check(refused(v, "tools", cmd="picture", tab=tab, of={"part": {"x": -900, "y": 0, "w": 9, "h": 9}}, copy=True), True)
+    refused(v, "tools", cmd="picture", tab=tab, of={"part": {"x": -900, "y": 0, "w": 9, "h": 9}}, copy=True)
 
     pdf = tools(v, "pdf", tab=tab)
     check([pdf["name"], pathlib.Path(pdf["path"]).read_bytes()[:5]], ["Tall a b.pdf", b"%PDF-"])
@@ -86,7 +86,8 @@ def test_what_a_site_may_do(v):
     tools(v, "clear", what=["permissions"], **{"from": 0})
     until("all are as usual", lambda: {p["state"] for p in tools(v, "permissions", tab=tab)} == {"usual"})
     v.call("tabs", cmd="navigate", tab=tab, url="vanta://settings/")
-    until("no website", lambda: refused(v, "tools", cmd="permissions", tab=tab))
+    until("no website", lambda: v.pane() is None)
+    refused(v, "tools", cmd="permissions", tab=tab)
 
 
 def test_clearing(v):
@@ -142,7 +143,8 @@ def test_film_and_music(v):
     time.sleep(2)
     check(v.ui("media.length"), heard)
     go(v, "/two")
-    check([tools(v, "media", tab=tab), refused(v, "tools", cmd="mediaDo", tab=tab, what="play")], [None, True])
+    check(tools(v, "media", tab=tab), None)
+    refused(v, "tools", cmd="mediaDo", tab=tab, what="play")
 
 
 def test_what_vanta_is_made_of(v):
@@ -161,7 +163,7 @@ def test_what_vanta_is_made_of(v):
     check([page["kind"], page["canEnd"]], ["page", True])
     for p in all:
         if not p["canEnd"]:
-            check(refused(v, "tools", cmd="endProcess", pid=p["pid"]), True)
+            refused(v, "tools", cmd="endProcess", pid=p["pid"])
     tools(v, "endProcess", pid=page["pid"])
     until("the page says that it stopped", lambda: v.tab(tab).get("trouble") == "crashed" and v.ui("document.body.innerText.includes('This page stopped working')"))
 
@@ -196,44 +198,35 @@ def test_an_extension(v):
     until("it is ready", lambda: v.window()["ready"])
     go(v, "/two")
     until("it is there after a restart", lambda: green() == "yes")
-    check(refused(v, "tools", cmd="removeExtension", id="..\\..\\x"), True)
+    refused(v, "tools", cmd="removeExtension", id="..\\..\\x")
     tools(v, "removeExtension", id=added["id"])
     check(tools(v, "extensions"), [])
     check([f.name for f in (v.folder / "Extensions" / "Default").iterdir()], [])
 
 
-def test_a_menu_the_interface_draws(v):
+def test_what_the_engine_offers_in_a_menu(v):
     tab = go(v, "/")
     v.ui("window.menus = []; chrome.webview.addEventListener('message', e => e.data.ev === 'tools.menu' && menus.push(e.data.data))")
-    tools(v, "menu", id="", pick=None)
-
-    def menu(selector):
-        before = v.ui("menus.length")
-        v.click_page(selector, button="right")
-        return until("the interface gets the menu", lambda: v.ui(f"menus[{before}] ?? null"))
-
     x, y = v.in_page("#next")
-    shown = menu("#next")
+    v.click(x, y, button="right")
+    shown = until("the interface gets the menu", lambda: v.ui("menus[0] ?? null"))
     check([shown["tab"], shown["link"], shown["editable"], abs(shown["x"] - x) < 2 and abs(shown["y"] - y) < 2], [tab, site.url + "/two", False, True])
-    names = {e["name"]: e for e in shown["entries"]}
     print("      the entries:", [(e["name"], e["label"]) for e in shown["entries"]], flush=True)
-    check("openLinkInNewWindow" in names, False)
-    tools(v, "menu", id=shown["id"], pick=names["openLinkInTab"]["pick"])
-    until("the link in another tab", lambda: len(v.tabs()) == 2)
-
-    shown = menu("#next")
-    copy = next(e for e in shown["entries"] if e["name"] == "copyLinkLocation")
-    tools(v, "menu", id=shown["id"], pick=copy["pick"])
+    label = next(e["label"] for e in shown["entries"] if e["name"] == "copyLinkLocation")
+    v.click_ui(f'[role=menu] [data-line="{label}"]')
     v.click_page("#field")
     press("ctrl+v")
     until("the engine did its own", lambda: v.page("field.value") == site.url + "/two")
 
-    menu("#next")
-    last = menu("#press")
-    tools(v, "menu", id=last["id"], pick=None)
-    check(tools(v, "menu", id=last["id"], pick=names["openLinkInTab"]["pick"]), None)
-    time.sleep(0.5)
-    check([len(v.tabs()), v.page("document.hasFocus()")], [2, True])
+    # Another menu before the first has an answer, and one that closes without one.
+    for selector in ("#next", "#press"):
+        v.click_page(selector, button="right")
+        until("the menu", lambda: v.ui("!!document.querySelector('[role=menu]')"))
+        time.sleep(0.3)
+        press("esc")
+        until("it closes", lambda: not v.ui("!!document.querySelector('[role=menu]')"))
+    until("the keyboard is the page's again", lambda: v.page("document.hasFocus()"))
+    check(len(v.tabs()), 1)
 
 
 def test_pages_that_cannot_load(v):

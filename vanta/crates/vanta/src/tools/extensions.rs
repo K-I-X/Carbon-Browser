@@ -48,7 +48,7 @@ pub async fn list(window: &Window) -> Result<Vec<Extension>> {
 
 pub async fn add(window: &Window) -> Result<Option<Extension>> {
     ensure!(!window.ghost, "A Ghost window has no extensions.");
-    let Some(from) = pick(Some(window), Pick::Folder, None)? else { return Ok(None) };
+    let Some(from) = pick(Some(window), Pick::Folder, None).await? else { return Ok(None) };
     ensure!(from.join("manifest.json").is_file(), "There is no extension in that folder: it has no manifest.json.");
     let (folder, copy) = (folder(window)?, vanta_core::new_id());
     let to = folder.join(&copy);

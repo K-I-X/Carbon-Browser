@@ -133,40 +133,15 @@ fn new_file(folder: &Path, name: &str, ending: &str) -> io::Result<PathBuf> {
     }
 }
 
+/// A page's title as the name of a file, without an ending.
 fn name_for(page: &Page) -> String {
     let title = app().book.borrow().tab(&page.tab).map(|t| t.title.clone()).unwrap_or_default();
-    file_name(&title)
-}
-
-/// A page's title as the name of a file, whatever it has in it.
-fn file_name(title: &str) -> String {
-    const NAMES_OF_DEVICES: [&str; 6] = ["CON", "PRN", "AUX", "NUL", "COM", "LPT"];
-    let plain: String = title.chars().map(|c| if c.is_control() || r#"<>:"/\|?*"#.contains(c) { ' ' } else { c }).collect();
-    let short: String = plain.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
-    let name = short.trim_matches(['.', ' ']);
-    let first = name.split('.').next().unwrap_or_default().trim_end_matches(|c: char| c.is_ascii_digit() || c == ' ');
-    match name {
-        "" => "Page".into(),
-        _ if NAMES_OF_DEVICES.iter().any(|device| device.eq_ignore_ascii_case(first)) => format!("Page {name}"),
-        _ => name.into(),
-    }
+    vanta_core::tools::file_name(&title, "").trim_end_matches('.').into()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_title_becomes_a_name_windows_takes() {
-        assert_eq!(file_name("A/B: what? | Site"), "A B what Site");
-        assert_eq!(file_name(r"..\..\evil. "), "evil");
-        assert_eq!(file_name("  \n"), "Page");
-        assert_eq!(file_name("con"), "Page con");
-        assert_eq!(file_name("COM1.txt"), "Page COM1.txt");
-        assert_eq!(file_name("Contact"), "Contact");
-        assert_eq!(file_name("مقال طويل"), "مقال طويل");
-        assert_eq!(file_name(&"é".repeat(200)).chars().count(), 80);
-    }
 
     #[test]
     fn a_taken_name_gets_a_number() {

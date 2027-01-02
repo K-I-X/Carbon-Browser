@@ -14,7 +14,7 @@ pub async fn run(window: &Rc<Window>, cmd: ToolsCmd) -> Result<Value> {
         ToolsCmd::Clear { what, from } => to_value(tools::clear(window, &what, from).await?)?,
         ToolsCmd::Article { tab } => to_value(tools::article(&tab).await?)?,
         ToolsCmd::Media { tab } => to_value(tools::media(window, tab).await?)?,
-        ToolsCmd::MediaDo { tab, what } => to_value(tools::media_do(&tab, what).await?)?,
+        ToolsCmd::MediaDo { tab, what } => to_value(tools::media_do(window, &tab, what).await?)?,
         ToolsCmd::Processes => to_value(processes::all().await?)?,
         ToolsCmd::EndProcess { pid } => to_value(processes::end(pid).await?)?,
         ToolsCmd::Extensions => to_value(extensions::list(window).await?)?,

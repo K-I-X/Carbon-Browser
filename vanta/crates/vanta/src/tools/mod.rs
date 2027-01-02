@@ -12,8 +12,7 @@ use crate::{
     wait,
     window::Window,
 };
-use anyhow::{Context, Result, bail};
-use serde_json::{Value, json};
+use anyhow::{Context, Result};
 use std::{cell::RefCell, collections::HashMap, rc::Rc, time::Duration};
 use vanta_core::api::{Id, Millis, tools::*};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
@@ -156,22 +155,18 @@ pub async fn clear(window: &Window, what: &[Kept], from: Millis) -> Result<()> {
 }
 
 pub async fn article(tab: &str) -> Result<Option<Article>> {
-    let said = page(tab)?.view.eval_apart(include_str!("article.js"), false).await?;
-    let article: Option<Article> = serde_json::from_value(said).context("The page's article couldn't be read")?;
-    Ok(article.map(|mut article| {
-        // The address is the engine's word and not the page's.
-        article.url = app().page(tab).map_or_else(String::new, |p| p.view.source());
-        article
-    }))
+    let page = page(tab)?;
+    let said = page.view.eval_apart(&vanta_core::tools::article_script(), false).await?;
+    Ok(vanta_core::tools::article(said, &page.view.source()))
 }
 
-async fn look(page: &Page, act: Value) -> Result<Option<Media>> {
-    let person = !act.is_null();
-    let script = format!("({})({act})", include_str!("media.js").trim_end());
+async fn look(page: &Page, wish: Option<MediaAct>) -> Result<Option<Media>> {
+    // The engine lets a film float only when a person asks for it, and here one did.
+    let person = wish == Some(MediaAct::PictureInPicture(true));
+    let script = vanta_core::tools::media_script(wish);
     // A page that sleeps or hangs gives no answer.
     let said = exec::within(Duration::from_secs(3), page.view.eval_apart(&script, person)).await.context("The page doesn't answer.")??;
-    let media: Option<Media> = serde_json::from_value(said).context("The page's film or music couldn't be read")?;
-    Ok(media.map(|media| Media { tab: page.tab.clone(), ..media }))
+    Ok(vanta_core::tools::media(said, &page.tab))
 }
 
 /// How the tab's film or music is, and follows it until this window asks again.
@@ -179,7 +174,7 @@ pub async fn media(window: &Rc<Window>, tab: Option<Id>) -> Result<Option<Media>
     let question = vanta_core::new_id();
     FOLLOWED.with_borrow_mut(|all| all.insert(window.id.clone(), question.clone()));
     let Some(tab) = tab else { return Ok(None) };
-    let first = look(&*page(&tab)?, Value::Null).await?;
+    let first = look(&*page(&tab)?, None).await?;
     let (inner, mut last) = (window.clone(), first.clone());
     exec::spawn(window.scope, async move {
         // shortcut: looked at once a second and only while it is asked for, listen in the page when that is seen in the figures
@@ -189,7 +184,7 @@ pub async fn media(window: &Rc<Window>, tab: Option<Id>) -> Result<Option<Media>
                 return;
             }
             let Some(page) = app().page(&tab) else { return };
-            let Ok(now) = look(&page, Value::Null).await else { continue };
+            let Ok(now) = look(&page, None).await else { continue };
             let current = FOLLOWED.with_borrow(|all| all.get(&inner.id) == Some(&question));
             if current && now != last {
                 // One that is gone is told as one without a name that doesn't play.
@@ -201,16 +196,9 @@ pub async fn media(window: &Rc<Window>, tab: Option<Id>) -> Result<Option<Media>
     Ok(first)
 }
 
-pub async fn media_do(tab: &str, what: MediaAct) -> Result<()> {
-    let act = match what {
-        MediaAct::Play => json!("play"),
-        MediaAct::Pause => json!("pause"),
-        MediaAct::Go(to) => json!({ "go": to }),
-        MediaAct::PictureInPicture(on) => json!({ "pictureInPicture": on }),
-    };
-    if look(&*page(tab)?, act).await?.is_none() {
-        bail!("Nothing plays on that page.");
-    }
+pub async fn media_do(window: &Window, tab: &str, what: MediaAct) -> Result<()> {
+    let now = look(&*page(tab)?, Some(what)).await?;
+    window.send("tools.media", &now.context("Nothing plays on that page.")?);
     Ok(())
 }
 

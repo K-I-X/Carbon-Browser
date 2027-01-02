@@ -17,11 +17,6 @@ use windows::Win32::{
 };
 use windows::core::w;
 
-thread_local! {
-    /// The entries of the last menu a page showed.
-    pub static MENU: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(vec![]) };
-}
-
 type Asked = (Value, mpsc::Sender<Value>);
 
 pub fn start() {
@@ -124,7 +119,6 @@ async fn handle(request: &Value) -> Result<Value> {
             Ok(Value::Null)
         }
         "search" => crate::search::qa::stand_in(request).await,
-        "menu" => Ok(json!(MENU.take())),
         "quit" => {
             app().quit();
             Ok(Value::Null)
