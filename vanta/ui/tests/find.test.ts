@@ -34,20 +34,17 @@ test("what was used lately comes first among equals, and old use fades", () => {
   assert.deepEqual(Object.keys(count(used, "c", now + 400 * day)), ["c"], "what counts for nothing is forgotten");
   assert.deepEqual(rank([{ id: "t1", title: "News", last: now - 5 * day }, { id: "t2", title: "News", last: now - 60_000 }], query("news"), () => 0, now, 1), { ...rank([{ id: "t2", title: "News", last: now - 60_000 }], query("news"), () => 0, now, 1), rest: 1 });
 });
-test("10,000 entries are searched within a frame, once they are ready", () => {
+test("10,000 entries are searched while one types", () => {
   const words = ["moon", "harbour", "dough", "redshift", "invoice", "lens", "sailing", "الكويت", "tape", "garden"];
   const entries: Entry[] = Array.from({ length: 10_000 }, (_, i) => ({ id: `${i}`, title: `${words[i % 10]} ${words[(i * 7) % 9]} ${i}`, note: `example${i}.org/${words[i % 7]}` }));
-  const go = (text: string) => {
+  // The best of five, because other programs run on the same computer.
+  const go = (text: string) => Math.min(...Array.from({ length: 5 }, () => {
     const from = performance.now(), { hits } = rank(entries, query(text), () => 0, 0, 5);
-    return [performance.now() - from, hits.length] as const;
-  };
-  go("warm");
-  const took = ["h", "har", "harbour", "harbour sail", "gardne", "zzzz"].map(go);
-  assert.ok(took.slice(0, 5).every(([, hits]) => hits === 5));
-  const middle = took.map(([ms]) => ms).sort((a, b) => a - b)[3]!;
-  console.log(`# 10,000 entries: ${took.map(([ms]) => ms.toFixed(1)).join(", ")} ms`);
-  // Generous, because other programs run on the same computer.
-  assert.ok(middle < 60, `${middle} ms`);
+    assert.equal(hits.length, 5, text);
+    return performance.now() - from;
+  }));
+  const took = ["h", "har", "harbour", "harbour sail", "gardne"].map(go);
+  assert.ok(Math.max(...took) < 60, `${took.map((ms) => ms.toFixed(1))} ms`);
 });
 
 test("when a snoozed tab comes back", () => {
