@@ -2,7 +2,9 @@
 use crate::{
     app::app,
     exec::{self, PROGRAM},
-    log, start,
+    log,
+    pick::{Pick, pick},
+    start,
     window::Window,
 };
 use anyhow::{Context, Result};
@@ -17,13 +19,7 @@ use vanta_core::{
     settings,
 };
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
-use windows::Win32::{
-    System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree},
-    UI::{
-        Input::KeyboardAndMouse::*,
-        Shell::{FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH},
-    },
-};
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::core::Interface;
 
 /// How long a page has to use a key that is a shortcut too. A busy page doesn't keep the person from leaving it.
@@ -163,7 +159,8 @@ pub async fn act(window: &Rc<Window>, command: &str) -> Result<bool> {
             }
         }
         ("page.openFile", _) => {
-            if let Some(url) = pick_file(window)? {
+            if let Some(path) = pick(Some(window), Pick::Open(None), None)? {
+                let url = start::file_address(&path.to_string_lossy()).context("That file is gone")?;
                 tabs(TabsCmd::Open { url: Some(url), background: false, place: None })?;
             }
         }
@@ -242,21 +239,6 @@ fn beside(window: &str, tab: &str, right: bool) -> Option<Place> {
     let at = same.iter().position(|t| *t == tab)?;
     let before = if right { same.get(at + 1).map(|_| same.get(at + 2)) } else { at.checked_sub(1).map(|i| same.get(i)) }?;
     Some(Place { before: before.map(|t| t.to_string()), folder: me.folder.clone(), pinned: me.pinned, ..Default::default() })
-}
-
-fn pick_file(window: &Window) -> Result<Option<String>> {
-    unsafe {
-        let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
-        dialog.SetOptions(dialog.GetOptions()? | FOS_FILEMUSTEXIST | FOS_FORCEFILESYSTEM)?;
-        // An error here is the person changing their mind.
-        if dialog.Show(Some(window.handle)).is_err() {
-            return Ok(None);
-        }
-        let name = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
-        let path = name.to_string();
-        CoTaskMemFree(Some(name.0 as _));
-        Ok(Some(start::file_address(&path?).context("That file is gone")?))
-    }
 }
 
 /// The back and forward buttons of a mouse, over the interface. Over a page the engine does it.

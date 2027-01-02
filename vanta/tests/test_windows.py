@@ -1,11 +1,11 @@
 """The window itself, tabs, and several windows."""
-import ctypes, subprocess, time
+import ctypes, json, socket, subprocess, threading, time
 
 from PIL import ImageGrab
 
 from test_pages import go
 from site_pages import site
-from vanta import Failed, check, press, until, user
+from vanta import Failed, Vanta, check, press, until, user
 
 
 def test_twenty_tabs(v):
@@ -226,3 +226,30 @@ def test_the_interface_may_paste(v):
     v.click_ui('[aria-label="Address"]')
     check(v.ui("navigator.clipboard.readText()"), "otters")
     check(v.page("navigator.clipboard.readText().catch(e => e.name)"), "NotAllowedError")
+
+
+def test_the_interface_never_asks_the_network(exe):
+    asked = []
+    trap = socket.create_server(("127.0.0.1", 0))
+
+    def wait():
+        while True:
+            asked.append(trap.accept()[0].close())
+
+    threading.Thread(target=wait, daemon=True).start()
+    # Somebody could own that name on the internet. Here it is this trap.
+    with Vanta(exe, name="test_the_interface_never_asks_the_network", engine=f"--host-resolver-rules=\"MAP vanta.ui 127.0.0.1:{trap.getsockname()[1]}\"") as v:
+        until("it is ready", lambda: v.window()["ready"])
+        paths = ["/nothing", "/favicon/none", "/thumb/none", "/wallpaper/none", "/index.html/x", "/..%2f..%2fvanta.db", "/?x=/../nothing/../../y"]
+        answers = v.ui(f"Promise.all({json.dumps(paths)}.map(p => fetch(p).then(r => [r.status, (r.headers.get('content-security-policy') ?? '').slice(0, 18)], e => String(e))))")
+        check(answers[:-1], [[404, "default-src 'none'"]] * (len(paths) - 1))
+        check(answers[-1], [200, "default-src 'none'"])
+        check(v.ui("fetch('/nothing', { method: 'POST', body: 'x' }).then(r => r.status, String)"), 404)
+        check(v.ui("new Promise(done => { const i = new Image(); i.onload = () => done('there'); i.onerror = () => done('refused'); i.src = '/nothing.png' })"), "refused")
+        # And nothing else on the internet either.
+        refused = v.ui(f"fetch('{site.url}/two', {{ mode: 'no-cors' }}).then(() => 'read', () => 'refused')")
+        check([refused, asked], ["refused", []])
+        # The trap does work: a website that asks for the name ends up in it.
+        go(v, "/two")
+        v.page("fetch('https://vanta.ui/', { mode: 'no-cors' }).catch(() => 1)")
+        until("a website falls into the trap", lambda: asked)

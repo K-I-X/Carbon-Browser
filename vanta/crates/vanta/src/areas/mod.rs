@@ -7,6 +7,8 @@ use vanta_core::api::Request;
 
 mod address;
 mod bookmarks;
+mod downloads;
+mod find;
 mod history;
 mod keys;
 pub mod search;
@@ -28,6 +30,8 @@ pub async fn run(from: &Rc<Window>, request: Request) -> Result<Value> {
         "keys" => keys::run(from, read(args)?).await,
         "history" => history::run(from, read(args)?).await,
         "bookmarks" => bookmarks::run(from, read(args)?).await,
+        "downloads" => downloads::run(from, read(args)?).await,
+        "find" => find::run(from, read(args)?).await,
         "address" => address::run(from, read(args)?).await,
         other => bail!("There is no area called {other}"),
     }

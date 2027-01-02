@@ -76,6 +76,11 @@ pub fn start(name: PCWSTR, title: PCWSTR, other: WNDPROC) -> Result<HWND> {
     }
 }
 
+/// The hidden window that gets the program's own messages.
+pub fn window() -> HWND {
+    HWND(WINDOW.get() as _)
+}
+
 /// The executor's share of its window's messages.
 pub fn message(message: u32, w: WPARAM) -> Option<LRESULT> {
     match message {

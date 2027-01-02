@@ -5,13 +5,17 @@ mod access;
 mod app;
 mod areas;
 mod com;
+mod downloads;
 mod drop;
 mod exec;
 mod input;
 mod interface;
 mod keys;
 mod log;
+mod notify;
+mod page_menu;
 mod pages;
+mod pick;
 mod place;
 #[cfg(feature = "qa")]
 mod qa;

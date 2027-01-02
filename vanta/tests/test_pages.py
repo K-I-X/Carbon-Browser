@@ -1,6 +1,6 @@
 """What a person does with a page."""
 import time
-from site_pages import site
+from site_pages import STYLE, site
 from vanta import Failed, check, press, until, write
 
 
@@ -304,3 +304,94 @@ def test_sleep_and_unload(v):
     until("it goes on where it was", lambda: v.page("field.value", first) == "kept")
     v.call("tabs", cmd="activate", tab=second)
     until("the other loads again", lambda: v.page("document.title", second) == "Second page")
+
+
+def test_finding_words(v):
+    site.pages["/words"] = f"<title>Words</title>{STYLE}<p>An otter and an OTTER.</p><div style='height:3000px'></div><p id=last>The otters are far below.</p>"
+    tab = go(v, "/words")
+    v.ui("window.found = []; chrome.webview.addEventListener('message', e => e.data.ev === 'find.state' && found.push(e.data.data))")
+
+    def start(text, case=False, whole=False):
+        v.call("find", cmd="start", tab=tab, text=text, matchCase=case, wholeWord=whole)
+
+    def seen(count, at):
+        until(f"{at} of {count}", lambda: v.ui("found.at(-1)") == {"tab": tab, "count": count, "at": at})
+
+    v.click_ui('[aria-label="Address"]')
+    start("ott")
+    start("otter")
+    seen(3, 1)
+    check(v.ui("document.hasFocus()"), True)
+    time.sleep(0.3)
+    v.shot("find")
+    v.call("find", cmd="next", tab=tab)
+    v.call("find", cmd="next", tab=tab)
+    seen(3, 3)
+    until("the last place is in view", lambda: v.page("last.getBoundingClientRect().y < innerHeight"))
+    v.call("find", cmd="next", tab=tab)
+    seen(3, 1)
+    v.call("find", cmd="previous", tab=tab)
+    seen(3, 3)
+    start("otter", case=True)
+    until("only the same letters", lambda: v.ui("found.at(-1).count") == 2)
+    start("otter", whole=True)
+    until("only whole words", lambda: v.ui("found.at(-1).count") == 2)
+    start("heron")
+    seen(0, 0)
+    start("otter")
+    until("found again", lambda: v.ui("found.at(-1).count") == 3)
+    v.call("find", cmd="stop", tab=tab)
+    seen(0, 0)
+    start("otter")
+    until("found again", lambda: v.ui("found.at(-1).count") == 3)
+    go(v, "/two")
+    seen(0, 0)
+    try:
+        v.call("find", cmd="next", tab=tab)
+    except Failed:
+        return
+    raise Failed("the search went on in another page")
+
+
+def menu(v, x, y):
+    """Opens the page's menu there and returns its entries as `name: label`."""
+    v.ask("menu")
+    v.click(x, y, button="right")
+    entries = until("the page's menu", lambda: v.ask("menu"))
+    time.sleep(0.5)
+    return entries
+
+
+def pick(entries, label):
+    """Goes down to an entry, as the keyboard does, past the lines between groups."""
+    named = [e.partition(": ")[2] for e in entries]
+    for _ in [e for e in named[:named.index(label) + 1] if e]:
+        press("down")
+        time.sleep(0.05)
+    press("enter")
+
+
+def test_the_menu_of_a_page(v):
+    site.pages["/find"] = f"<title>Results</title>{STYLE}<p>Results"
+    v.call("settings", cmd="set", key="search.engines", value=[{"id": "own", "name": "Own & new", "keyword": "", "url": site.url + "/find?q=%s", "suggest": ""}])
+    v.call("settings", cmd="set", key="search.engine", value="own")
+    first = go(v, "/")
+    v.page("getSelection().selectAllChildren(words)")
+    entries = menu(v, *v.in_page("#words"))
+    print("      the menu of selected words:", entries, flush=True)
+    v.shot("menu")
+    pick(entries, "Search Own && new for “Some words to select here”")
+    until("the results in a tab", lambda: v.tab()["title"] == "Results")
+    check(v.tab()["url"], site.url + "/find?q=Some%20words%20to%20select%20here")
+    v.call("tabs", cmd="close", tabs=[v.active()])
+    until("back", lambda: v.active() == first and v.pane())
+
+    v.page("getSelection().removeAllRanges()")
+    entries = menu(v, *v.in_page("#next"))
+    print("      the menu of a link:", entries, flush=True)
+    check([e for e in entries if "openLinkInNewWindow" in e or "Search" in e], [])
+    pick(entries, "Open link in new tab")
+    until("the link in another tab", lambda: any(t["title"] == "Second page" for t in v.tabs()))
+    check([len(v.tabs()), v.active()], [2, first])
+    pick(menu(v, *v.in_page("#next")), "Open link in Ghost window")
+    until("the link in a Ghost window", lambda: len(v.state()["windows"]) == 2 and v.window(1)["ghost"] and v.tab(at=1)["title"] == "Second page")

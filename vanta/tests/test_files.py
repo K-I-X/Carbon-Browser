@@ -1,0 +1,194 @@
+"""Downloads, and Windows' own questions for files and folders."""
+import pathlib, tempfile, threading, time
+
+from site_pages import STYLE, site
+from test_library import refused
+from test_pages import go
+from vanta import Failed, check, press, until, user, write
+
+PART = 1 << 18
+gate = threading.Event()
+
+
+def text(handler):
+    handler.send_response(200)
+    handler.send_header("Content-Type", "application/octet-stream")
+    handler.send_header("Content-Disposition", 'attachment; filename="report.txt"')
+    handler.send_header("Content-Length", "11")
+    handler.end_headers()
+    handler.wfile.write(b"All is well")
+
+
+def long(handler, broken=False):
+    """Four parts, and the last comes only when the gate opens, or never."""
+    handler.send_response(200)
+    handler.send_header("Content-Type", "application/octet-stream")
+    handler.send_header("Content-Disposition", 'attachment; filename="long.bin"')
+    handler.send_header("Content-Length", str(PART * 4))
+    handler.end_headers()
+    for _ in range(3):
+        handler.wfile.write(b"x" * PART)
+        time.sleep(0.4)
+    if not broken:
+        gate.wait(60)
+        handler.wfile.write(b"x" * PART)
+
+
+site.pages.update({
+    "/files": f"<title>Files</title>{STYLE}<p><a id=text href=/report>Report</a><a id=long href=/long>Long</a><a id=broken href=/broken>Broken</a></p>",
+    "/report": text,
+    "/long": long,
+    "/broken": lambda handler: long(handler, True),
+})
+
+
+def begin(v):
+    """A folder for the files, and the page with them."""
+    gate.clear()
+    folder = pathlib.Path(tempfile.mkdtemp(prefix="vanta-files-"))
+    until("it is ready", lambda: v.window()["ready"])
+    v.call("settings", cmd="set", key="downloads.folder", value=str(folder))
+    check(listed(v), [])
+    v.ui("window.heard = []; chrome.webview.addEventListener('message', e => String(e.data.ev).startsWith('downloads.') && heard.push(e.data))")
+    go(v, "/files")
+    return folder
+
+
+def listed(v, at=0):
+    return v.call("downloads", v.window(at)["id"], cmd="list")
+
+
+def newest(v, state, at=0):
+    return until(f"a download is {state}", lambda: next((d for d in listed(v, at)[:1] if d["state"] == state), None))
+
+
+def box(title, seconds=15):
+    """One of Windows' own windows."""
+    return until(f"the window “{title}”", lambda: user.FindWindowW("#32770", title), seconds)
+
+
+def test_downloads(v):
+    folder = begin(v)
+    v.click_page("#text")
+    done = newest(v, "done")
+    path = folder / "report.txt"
+    check(path.read_text(), "All is well")
+    check([done[k] for k in ("name", "path", "received", "url", "page", "problem", "missing")],
+          ["report.txt", str(path), 11, site.url + "/report", site.url + "/files", None, False])
+    check([done["started"] > 1.7e12, done["ended"] >= done["started"]], [True, True])
+    v.click_page("#text")
+    until("a second one of the same name", lambda: listed(v)[0]["name"] == "report (1).txt" and listed(v)[0]["state"] == "done")
+    check(v.ui("heard.every(h => h.ev === 'downloads.changed') && heard.at(-1).data.state"), "done")
+
+    v.click_page("#long")
+    until("it says how far it is", lambda: 0 < listed(v)[0]["received"] < listed(v)[0]["total"] == PART * 4 and listed(v)[0]["speed"] > 0)
+    check(listed(v)[0]["state"], "going")
+    long = listed(v)[0]["id"]
+    until("nothing comes any more, and it says so", lambda: listed(v)[0]["received"] == PART * 3 and listed(v)[0]["speed"] == 0)
+    v.call("downloads", cmd="pause", id=long)
+    check([newest(v, "paused")[k] for k in ("canResume", "problem")], [True, None])
+    v.call("downloads", cmd="resume", id=long)
+    newest(v, "going")
+    # Its tab can go, and its page stays hidden until the file is there.
+    press("ctrl+t")
+    until("another tab", lambda: len(v.tabs()) == 2)
+    v.call("tabs", cmd="close", tabs=[t["id"] for t in v.tabs() if t["title"] == "Files"])
+    until("the tab is closed", lambda: len(v.tabs()) == 1)
+    time.sleep(1)
+    check(listed(v)[0]["state"], "going")
+    gate.set()
+    newest(v, "done")
+    check((folder / "long.bin").stat().st_size, PART * 4)
+
+    gate.clear()
+    go(v, "/files")
+    v.click_page("#long")
+    newest(v, "going")
+    v.call("downloads", cmd="cancel", id=listed(v)[0]["id"])
+    check(newest(v, "cancelled")["problem"], None)
+    until("what had arrived of it is deleted", lambda: sorted(f.name for f in folder.iterdir()) == ["long.bin", "report (1).txt", "report.txt"])
+    v.click_page("#broken")
+    check(newest(v, "failed")["problem"], "The connection broke off.")
+
+    path.unlink()
+    check([d["name"] for d in listed(v) if d["missing"]], ["report.txt"])
+    gone = next(d["id"] for d in listed(v) if d["missing"])
+    check("report.txt was moved or deleted." in refused(v, "downloads", cmd="open", id=gone), True)
+    v.call("downloads", cmd="remove", ids=[gone])
+    check([d["name"] for d in listed(v) if d["missing"]], [])
+    check(v.ui("heard.at(-1)"), {"ev": "downloads.removed", "data": [gone]})
+    v.call("downloads", cmd="show", id=next(d["id"] for d in listed(v) if d["name"] == "report (1).txt"))
+    explorer = until("the folder opens", lambda: user.FindWindowW("CabinetWClass", None), 30)
+    time.sleep(1)
+    v.shot("show-in-folder")
+    user.PostMessageW(explorer, 0x10, 0, 0)
+
+
+def test_downloads_end_with_vanta(v):
+    folder = begin(v)
+    v.click_page("#long")
+    newest(v, "going")
+    press("alt+f4")
+    question = box("VANTA")
+    v.shot("closing-with-a-download")
+    user.PostMessageW(question, 0x10, 0, 0)
+    time.sleep(1)
+    check([len(v.state()["windows"]), listed(v)[0]["state"]], [1, "going"])
+    press("alt+f4")
+    box("VANTA")
+    press("enter")
+    v.process.wait(20)
+    check(list(folder.iterdir()), [])
+    v.start()
+    until("it is ready", lambda: v.window()["ready"])
+    cut = newest(v, "failed")
+    check([cut["name"], cut["problem"], cut["canResume"]], ["long.bin", "VANTA was closed before it was done.", False])
+
+
+def test_a_ghost_windows_downloads(v):
+    folder = begin(v)
+    press("ctrl+shift+n")
+    until("a Ghost window", lambda: len(v.state()["windows"]) == 2 and v.window(1)["ready"])
+    go(v, "/files", 1)
+    v.click_page("#text", at=1)
+    check(newest(v, "done", 1)["name"], "report.txt")
+    check((folder / "report.txt").read_text(), "All is well")
+    check([listed(v), v.ui("heard.length")], [[], 0])
+    press("ctrl+shift+w")
+    until("the Ghost window is closed", lambda: len(v.state()["windows"]) == 1)
+    press("ctrl+shift+n")
+    until("another Ghost window", lambda: len(v.state()["windows"]) == 2 and v.window(1)["ready"])
+    check(listed(v, 1), [])
+
+
+def test_asking_where_to_save(v):
+    folder = begin(v)
+    v.call("settings", cmd="set", key="downloads.ask", value=True)
+    v.click_page("#text")
+    box("Save As")
+    time.sleep(1)
+    v.shot("save-as")
+    check(listed(v), [])
+    press("ctrl+a")
+    write("another.txt")
+    press("enter")
+    check(newest(v, "done")["path"], str(folder / "another.txt"))
+    check((folder / "another.txt").read_text(), "All is well")
+    v.click_page("#text")
+    box("Save As")
+    time.sleep(1)
+    press("esc")
+    until("nothing is left of it", lambda: len(listed(v)) == 1)
+    check([f.name for f in folder.iterdir()], ["another.txt"])
+
+
+def test_before_the_interface_shows_downloads(v):
+    """The engine shows its own little window then."""
+    until("it is ready", lambda: v.window()["ready"])
+    folder = pathlib.Path(tempfile.mkdtemp(prefix="vanta-files-"))
+    v.call("settings", cmd="set", key="downloads.folder", value=str(folder))
+    go(v, "/files")
+    v.click_page("#text")
+    until("the file is there", lambda: (folder / "report.txt").exists())
+    time.sleep(1)
+    v.shot("engine-downloads")

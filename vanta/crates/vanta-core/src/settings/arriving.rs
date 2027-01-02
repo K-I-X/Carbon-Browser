@@ -7,9 +7,6 @@ pub const SETTINGS: &[&str] = &[
     "startup.signIn",
     "startup.checkDefault",
     "tabs.duplicates",
-    "downloads.folder",
-    "downloads.ask",
-    "downloads.notify",
     "accessibility.zoom",
 ];
 

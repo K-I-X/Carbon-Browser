@@ -111,8 +111,26 @@ impl App {
                 _ = self.tabs(&window.id, &TabsCmd::Activate { tab: tab.clone() });
                 return;
             }
+            let files = match self.ends_downloads(&window) {
+                0 => String::new(),
+                1 => "A file is still being downloaded, and that ends with this window.".into(),
+                n => format!("{n} files are still being downloaded, and that ends with this window."),
+            };
+            if !files.is_empty() && !window::ask(Some(window.handle), &format!("{files}\n\nClose it anyway?")) {
+                return;
+            }
             self.end_window(&window);
         });
+    }
+
+    /// How many downloads would end with this window: all with the last one, and those of Ghost windows with the last of those.
+    pub(super) fn ends_downloads(&self, window: &Window) -> usize {
+        let others: Vec<_> = window::all().into_iter().filter(|w| w.id != window.id).collect();
+        match window.ghost {
+            _ if others.is_empty() => self.downloads.going(false),
+            true if !others.iter().any(|w| w.ghost) => self.downloads.going(true),
+            _ => 0,
+        }
     }
 
     pub(super) fn end_window(&'static self, window: &Rc<Window>) {
@@ -150,6 +168,7 @@ impl App {
 
     /// The last Ghost window is gone, and so is everything its pages left behind.
     fn forget_ghost(&self) {
+        self.downloads.forget_ghost();
         self.ghost.take();
         // Icons of ordinary tabs are in the store too.
         self.icons.borrow_mut().clear();

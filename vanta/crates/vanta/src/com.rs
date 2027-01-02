@@ -116,4 +116,9 @@ impl Wide {
     pub fn ptr(&self) -> PCWSTR {
         PCWSTR(self.0.as_ptr())
     }
+
+    /// The letters, without the zero at the end.
+    pub fn units(&self) -> &[u16] {
+        &self.0[..self.0.len() - 1]
+    }
 }

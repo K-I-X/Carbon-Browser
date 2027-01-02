@@ -1,8 +1,9 @@
 //! The program: what it knows, and everything that connects the tab book to windows and pages.
 use crate::{
     com::wide,
+    downloads::{self, Downloads},
     exec::{self, PROGRAM},
-    interface, log,
+    interface, log, notify,
     pages::{self, NewWindow, Page},
     start::{self, Asked, Instance},
     thumbs,
@@ -66,6 +67,7 @@ pub struct App {
     icons: RefCell<HashMap<String, Rc<[u8]>>>,
     /// Tabs that somebody sent to an address, and whether it was typed: their next page is a visit.
     pub arrivals: RefCell<HashMap<Id, bool>>,
+    pub downloads: Downloads,
     /// The last picture of each tab's page.
     pictures: RefCell<HashMap<Id, Rc<[u8]>>>,
     /// The engine profile of the Ghost windows that are open.
@@ -108,6 +110,7 @@ unsafe extern "system" fn hidden(window: HWND, kind: u32, w: WPARAM, l: LPARAM) 
     }
     match kind {
         watch::PING => watch::answer(),
+        notify::CLICKED => notify::message(w, l),
         WM_COPYDATA => {
             let Some(asked) = start::handed(l).filter(|_| APP.with(|a| a.get().is_some_and(|a| !a.quitting.get()))) else {
                 return LRESULT(0);
@@ -178,6 +181,7 @@ fn run() -> Result<()> {
         making: RefCell::default(),
         icons: RefCell::default(),
         arrivals: RefCell::default(),
+        downloads: Downloads::default(),
         pictures: RefCell::default(),
         ghost: RefCell::default(),
         ghost_data: RefCell::default(),

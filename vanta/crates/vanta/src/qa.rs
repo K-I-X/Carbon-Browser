@@ -17,6 +17,11 @@ use windows::Win32::{
 };
 use windows::core::w;
 
+thread_local! {
+    /// The entries of the last menu a page showed.
+    pub static MENU: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(vec![]) };
+}
+
 type Asked = (Value, mpsc::Sender<Value>);
 
 pub fn start() {
@@ -118,6 +123,7 @@ async fn handle(request: &Value) -> Result<Value> {
             app().rest_as_if(request["minutes"].as_f64().unwrap_or(0.0), request["pressure"] == true).await;
             Ok(Value::Null)
         }
+        "menu" => Ok(json!(MENU.take())),
         "quit" => {
             app().quit();
             Ok(Value::Null)

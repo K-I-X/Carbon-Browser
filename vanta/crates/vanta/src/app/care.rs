@@ -133,6 +133,7 @@ impl App {
                 unsafe { _ = ShowWindow(window.handle, SW_HIDE) };
             }
             self.save_now();
+            self.downloads.end();
             let engine = self.engine.take();
             let gone = engine.as_ref().map(Engine::ended);
             self.making.borrow_mut().clear();
@@ -162,6 +163,13 @@ impl App {
             for window in window::all() {
                 if let Err(error) = window.follow_settings() {
                     log::error("changing how the window looks", &error);
+                }
+            }
+        }
+        if change.values.contains_key(settings::downloads::FOLDER.name) {
+            for page in self.pages.borrow().values() {
+                if let Err(error) = downloads::follow_folder(page) {
+                    log::error("changing where downloads go", &error);
                 }
             }
         }

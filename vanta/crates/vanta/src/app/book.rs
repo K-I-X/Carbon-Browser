@@ -83,7 +83,8 @@ impl App {
         for empty in changes.empty {
             let close = empty.all && self.settings.borrow().get(&settings::tabs::LAST_TAB) == "close";
             match window::by_id(&empty.window) {
-                Some(window) if close => self.end_window(&window),
+                // What is still being downloaded would end without a word.
+                Some(window) if close && self.ends_downloads(&window) == 0 => self.end_window(&window),
                 Some(_) => self.new_tab(&empty.window),
                 None => {}
             }

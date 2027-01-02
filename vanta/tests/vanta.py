@@ -366,6 +366,9 @@ def first_start(exe):
         v.click_ui(".intro-keys button:last-child")
         v.click_ui(".f-sheet header button")
         until("the window is free", lambda: not v.ui("!!document.querySelector('.intro, .f-sheet')") and v.box('[aria-label="Address"]'))
+        # Once everything that moves has arrived.
+        time.sleep(3)
+        v.shot("new-tab")
         v.stop()
         for file in v.folder.glob("vanta.db*"):
             shutil.copy(file, USED)

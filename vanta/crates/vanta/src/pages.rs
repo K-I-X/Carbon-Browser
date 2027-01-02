@@ -3,8 +3,9 @@ use crate::{
     app::app,
     areas,
     com::{flag, text, wide},
+    downloads,
     exec::{self, Sender},
-    input, interface, log, on,
+    input, interface, log, on, page_menu,
     view::*,
     wait,
     window::{self, Window},
@@ -13,7 +14,7 @@ use anyhow::{Context, Result};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
-    cell::{Cell, RefCell},
+    cell::{Cell, OnceCell, RefCell},
     collections::HashMap,
     rc::{Rc, Weak},
     time::Duration,
@@ -22,6 +23,7 @@ use vanta_core::{
     address,
     api::{
         Id, Request,
+        find::InPage,
         tabs::{Life, Security, Stage, Trouble},
     },
     route::Target,
@@ -44,7 +46,10 @@ pub struct Page {
     said: RefCell<HashMap<u32, Said>>,
     /// Somebody waits for the page to agree to being closed.
     leaving: RefCell<Option<Sender<()>>>,
-    downloads: Cell<u32>,
+    /// The engine's search for words on the page, once it was used.
+    finder: OnceCell<ICoreWebView2Find>,
+    /// Words are being looked for. A new document ends it.
+    finding: Cell<bool>,
     /// Where VANTA itself sends the page, when that is VANTA Search.
     sent: RefCell<Option<String>>,
     /// The page of VANTA Search that is coming, and may come.
@@ -122,7 +127,8 @@ pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: 
         parent: Cell::new(window.0 as isize),
         said: RefCell::default(),
         leaving: RefCell::default(),
-        downloads: Cell::default(),
+        finder: OnceCell::new(),
+        finding: Cell::default(),
         sent: RefCell::default(),
         search: RefCell::default(),
         fresh: Cell::default(),
@@ -133,6 +139,7 @@ pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: 
         asked_key: RefCell::default(),
     });
     listen(&page)?;
+    downloads::follow_folder(&page)?;
     if let Some(at) = window::find(window) {
         view.scale(at.screen_scale())?;
     }
@@ -277,7 +284,74 @@ impl Page {
     }
 
     pub fn downloading(&self) -> bool {
-        self.downloads.get() > 0
+        app().downloads.from(self)
+    }
+
+    /// Marks the words everywhere on the page and goes to the first place.
+    pub async fn find(self: &Rc<Self>, words: &str, match_case: bool, whole_word: bool) -> Result<()> {
+        if words.is_empty() {
+            return self.stop_finding();
+        }
+        const OLD: &str = "Windows' browser engine is too old for this. Update “Microsoft Edge WebView2 Runtime”.";
+        let engine = app().engine().context("The browser engine isn't running")?;
+        let finder = match self.finder.get() {
+            Some(finder) => finder.clone(),
+            None => {
+                let finder = unsafe { self.view.core.cast::<ICoreWebView2_28>().context(OLD)?.Find()? };
+                let (events, me) = (&self.view.events, Rc::downgrade(self));
+                let here = me.clone();
+                on!(events, finder, add_MatchCountChanged, remove_MatchCountChanged, FindMatchCountChangedEventHandler, |_| {
+                    here.upgrade().context("the page is closed")?.tell_found();
+                });
+                on!(events, finder, add_ActiveMatchIndexChanged, remove_ActiveMatchIndexChanged, FindActiveMatchIndexChangedEventHandler, |_| {
+                    me.upgrade().context("the page is closed")?.tell_found();
+                });
+                _ = self.finder.set(finder.clone());
+                finder
+            }
+        };
+        let words = wide(words);
+        let options = unsafe {
+            let options = engine.environment.cast::<ICoreWebView2Environment15>().context(OLD)?.CreateFindOptions()?;
+            options.SetFindTerm(words.ptr())?;
+            options.SetIsCaseSensitive(match_case)?;
+            options.SetShouldMatchWord(whole_word)?;
+            options.SetShouldHighlightAllMatches(true)?;
+            options.SetSuppressDefaultFindDialog(true)?;
+            options
+        };
+        self.finding.set(true);
+        // One that is replaced by the next letter may never answer.
+        let begun = async { wait!(FindStartCompletedHandler -> (), |done| finder.Start(&options, &done)) };
+        exec::within(Duration::from_secs(1), begun).await.unwrap_or(Ok(()))?;
+        // The same number as before is an answer too.
+        self.tell_found();
+        Ok(())
+    }
+
+    /// To the next place, or the one before.
+    pub fn find_on(&self, next: bool) -> Result<()> {
+        let finder = self.finder.get().filter(|_| self.finding.get()).context("Nothing is being looked for on this page.")?;
+        unsafe { if next { finder.FindNext()? } else { finder.FindPrevious()? } };
+        Ok(())
+    }
+
+    pub fn stop_finding(&self) -> Result<()> {
+        if let Some(finder) = self.finder.get().filter(|_| self.finding.replace(false)) {
+            unsafe { finder.Stop()? };
+            self.tell_found();
+        }
+        Ok(())
+    }
+
+    fn tell_found(&self) {
+        let (mut count, mut at) = (0, 0);
+        if let Some(finder) = self.finder.get().filter(|_| self.finding.get()) {
+            _ = unsafe { finder.MatchCount(&mut count).and_then(|()| finder.ActiveMatchIndex(&mut at)) };
+        }
+        if let Some(window) = self.window() {
+            window.send("find.state", &InPage { tab: self.tab.clone(), count: count.max(0) as u32, at: at.max(0) as u32 });
+        }
     }
 
     /// It shows another address, which goes into the history once.
@@ -420,6 +494,9 @@ fn listen(page: &Rc<Page>) -> Result<()> {
         let page = still(&me)?;
         // A new document: what the old one was doing is over.
         page.said.borrow_mut().clear();
+        if page.finding.replace(false) {
+            page.tell_found();
+        }
         app().first_page();
         app().update(&page.tab, |t| (t.stage, t.camera, t.microphone, t.color) = (Some(Stage::Answered), false, false, None));
         if page.fresh.take() && !args.is_some_and(|a| flag(|f| unsafe { a.IsErrorPage(f) })) {
@@ -525,23 +602,12 @@ fn listen(page: &Rc<Page>) -> Result<()> {
     let me = here();
     on!(events, core, add_DownloadStarting, remove_DownloadStarting, DownloadStartingEventHandler, |args| {
         let Some(args) = args else { return Ok(()) };
-        let page = still(&me)?;
-        let download = unsafe { args.DownloadOperation()? };
-        page.downloads.set(page.downloads.get() + 1);
-        // The page stays until its download is done, even when the tab is closed meanwhile.
-        let (held, over) = (RefCell::new(Some(page)), Cell::new(0));
-        let handler = webview2_com::StateChangedEventHandler::create(Box::new(move |download, _| {
-            let mut state = COREWEBVIEW2_DOWNLOAD_STATE::default();
-            if let Some(download) = download {
-                unsafe { download.State(&mut state)? };
-            }
-            if state != COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS && let Some(page) = held.take() {
-                page.downloads.set(page.downloads.get() - 1);
-            }
-            Ok(())
-        }));
-        let mut token = over.get();
-        unsafe { download.add_StateChanged(&handler, &mut token)? };
+        downloads::starting(still(&me)?, args)?;
+    });
+    let me = here();
+    on!(events, core, add_ContextMenuRequested, remove_ContextMenuRequested, ContextMenuRequestedEventHandler, |args| {
+        let Some(args) = args else { return Ok(()) };
+        page_menu::opening(&still(&me)?, &args)?;
     });
     let me = here();
     on!(events, core, add_WebMessageReceived, remove_WebMessageReceived, WebMessageReceivedEventHandler, |args| {
