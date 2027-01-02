@@ -23,7 +23,7 @@
   .v-key[data-look="main"][data-danger="true"]:not(:disabled) { background: var(--bad); color: var(--bg); }
   .v-key[data-look="main"][data-danger="true"]:not(:disabled):hover { background: color-mix(in srgb, var(--bad) 86%, var(--ink)); }
 
-  .v-key[data-look="main"][data-danger="true"]:not(:disabled):active { background: color-mix(in srgb, var(--bad) 80%, var(--bg)); }
+  .v-key[data-look="main"][data-danger="true"]:not(:disabled):active { background: color-mix(in srgb, var(--bad) 80%, #000); }
 
   .v-icon-key { width: var(--key-h); height: var(--key-h); border-radius: var(--r-key); display: grid; place-items: center; flex: none; position: relative; color: var(--soft); }
   .v-icon-key:hover { background: var(--hover); color: var(--ink); }

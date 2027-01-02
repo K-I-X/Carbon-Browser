@@ -22,6 +22,8 @@ export interface Put {
 }
 
 export const RING = 244, KEY = 42, REACH = 94, PARKED = 66;
+/** The dial and the words don't move further apart than in a window this wide. dial.css counts with it too. */
+const WIDE = 1640;
 const GAP = 8, between = (v: number, least: number, most: number) => Math.max(least, Math.min(Math.max(least, most), v));
 const round = (x: number, y: number, size: number, dial: number, keys: number): Shape => ({ x: x - size / 2, y: y - size / 2, w: size, h: size, r: size / 2, ox: size / 2, oy: size / 2, os: dial, keys, words: 0 });
 
@@ -36,7 +38,7 @@ export function shapeOf(size: Size, { width, height, top }: Room, put: Put, home
     return { x: between(left, GAP, width - w - GAP), y: between(from, GAP, height - h - GAP), w, h, r: 14, ox: 66, oy: 66, os: 92, keys: 0, words: 1 };
   }
   const w = width - 12, h = height - top - 6, wide = isWide(width);
-  return { x: 6, y: top, w, h, r: 10, ox: wide ? Math.round(w * 0.27) : w / 2, oy: wide ? Math.round(h * 0.44) : 104, os: wide ? Math.round(Math.min(340, h * 0.48, w * 0.36)) : 150, keys: 0, words: 1 };
+  return { x: 6, y: top, w, h, r: 10, ox: wide ? Math.round(w / 2 - Math.min(w, WIDE) * 0.23) : w / 2, oy: wide ? Math.round(h * 0.44) : 104, os: wide ? Math.round(Math.min(340, h * 0.48, w * 0.36)) : 150, keys: 0, words: 1 };
 }
 /** Room for the dial and the words side by side. */
 export const isWide = (width: number) => width > 772;

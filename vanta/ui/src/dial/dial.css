@@ -103,5 +103,5 @@
 .circle[data-size="window"] .circle-words > header { left: auto; }
 .circle[data-size="window"] .circle-words > header > div { position: fixed; left: var(--at); top: calc(var(--low) + 8px); translate: -50% 0; padding: 0; text-align: center; }
 .circle[data-size="window"] .circle-words > main { top: calc(var(--low) + 66px); }
-.circle[data-size="window"][data-wide] .circle-words > main { left: 54%; right: 7%; top: 52px; }
+.circle[data-size="window"][data-wide] .circle-words > main { left: calc(50% + min(4%, 66px)); right: calc(50% - min(43%, 705px)); top: 52px; }
 @media (forced-colors: active) { .circle-glass { background: Canvas !important; border: 1px solid CanvasText; } .v-icon-key[aria-expanded="true"]:has(> .ring) { background: Canvas; outline: 2px solid Highlight; } }
