@@ -57,7 +57,8 @@ export function Frame({ title, search, sections, now, go, head, children, aside 
       <div class="o-main scroll" tabIndex={-1}>
         <div class="o-wide">
           <div class="o-middle">{head}{children}</div>
-          {aside && <aside class="o-aside">{aside}</aside>}
+          {/* Its room stays when there is nothing in it, so the middle doesn't move from section to section. */}
+          {aside ? <aside class="o-aside">{aside}</aside> : <div class="o-aside" />}
         </div>
       </div>
     </div>

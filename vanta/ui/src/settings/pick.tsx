@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { Swatch } from "../dial/Ring";
 import { THEMES } from "../look/themes";
-import { kept } from "../state/store";
+import { kept, trial } from "../state/store";
 import { Live, WALLPAPERS } from "../wallpaper";
 import { attempt, defOf, keep, same, type Values } from "./change";
 import "./pick.css";
@@ -24,33 +24,39 @@ interface PickProps {
   /** `disc` for round ones, `words` without a picture. */
   kind?: "disc" | "words";
   labelledby?: string;
+  /** Only keeps, without trying: for a choice that would move this very list from under the mouse. */
+  still?: boolean;
 }
 
 export const chosen = (looks: readonly Look[]) => looks.find((l) => Object.entries(l.values).every(([key, value]) => same(kept.value[key] ?? defOf(key)?.default, value)));
 
-export function Pick({ label, looks, kind, labelledby }: PickProps) {
+export function Pick({ label, looks, kind, labelledby, still }: PickProps) {
   const box = useRef<HTMLDivElement>(null), now = chosen(looks);
   // Leaving the page in the middle of trying puts everything back too.
   useEffect(() => () => attempt(null), []);
+  const look = (l: Look, wait?: number) => still || attempt(l === now ? null : (l.show ?? l.values), wait);
   const say = (l: Look) => `${label}: ${l.name}`;
   const put = (l: Look) => void keep(l.values, { undo: true, words: say(l) });
   const keyDown = (e: KeyboardEvent) => {
     const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], all = [...box.current!.querySelectorAll<HTMLElement>("button")], at = all.indexOf(document.activeElement as HTMLElement);
-    const to = by ? all[(at + by + all.length) % all.length] : e.key === "Home" ? all[0] : e.key === "End" ? all.at(-1) : undefined;
+    const to = by ? all[(at + by + all.length) % all.length] : e.key === "Home" ? all[0] : e.key === "End" ? all.at(-1)
+      // Escape first puts back what was worn; only the next one closes what this stands in.
+      : e.key === "Escape" && trial.value ? all.find((b) => b.ariaChecked === "true") : undefined;
     if (!to) return;
     e.preventDefault();
+    e.stopPropagation();
     to.focus();
   };
   return (
     <div
       class="p-pick" role="radiogroup" aria-label={labelledby ? undefined : label} aria-labelledby={labelledby} data-kind={kind} ref={box} onKeyDown={keyDown}
-      onPointerLeave={() => attempt(null, 90)} onFocusOut={(e) => !box.current!.contains(e.relatedTarget as Node) && attempt(null)}
+      onPointerLeave={() => attempt(null, 90)} onFocusOut={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && attempt(null)}
     >
       {looks.map((l, i) => (
         <button
-          key={l.id} type="button" role="radio" class="p-look" aria-checked={l === now} aria-label={`${l.name}. ${l.about}`} tabIndex={l === now || (!now && i === 0) ? 0 : -1} data-tip={kind === "words" ? undefined : l.about}
-          onPointerEnter={(e) => e.pointerType !== "touch" && attempt(l === now ? null : (l.show ?? l.values), 70)}
-          onFocus={(e) => e.currentTarget.matches(":focus-visible") && attempt(l === now ? null : (l.show ?? l.values))}
+          key={l.id} type="button" role="radio" class="p-look" aria-checked={l === now} aria-label={`${l.name}. ${l.about}`} tabIndex={l === now || (!now && i === 0) ? 0 : -1}
+          onPointerEnter={(e) => e.pointerType !== "touch" && look(l, 70)}
+          onFocus={(e) => e.currentTarget.matches(":focus-visible") && look(l)}
           onClick={() => put(l)}
         >
           {l.picture}

@@ -1,9 +1,11 @@
 // "Change this page": theme, wallpaper, layout and arrangement as four separate choices, tried on the real window by pointing.
 import { signal } from "@preact/signals";
+import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Choice, IconKey, Slider, Tick } from "../../controls";
 import { body, PANEL } from "../../motion";
-import { kept, settings } from "../../state/store";
+import { over } from "../../layout";
+import { activeTab, kept, settings } from "../../state/store";
 import { attempt, keep, set } from "../../settings/change";
 import { arrangements, layouts, lives, Pick, themes, wallpapers } from "../../settings/pick";
 import { wallpaperOf } from "../../wallpaper";
@@ -31,18 +33,16 @@ export function Tuning() {
   );
 }
 
-export function Change() {
-  const box = useRef<HTMLDivElement>(null), [part, show] = useState<Part>("theme"), from = useRef<Element | null>(null);
-  const open = changing.value;
+function Change() {
+  const box = useRef<HTMLElement | null>(null), [part, show] = useState<Part>("theme"), here = !!activeTab.value?.url.startsWith("vanta://newtab"), open = changing.value && here;
   useLayoutEffect(() => {
     if (!open) return;
-    from.current = document.activeElement;
     body(box.current!).jump({ y: 40, opacity: 0 }).to({ y: 0, opacity: 1 }, PANEL);
     box.current!.querySelector<HTMLElement>("[aria-checked=true]")?.focus({ preventScroll: true });
     return () => attempt(null);
   }, [open]);
   // It belongs to this page: gone with it.
-  useEffect(() => () => void (changing.value = false), []);
+  useEffect(() => void (here || (changing.value = false)), [here]);
   if (!open) return null;
   const close = () => {
     changing.value = false;
@@ -50,7 +50,7 @@ export function Change() {
   };
   const on = standing().map((p) => p.id);
   return (
-    <section class="n-panel" ref={box} role="dialog" aria-label="Change this page" data-lamp="rim" onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), close())}>
+    <section class="n-panel" ref={(e) => { box.current = e; return over(e); }} role="dialog" aria-label="Change this page" data-lamp="rim" onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), close())}>
       <header>
         <Choice label="What to change" value={part} onChange={show} options={[{ value: "theme", label: "Theme" }, { value: "wallpaper", label: "Wallpaper" }, { value: "layout", label: "Layout" }, { value: "page", label: "This page" }]} />
         <p class="second">Point at one to try it, click to keep it.</p>
@@ -72,3 +72,9 @@ export function Change() {
     </section>
   );
 }
+
+// Beside the interface like the menus: a layout that is being tried moves the page, and this may not move from under the mouse.
+const host = document.createElement("div");
+host.className = "n-host";
+document.body.append(host);
+render(<Change />, host);

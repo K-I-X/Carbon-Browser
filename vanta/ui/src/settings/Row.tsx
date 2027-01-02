@@ -30,7 +30,7 @@ const OWN: Record<string, FunctionComponent<ControlProps>> = {
   "appearance.nightTheme": ({ named }) => <Pick label="Theme for the night" labelledby={named["aria-labelledby"]} kind="disc" looks={themes("appearance.nightTheme")} />,
   "appearance.wallpaper": ({ named }) => <><Pick label="Wallpaper" labelledby={named["aria-labelledby"]} looks={wallpapers()} /><Tuning /></>,
   "appearance.newTab": ({ named }) => <Pick label="New tab page" labelledby={named["aria-labelledby"]} looks={arrangements()} />,
-  "tabs.layout": ({ named }) => <Pick label="Layout" labelledby={named["aria-labelledby"]} looks={layouts()} />,
+  "tabs.layout": ({ named }) => <Pick label="Layout" labelledby={named["aria-labelledby"]} looks={layouts()} still />,
   "appearance.life": ({ named }) => <Pick label="How alive VANTA is" labelledby={named["aria-labelledby"]} kind="words" looks={lives} />,
 };
 /** Part of another one's control, or arranged by hand where it is used. */

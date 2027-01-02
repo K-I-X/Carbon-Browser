@@ -11,7 +11,7 @@ import { Frame, goTo } from "../pages/own";
 import { boot, kept } from "../state/store";
 import { canUndo, defs, isDefault, reset, undo } from "./change";
 import { findSettings } from "./find";
-import { applies, HIDDEN, Row } from "./Row";
+import { applies, Row } from "./Row";
 import { addSection, sectionOf, sections } from "./sections";
 import "./settings.css";
 
@@ -62,7 +62,7 @@ export function SettingsPage({ tab, rest }: { tab: Tab; rest: string[] }) {
   }, []);
   if (!now) return null;
   void kept.value;
-  const found = text.trim() ? findSettings(defs.value.filter((d) => !HIDDEN.has(d.key)), text) : null;
+  const found = text.trim() ? findSettings(defs.value.filter(applies), text) : null;
   const own = defs.value.filter((d) => d.section === now.id), list = own.filter((d) => applies(d) || d.key === lit), { body: Body } = now;
   const back = <Key look="quiet" icon="undo" disabled={!canUndo.value} data-tip="Takes back the last change" data-keys="Ctrl Z" onClick={() => void undo()}>Undo</Key>;
   return (

@@ -872,6 +872,33 @@
       "words": "recently closed spaces cards"
     },
     {
+      "default": "mica",
+      "description": "What shows through where no page is. Needs Windows 11.",
+      "group": "Window",
+      "key": "appearance.material",
+      "kind": {
+        "options": [
+          {
+            "label": "Mica, from the wallpaper",
+            "value": "mica"
+          },
+          {
+            "label": "Acrylic, from what is behind",
+            "value": "acrylic"
+          },
+          {
+            "label": "None",
+            "value": "none"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "Material",
+      "words": "mica acrylic blur glass transparency"
+    },
+    {
       "default": 35.0,
       "description": "How much of the material you see. All of it is as much as the words can take.",
       "group": "Window",
@@ -1194,6 +1221,23 @@
       "section": "search",
       "title": "Complete addresses",
       "words": "autocomplete url"
+    },
+    {
+      "default": 100.0,
+      "description": "Makes tabs, menus and settings smaller or larger.",
+      "group": "Size",
+      "key": "accessibility.textSize",
+      "kind": {
+        "max": 200.0,
+        "min": 80.0,
+        "step": 5.0,
+        "type": "number",
+        "unit": "%"
+      },
+      "restart": false,
+      "section": "accessibility",
+      "title": "Size of VANTA's interface",
+      "words": "scale font bigger"
     },
     {
       "default": "system",

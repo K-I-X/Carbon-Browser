@@ -13,7 +13,7 @@ import { activeTab, settings } from "../../state/store";
 import { glass, onWallpaper, Wallpaper } from "../../wallpaper";
 import { Board } from "./Board";
 import { places } from "./places";
-import { Change, changing } from "./Change";
+import { changing } from "./Change";
 import { optionsOf } from "./options";
 import "./newtab.css";
 
@@ -77,7 +77,6 @@ export function NewTab({ tab }: { tab: Tab }) {
         <Glass top={clock ? place.field : Math.round(height * (productive ? 0.12 : 0.36))} width={place.wide} front={front} />
         {productive && <Board top={clock ? place.board : Math.round(height * 0.12) + 82} />}
         {!changing.value && <Key look="quiet" icon="edit" class="n-change" onClick={() => (changing.value = true)}>Change this page</Key>}
-        {front && <Change />}
       </>}
     </div>
   );
