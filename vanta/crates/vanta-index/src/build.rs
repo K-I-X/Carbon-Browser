@@ -1,5 +1,5 @@
 //! Builds the index in steps. Each collection keeps what it found in a file of its own (`parts/<id>.jsonl`), so a run that was
-//! cut off, or a source that doesn't answer, costs only that one step. Then the last index is brought up to date from the parts.
+//! cut off, or a source that doesn't answer, costs only that one step. The index is then written out of all parts.
 use crate::{
     commons, git, keep,
     list::{self, Collected, From, Last, Recipe, State, Work},
@@ -77,7 +77,7 @@ pub fn build(wish: &Wish) -> Result<(), String> {
         let text = serde_json::to_vec_pretty(&state).map_err(|e| e.to_string())?;
         std::fs::write(&state_file, text).map_err(|e| format!("{}: {e}", state_file.display()))?;
     }
-    write(&recipes, &state, &parts, &wish.out, now)
+    write(&recipes, &parts, &wish.out, now)
 }
 
 fn collect(recipe: &Recipe, mark: &str, part: &Path, work: &Work) -> Result<Option<Collected>, String> {
@@ -143,22 +143,12 @@ fn join(into: &mut Document, other: Document) {
     }
 }
 
-fn write(recipes: &[Recipe], state: &State, parts: &Path, out: &Path, now: Millis) -> Result<(), String> {
+fn write(recipes: &[Recipe], parts: &Path, out: &Path, now: Millis) -> Result<(), String> {
     let begun = Instant::now();
     let new = out.with_extension("new");
     _ = std::fs::remove_file(&new);
-    // Going on with the last index saves the work for everything that stayed the same.
-    if out.exists() {
-        std::fs::copy(out, &new).map_err(|e| format!("{}: {e}", out.display()))?;
-    }
-    let mut index = match Writer::open(&new) {
-        Ok(index) => index,
-        Err(e) => {
-            println!("A new index is begun: {e}");
-            _ = std::fs::remove_file(&new);
-            Writer::open(&new).map_err(|e| e.0)?
-        }
-    };
+    // Written anew out of the parts, which are what the last run knew. So nothing stays that a rule refuses or a source dropped.
+    let mut index = Writer::open(&new).map_err(|e| e.0)?;
     let mut refused: BTreeMap<(String, &str), usize> = BTreeMap::new();
     let mut fronts: Vec<Document> = vec![];
     let mut front_at: HashMap<String, usize> = HashMap::new();
@@ -166,7 +156,6 @@ fn write(recipes: &[Recipe], state: &State, parts: &Path, out: &Path, now: Milli
         let why = match keep::refuse(&mut document) {
             Some(why) => why,
             None => {
-                // `seen` is when it was fetched; what is checked below is whether this run still had it.
                 match index.add(&document).map_err(|e| e.0)? {
                     Added::New => "+ new",
                     Added::Changed => "+ changed",
@@ -187,7 +176,6 @@ fn write(recipes: &[Recipe], state: &State, parts: &Path, out: &Path, now: Milli
             pictures.extend(Some((wiki::title_of(&document.url).unwrap_or_default(), document.picture)).filter(|p| p.1.is_some()));
         }
     }
-    let mut here: std::collections::HashSet<String> = std::collections::HashSet::new();
     for recipe in recipes {
         let documents = load(&parts.join(format!("{}.jsonl", recipe.id)))?;
         if documents.is_empty() {
@@ -198,7 +186,6 @@ fn write(recipes: &[Recipe], state: &State, parts: &Path, out: &Path, now: Milli
             if matches!(recipe.from, From::Wiki(_)) {
                 document.picture = document.picture.and_then(|p| pictures.get(&format!("File:{}", p.full.replace('_', " "))).cloned().flatten());
             }
-            here.insert(page_key(&document.url));
             if !document.official {
                 add(&mut index, document)?;
                 continue;
@@ -217,19 +204,9 @@ fn write(recipes: &[Recipe], state: &State, parts: &Path, out: &Path, now: Milli
         add(&mut index, front)?;
     }
     drop(add);
-    // What no collection has any more goes.
-    let mut gone = 0;
-    for collection in state.keys() {
-        for url in index.not_seen_since(collection, f64::INFINITY).map_err(|e| e.0)? {
-            if !here.contains(&page_key(&url)) || keep::is_removed(keep::REMOVED, &url) {
-                gone += usize::from(index.remove(&url).map_err(|e| e.0)?);
-            }
-        }
-    }
     for ((collection, what), count) in &refused {
         println!("  {collection}: {count} {what}");
     }
-    println!("  {gone} are gone. Packing …");
     index.finish(now).map_err(|e| e.0)?;
     let megabytes = std::fs::metadata(&new).map_err(|e| e.to_string())?.len() >> 20;
     if megabytes > MOST_MEGABYTES {
@@ -261,19 +238,18 @@ mod tests {
     }
 
     #[test]
-    fn the_last_index_is_brought_up_to_date_and_what_disappeared_goes() {
+    fn front_pages_are_joined_and_what_disappeared_goes() {
         let folder = std::env::temp_dir().join(format!("vanta-index-{}", std::process::id()));
         _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         let out = folder.join("index.db");
         let recipes: Vec<Recipe> = list::read().unwrap().into_iter().filter(|r| r.id == "mdn" || r.id == "visited").collect();
-        let state: State = recipes.iter().map(|r| (r.id.clone(), Last::default())).collect();
         let front = |names: &[&str]| Document { official: true, names: names.iter().map(|n| n.to_string()).collect(), ..page("https://www.kfh.com/", "visited", "KFH bank") };
         save(&folder.join("mdn.jsonl"), &[page("https://a.example/1", "mdn", "One"), page("https://a.example/2", "mdn", "Two")]).unwrap();
         save(&folder.join("visited.jsonl"), &[front(&["kfh"]), Document { standing: 0.9, ..front(&["بيتك"]) }]).unwrap();
-        write(&recipes, &state, &folder, &out, 5.0).unwrap();
+        write(&recipes, &folder, &out, 5.0).unwrap();
         save(&folder.join("mdn.jsonl"), &[page("https://a.example/2", "mdn", "Two")]).unwrap();
-        write(&recipes, &state, &folder, &out, 6.0).unwrap();
+        write(&recipes, &folder, &out, 6.0).unwrap();
         let index = Reader::open(&out).unwrap();
         let holds = index.holds().unwrap();
         assert_eq!((holds.documents, holds.built), (2, 6.0));

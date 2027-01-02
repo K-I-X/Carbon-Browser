@@ -1,0 +1,67 @@
+# The whole world in outline, zoom 0 to 5, from Natural Earth (public domain). The names of layers are those of kuwait.yml.
+schema_name: World in outline
+schema_description: Seas, lakes, borders, countries and large cities from Natural Earth
+attribution: Natural Earth
+args:
+  from: ne
+sources:
+  ocean: { type: geojson, local_path: '${ args.from + "/ne_50m_ocean.geojson" }' }
+  lakes: { type: geojson, local_path: '${ args.from + "/ne_50m_lakes.geojson" }' }
+  rivers: { type: geojson, local_path: '${ args.from + "/ne_50m_rivers_lake_centerlines.geojson" }' }
+  borders: { type: geojson, local_path: '${ args.from + "/ne_50m_admin_0_boundary_lines_land.geojson" }' }
+  countries: { type: geojson, local_path: '${ args.from + "/ne_50m_admin_0_countries.geojson" }' }
+  cities: { type: geojson, local_path: '${ args.from + "/ne_50m_populated_places.geojson" }' }
+definitions:
+  - &name { key: name, tag_value: NAME }
+  - &english { key: "name:en", tag_value: NAME_EN }
+  - &arabic { key: "name:ar", tag_value: NAME_AR }
+layers:
+  - id: water
+    features:
+      - source: ocean
+        geometry: polygon
+        attributes: [{ key: class, value: ocean }]
+      - source: lakes
+        geometry: polygon
+        min_zoom: "${ int(feature.tags.min_zoom) + 1 }"
+        attributes: [{ key: class, value: lake }]
+  - id: waterway
+    features:
+      - source: rivers
+        geometry: line
+        min_zoom: "${ max([3, int(feature.tags.min_zoom)]) }"
+        attributes: [{ key: class, value: river }]
+  - id: boundary
+    features:
+      - source: borders
+        geometry: line
+        attributes: [{ key: admin_level, value: 2 }]
+  - id: place
+    features:
+      - source: countries
+        geometry: innermost_point
+        min_zoom: "${ min([5, max([1, int(feature.tags.MIN_LABEL)])]) }"
+        attributes:
+          - { key: class, value: country }
+          - *name
+          - *english
+          - *arabic
+      - source: cities
+        geometry: point
+        min_zoom: "${ min([5, max([3, int(feature.tags.MIN_ZOOM)])]) }"
+        attributes:
+          - { key: class, value: city }
+          - *name
+          - *english
+          - *arabic
+examples:
+  - name: a country has both names
+    input:
+      source: countries
+      geometry: polygon
+      tags: { NAME: Kuwait, NAME_EN: Kuwait, NAME_AR: الكويت, MIN_LABEL: 5 }
+    output:
+      layer: place
+      geometry: point
+      min_zoom: 5
+      tags: { class: country, name: Kuwait, "name:en": Kuwait, "name:ar": الكويت }

@@ -62,9 +62,9 @@ jobs:
           workspaces: vanta
       - name: Build
         run: cargo build --release -p vanta-index
-      # Cuts countries out of OpenStreetMap's files.
-      - name: osmium
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool && osmium --version | head -1
+      # osmium cuts Kuwait out of OpenStreetMap's files; the others are for the map.
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends osmium-tool gdal-bin tippecanoe >/dev/null
       # What the last run found. Without it everything is fetched anew.
       - uses: actions/cache/restore@v4
         with:
@@ -76,6 +76,11 @@ jobs:
         env:
           AGAIN: ${{ inputs.again }}
         run: target/release/vanta-index build --work index-work --minutes 30 --again "$AGAIN"
+      # After the index, which cuts its piece of OpenStreetMap. Without a map the index is still a file of the run.
+      - name: The map
+        if: success() || failure()
+        timeout-minutes: 12
+        run: JAVA_HOME="$JAVA_HOME_21_X64" PATH="$JAVA_HOME_21_X64/bin:$PATH" crates/vanta-index/map/build.sh index-work index-work/vanta-map.pmtiles
       - name: Leave out what is cheap to fetch again
         if: always()
         run: rm -rf index-work/git index-work/*.new index-work/parts/*.new index-work/list.csv.gz
@@ -85,12 +90,17 @@ jobs:
           path: vanta/index-work
           key: search-index-${{ github.run_id }}-${{ github.run_attempt }}
       - name: What is in it
+        if: success() || failure()
         run: target/release/vanta-index about index-work/vanta-index.db
       - name: Questions
+        if: success() || failure()
         run: target/release/vanta-index ask index-work/vanta-index.db - < crates/vanta-index/questions.txt
       - uses: actions/upload-artifact@v4
+        if: success() || failure()
         with:
           name: vanta-index
-          path: vanta/index-work/vanta-index.db
+          path: |
+            vanta/index-work/vanta-index.db
+            vanta/index-work/vanta-map.pmtiles
           retention-days: 14
           if-no-files-found: error

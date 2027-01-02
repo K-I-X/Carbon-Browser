@@ -1,0 +1,212 @@
+# Kuwait in detail, zoom 6 to 14, from OpenStreetMap. The sea is OpenStreetMap's too, as osmdata.openstreetmap.de puts it together
+# out of the coastlines. Layers and properties are what ui/src/search/map.ts draws.
+schema_name: Kuwait
+schema_description: Streets, areas, water, buildings, names, stops and road numbers of Kuwait
+attribution: <a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap contributors</a>
+args:
+  osm_path: kuwait.osm.pbf
+  sea_path: sea.geojson
+  area_path: area.geojson
+sources:
+  osm: { type: osm, local_path: '${ args.osm_path }' }
+  sea: { type: geojson, local_path: '${ args.sea_path }' }
+  area: { type: geojson, local_path: '${ args.area_path }' }
+definitions:
+  - &name { key: name, tag_value: name }
+  - &english { key: "name:en", tag_value: "name:en" }
+  - &arabic { key: "name:ar", tag_value: "name:ar" }
+  - &ref { key: ref, tag_value: ref }
+  - &road
+    key: class
+    value:
+      motorway: { highway: [motorway, motorway_link] }
+      trunk: { highway: [trunk, trunk_link] }
+      primary: { highway: [primary, primary_link] }
+      secondary: { highway: [secondary, secondary_link] }
+      tertiary: { highway: [tertiary, tertiary_link] }
+      minor: { highway: [residential, unclassified, living_street, road] }
+      service: { highway: service }
+      track: { highway: track }
+      path: { highway: [footway, path, pedestrian, steps, cycleway, bridleway] }
+      rail: { railway: [rail, light_rail, subway, tram] }
+layers:
+  # What this file knows about. A page that draws the world below it paints this first.
+  - id: covered
+    features:
+      - source: area
+        geometry: polygon
+  - id: water
+    features:
+      - source: sea
+        geometry: polygon
+        attributes: [{ key: class, value: ocean }]
+      - source: osm
+        geometry: polygon
+        include_when: { natural: water, waterway: [riverbank, dock], landuse: [reservoir, basin], leisure: swimming_pool }
+        min_zoom:
+          default_value: 9
+          overrides:
+            14: { leisure: swimming_pool }
+        attributes: [{ key: class, value: lake }]
+  - id: waterway
+    features:
+      - source: osm
+        geometry: line
+        include_when: { waterway: [river, canal, stream, drain] }
+        min_zoom: 12
+        attributes: [{ key: class, tag_value: waterway }]
+  - id: landcover
+    features:
+      - source: osm
+        geometry: polygon
+        include_when: { natural: [wood, scrub, grassland, wetland], landuse: [forest, grass, orchard, meadow, farmland] }
+        min_zoom: 9
+        attributes:
+          - key: class
+            value:
+              wood: { natural: [wood, scrub], landuse: [forest, orchard] }
+              wetland: { natural: wetland }
+              grass: otherwise
+  - id: park
+    features:
+      - source: osm
+        geometry: polygon
+        include_when: { leisure: [park, garden, nature_reserve, golf_course], boundary: [national_park, protected_area] }
+        min_zoom: 10
+        attributes: [{ key: class, value: park }]
+  - id: aeroway
+    features:
+      - source: osm
+        geometry: line
+        include_when: { aeroway: [runway, taxiway] }
+        min_zoom: 10
+        attributes: [{ key: class, tag_value: aeroway }]
+  - id: boundary
+    features:
+      - source: osm
+        geometry: line
+        include_when: { __all__: [{ boundary: administrative }, { admin_level: ["2", "4"] }] }
+        attributes: [{ key: admin_level, tag_value: admin_level, type: integer }]
+    tile_post_process: { merge_line_strings: { min_length: 2, buffer: 4 } }
+  - id: transportation
+    features:
+      - source: osm
+        geometry: line
+        include_when:
+          highway: [motorway, motorway_link, trunk, trunk_link, primary, primary_link, secondary, secondary_link, tertiary, tertiary_link, residential, unclassified, living_street, road, service, track, footway, path, pedestrian, steps, cycleway, bridleway]
+          railway: [rail, light_rail, subway, tram]
+        exclude_when: { area: "yes", tunnel: building_passage }
+        min_zoom:
+          default_value: 14
+          overrides:
+            6: { highway: [motorway, trunk] }
+            8: { highway: primary }
+            9: { highway: [secondary, motorway_link, trunk_link] }
+            11: { highway: [tertiary, primary_link, secondary_link, tertiary_link], railway: [rail, light_rail, subway, tram] }
+            12: { highway: [residential, unclassified, living_street, road] }
+            13: { highway: service }
+        attributes: [*road]
+    tile_post_process: { merge_line_strings: { min_length: 2, tolerance: 0.4, buffer: 4 } }
+  - id: transportation_name
+    features:
+      - source: osm
+        geometry: line
+        include_when:
+          __all__:
+            - { highway: [motorway, trunk, primary, secondary, tertiary, residential, unclassified, living_street, pedestrian] }
+            - { name: __any__, "name:en": __any__, "name:ar": __any__, ref: __any__ }
+        min_zoom:
+          default_value: 13
+          overrides:
+            8: { __all__: [{ highway: [motorway, trunk] }, { ref: __any__ }] }
+            10: { __all__: [{ highway: primary }, { ref: __any__ }] }
+            12: { highway: [motorway, trunk, primary, secondary] }
+        attributes: [*road, *name, *english, *arabic, *ref]
+    tile_post_process: { merge_line_strings: { min_length: 30, min_length_at_max_zoom: 8, tolerance: 0.4, buffer: 4 } }
+  - id: building
+    features:
+      - source: osm
+        geometry: polygon
+        include_when: { building: __any__, "building:part": __any__ }
+        exclude_when: { building: ["no", ruins, construction], location: underground }
+        min_zoom: 14
+        attributes:
+          # Only what a mapper wrote down: a height, or floors of 3.5 m each.
+          - key: render_height
+            type: integer
+            include_when: '${ feature.tags.getOrDefault("height", "").matches("^[0-9]{1,3}([.][0-9]+)?( ?m)?$") || feature.tags.getOrDefault("building:levels", "").matches("^[0-9]{1,3}$") }'
+            value: '${ feature.tags.getOrDefault("height", "").matches("^[0-9]{1,3}([.][0-9]+)?( ?m)?$") ? double(feature.tags.height.replaceRegex(" ?m$", "")) : double(feature.tags["building:levels"]) * 3.5 }'
+          - key: render_min_height
+            type: integer
+            include_when: '${ feature.tags.getOrDefault("min_height", "").matches("^[0-9]{1,3}([.][0-9]+)?( ?m)?$") }'
+            value: '${ double(feature.tags.min_height.replaceRegex(" ?m$", "")) }'
+  - id: place
+    features:
+      - source: osm
+        geometry: centroid
+        include_when: { place: [city, town, suburb, quarter, neighbourhood, village, island] }
+        min_zoom:
+          default_value: 12
+          overrides:
+            6: { place: city }
+            8: { place: town }
+            10: { place: [suburb, island, village] }
+        attributes:
+          - { key: class, tag_value: place }
+          - *name
+          - *english
+          - *arabic
+  - id: water_name
+    features:
+      - source: osm
+        geometry: centroid
+        include_when: { __all__: [{ natural: [bay, water, strait], place: sea }, { name: __any__ }] }
+        min_zoom:
+          default_value: 13
+          overrides:
+            9: { natural: [bay, strait], place: sea }
+        attributes: [*name, *english, *arabic]
+  - id: poi
+    features:
+      - source: osm
+        geometry: centroid
+        include_when: { highway: bus_stop, amenity: [bus_station, ferry_terminal], railway: [station, halt], aeroway: [aerodrome, terminal] }
+        min_zoom:
+          default_value: 14
+          overrides:
+            10: { aeroway: aerodrome }
+            12: { amenity: [bus_station, ferry_terminal], railway: [station, halt], aeroway: terminal }
+        attributes:
+          - key: class
+            value:
+              bus: { highway: bus_stop, amenity: bus_station }
+              ferry_terminal: { amenity: ferry_terminal }
+              railway: { railway: [station, halt] }
+              airport: otherwise
+          - *name
+          - *english
+          - *arabic
+examples:
+  - name: a tower with a height
+    input: { source: osm, geometry: polygon, tags: { building: "yes", height: 412.6 m, "building:levels": "80" } }
+    output: { layer: building, geometry: polygon, min_zoom: 14, tags: { render_height: 412 } }
+  - name: a house with floors
+    input: { source: osm, geometry: polygon, tags: { building: house, "building:levels": "4" } }
+    output: { layer: building, geometry: polygon, tags: { render_height: 14, render_min_height: null } }
+  - name: a house nobody measured
+    input: { source: osm, geometry: polygon, tags: { building: house, height: tall } }
+    output: { layer: building, geometry: polygon, tags: { render_height: null } }
+  - name: a large road with a sign
+    input: { source: osm, geometry: line, tags: { highway: motorway, ref: "40", name: طريق الملك فهد, "name:en": King Fahd Road } }
+    output:
+      - { layer: transportation, geometry: line, min_zoom: 6, tags: { class: motorway } }
+      - { layer: transportation_name, geometry: line, min_zoom: 8, tags: { class: motorway, ref: "40", name: طريق الملك فهد, "name:en": King Fahd Road } }
+  - name: a street without a name
+    input: { source: osm, geometry: line, tags: { highway: residential } }
+    output: { layer: transportation, geometry: line, min_zoom: 12, tags: { class: minor } }
+  - name: a bus stop
+    input: { source: osm, geometry: point, tags: { highway: bus_stop, "name:ar": محطة } }
+    output: { layer: poi, geometry: point, min_zoom: 14, tags: { class: bus, "name:ar": محطة } }
+  - name: a bench is not on the map
+    input: { source: osm, geometry: point, tags: { amenity: bench } }
+    output: []
