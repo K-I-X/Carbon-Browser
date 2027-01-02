@@ -3,7 +3,7 @@ use crate::{app::app, areas, com::*, exec, input, log, on, view::*, window::{sel
 use anyhow::{Context, Result};
 use std::rc::Rc;
 use vanta_core::api::{Outgoing, Request};
-use crate::route::Target;
+use vanta_core::route::Target;
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::core::{Interface, w};
@@ -41,6 +41,23 @@ fn file(address: &str) -> Option<(&'static str, &'static [u8])> {
     FILES.iter().find(|(name, _)| &name[1..] == path).map(|(name, bytes)| (kind(name), *bytes))
 }
 
+fn respond(
+    environment: &ICoreWebView2Environment14,
+    args: &ICoreWebView2WebResourceRequestedEventArgs,
+    found: Option<(&str, &[u8])>,
+) -> Result<()> {
+    let (status, reason) = if found.is_some() { (200, w!("OK")) } else { (404, w!("Not Found")) };
+    let (kind, bytes) = found.unwrap_or(("text/plain", b""));
+    let headers = wide(format!(
+        "Content-Type: {kind}\r\nContent-Security-Policy: {POLICY}\r\nX-Content-Type-Options: nosniff\r\n\
+         Referrer-Policy: no-referrer\r\nCache-Control: no-store"
+    ));
+    unsafe {
+        let body = SHCreateMemStream(Some(bytes));
+        Ok(args.SetResponse(&environment.CreateWebResourceResponse(body.as_ref(), status, reason, headers.ptr())?)?)
+    }
+}
+
 /// Opens the interface in `window`.
 pub async fn open(window: &Rc<Window>) -> Result<()> {
     let engine = app().engine().context("The browser engine isn't running")?;
@@ -69,18 +86,26 @@ pub async fn open(window: &Rc<Window>) -> Result<()> {
     let environment = engine.environment.clone();
     on!(events, core, add_WebResourceRequested, remove_WebResourceRequested, WebResourceRequestedEventHandler, |args| {
         let Some(args) = args else { return Ok(()) };
-        let request = unsafe { args.Request()? };
-        let found = file(&text(|t| unsafe { request.Uri(t) }));
-        let (status, reason) = if found.is_some() { (200, w!("OK")) } else { (404, w!("Not Found")) };
-        let (kind, bytes) = found.unwrap_or(("text/plain", b""));
-        let headers = wide(format!(
-            "Content-Type: {kind}\r\nContent-Security-Policy: {POLICY}\r\nX-Content-Type-Options: nosniff\r\n\
-             Referrer-Policy: no-referrer\r\nCache-Control: no-store"
-        ));
-        unsafe {
-            let body = SHCreateMemStream(Some(bytes));
-            args.SetResponse(&environment.CreateWebResourceResponse(body.as_ref(), status, reason, headers.ptr())?)?;
+        let address = text(|t| unsafe { args.Request()?.Uri(t) });
+        if let Some(icon) = address.strip_prefix(ORIGIN).and_then(|path| path.strip_prefix("favicon/")) {
+            let (icon, environment) = (icon.to_string(), environment.clone());
+            let deferral = unsafe { args.GetDeferral()? };
+            exec::spawn(exec::PROGRAM, async move {
+                let bytes = app().icon(&icon).await;
+                let found = bytes.as_deref().map(|bytes| ("image/png", bytes));
+                if let Err(error) = respond(&environment, &args, found) {
+                    log::error("showing a site's icon", &error);
+                }
+                _ = unsafe { deferral.Complete() };
+            });
+            return Ok(());
         }
+        if let Some(tab) = address.strip_prefix(ORIGIN).and_then(|path| path.strip_prefix("thumb/")) {
+            let picture = app().picture(tab.split('?').next().unwrap_or_default());
+            respond(&environment, &args, picture.as_deref().map(|bytes| ("image/jpeg", bytes)))?;
+            return Ok(());
+        }
+        respond(&environment, &args, file(&address))?;
     });
     on!(events, core, add_NavigationStarting, remove_NavigationStarting, NavigationStartingEventHandler, |args| {
         let Some(args) = args else { return Ok(()) };
@@ -112,7 +137,7 @@ pub async fn open(window: &Rc<Window>) -> Result<()> {
         if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
             && let Some(window) = window::find(handle)
         {
-            app().reopen_interface(&window);
+            exec::spawn(exec::PROGRAM, async move { app().reopen_interface(&window) });
         }
     });
     input::follow(&view, Target::Interface, move || window::find(handle))?;

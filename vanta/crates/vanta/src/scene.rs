@@ -6,6 +6,7 @@ use windows::Win32::{
     Graphics::DirectComposition::*,
 };
 use windows::core::{IUnknown, Interface};
+use windows_numerics::Matrix3x2;
 
 /// A box in the window's own pixels, by its edges: neighbours that share an edge can't leave a gap.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -41,6 +42,8 @@ pub struct Scene {
     /// Lets go of the window when dropped.
     _target: IDCompositionTarget,
     pages: IDCompositionVisual2,
+    /// Pages drawn small: in front of the pages, behind the interface.
+    previews: IDCompositionVisual2,
     interface: IDCompositionVisual2,
 }
 
@@ -49,11 +52,13 @@ impl Scene {
         unsafe {
             let device = device()?;
             let target = device.CreateTargetForHwnd(window, true).context("The window can't be drawn on")?;
-            let (root, pages, interface) = (device.CreateVisual()?, device.CreateVisual()?, device.CreateVisual()?);
+            let root = device.CreateVisual()?;
+            let (pages, previews, interface) = (device.CreateVisual()?, device.CreateVisual()?, device.CreateVisual()?);
             root.AddVisual(&pages, true, None::<&IDCompositionVisual>)?;
-            root.AddVisual(&interface, true, &pages)?;
+            root.AddVisual(&previews, true, &pages)?;
+            root.AddVisual(&interface, true, &previews)?;
             target.SetRoot(&root)?;
-            Ok(Self { _target: target, pages, interface })
+            Ok(Self { _target: target, pages, previews, interface })
         }
     }
 
@@ -61,13 +66,18 @@ impl Scene {
         Ok(unsafe { self.interface.AddVisual(&layer.visual, true, None::<&IDCompositionVisual>) }?)
     }
 
-    /// The pages on screen, back to front.
-    pub fn show_pages<'a>(&self, layers: impl Iterator<Item = &'a Layer>) -> Result<()> {
+    /// The pages on screen and the small ones, each back to front.
+    pub fn show_pages<'a>(&self, pages: impl Iterator<Item = &'a Layer>, previews: impl Iterator<Item = &'a Layer>) -> Result<()> {
         unsafe {
+            // Both first: a page that goes from one to the other can only be in one at a time.
             self.pages.RemoveAllVisuals()?;
-            for layer in layers {
+            self.previews.RemoveAllVisuals()?;
+            for layer in pages {
                 // With no reference, `false` puts it in front of the others.
                 self.pages.AddVisual(&layer.visual, false, None::<&IDCompositionVisual>)?;
+            }
+            for layer in previews {
+                self.previews.AddVisual(&layer.visual, false, None::<&IDCompositionVisual>)?;
             }
         }
         Ok(())
@@ -77,7 +87,7 @@ impl Scene {
 pub struct Layer {
     pub visual: IDCompositionVisual3,
     clip: IDCompositionRectangleClip,
-    last: Cell<Option<(Edges, f32, f32)>>,
+    last: Cell<Option<(Edges, f32, f32, f32)>>,
 }
 
 impl Layer {
@@ -92,19 +102,26 @@ impl Layer {
         }
     }
 
-    pub fn place(&self, at: Edges, radius: f32, opacity: f32) -> Result<()> {
-        if self.last.replace(Some((at, radius, opacity))) == Some((at, radius, opacity)) {
+    /// `scale` is the size it is drawn at: 1 is its own. `at` and `radius` are as they look on the screen.
+    pub fn place(&self, at: Edges, radius: f32, opacity: f32, scale: f32) -> Result<()> {
+        let new = Some((at, radius, opacity, scale));
+        if self.last.replace(new) == new {
             return Ok(());
         }
+        // The clip is scaled along with what it cuts.
+        let own = |v: i32| v as f32 / scale;
+        let radius = radius / scale;
         unsafe {
+            let flat: &IDCompositionVisual = &self.visual;
+            flat.SetTransform2(&Matrix3x2::scale(scale, scale))?;
             self.visual.SetOffsetX2(at.left as f32)?;
             self.visual.SetOffsetY2(at.top as f32)?;
             self.visual.SetOpacity2(opacity)?;
             let clip = &self.clip;
             clip.SetLeft2(0.0)?;
             clip.SetTop2(0.0)?;
-            clip.SetRight2((at.right - at.left) as f32)?;
-            clip.SetBottom2((at.bottom - at.top) as f32)?;
+            clip.SetRight2(own(at.right - at.left))?;
+            clip.SetBottom2(own(at.bottom - at.top))?;
             clip.SetTopLeftRadiusX2(radius)?;
             clip.SetTopLeftRadiusY2(radius)?;
             clip.SetTopRightRadiusX2(radius)?;

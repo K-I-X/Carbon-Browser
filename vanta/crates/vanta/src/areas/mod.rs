@@ -5,6 +5,11 @@ use serde_json::Value;
 use std::rc::Rc;
 use vanta_core::api::Request;
 
+mod address;
+mod keys;
+mod settings;
+mod spaces;
+mod tabs;
 mod window;
 
 pub async fn run(from: &Rc<Window>, request: Request) -> Result<Value> {
@@ -14,6 +19,11 @@ pub async fn run(from: &Rc<Window>, request: Request) -> Result<Value> {
     }
     match request.area.as_str() {
         "window" => window::run(from, read(args)?).await,
+        "tabs" => tabs::run(from, read(args)?).await,
+        "spaces" => spaces::run(from, read(args)?).await,
+        "settings" => settings::run(from, read(args)?).await,
+        "keys" => keys::run(from, read(args)?).await,
+        "address" => address::run(from, read(args)?).await,
         other => bail!("There is no area called {other}"),
     }
 }

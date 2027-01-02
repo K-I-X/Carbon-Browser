@@ -3,7 +3,7 @@
     with Vanta(exe) as v:
         v.click_ui('[aria-label="New tab"]')
 
-Windows only. Needs Pillow and a program built with the feature `qa`.
+Windows only. Needs Pillow and a program built with the feature `qa`. Coordinates are the interface's own pixels.
 """
 import ctypes, http.server, json, os, pathlib, shutil, subprocess, sys, tempfile, threading, time
 from ctypes import wintypes as w
@@ -12,6 +12,10 @@ from PIL import ImageGrab
 
 user = ctypes.WinDLL("user32", use_last_error=True)
 user.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))  # count in the same pixels as the program
+user.FindWindowExW.argtypes = [w.HWND, w.HWND, w.LPCWSTR, w.LPCWSTR]
+user.FindWindowExW.restype = user.FindWindowW.restype = w.HWND
+user.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+user.GetWindowTextW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
 user.SendMessageW.restype = ctypes.c_ssize_t
 user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
 SHOTS = pathlib.Path(os.environ.get("VANTA_SHOTS", "shots"))
@@ -19,6 +23,11 @@ SHOTS = pathlib.Path(os.environ.get("VANTA_SHOTS", "shots"))
 
 class Failed(Exception):
     pass
+
+
+def check(value, wanted):
+    if value != wanted:
+        raise Failed(f"{value!r} should be {wanted!r}")
 
 
 class Mouse(ctypes.Structure):
@@ -36,6 +45,18 @@ class Input(ctypes.Structure):
     _fields_ = [("type", w.DWORD), ("of", Of)]
 
 
+class Pointer(ctypes.Structure):
+    _fields_ = [("type", w.DWORD), ("id", w.DWORD), ("frame", w.DWORD), ("flags", w.DWORD), ("device", w.HANDLE), ("target", w.HWND),
+                ("x", w.LONG), ("y", w.LONG), ("hx", w.LONG), ("hy", w.LONG), ("rawx", w.LONG), ("rawy", w.LONG), ("rawhx", w.LONG),
+                ("rawhy", w.LONG), ("time", w.DWORD), ("history", w.DWORD), ("data", ctypes.c_int32), ("keys", w.DWORD),
+                ("counter", ctypes.c_uint64), ("button", ctypes.c_int)]
+
+
+class Touch(ctypes.Structure):
+    _fields_ = [("pointer", Pointer), ("flags", ctypes.c_uint32), ("mask", ctypes.c_uint32), ("contact", w.RECT), ("raw", w.RECT),
+                ("orientation", ctypes.c_uint32), ("pressure", ctypes.c_uint32)]
+
+
 def send(*inputs):
     array = (Input * len(inputs))(*inputs)
     if user.SendInput(len(inputs), array, ctypes.sizeof(Input)) != len(inputs):
@@ -47,7 +68,7 @@ def mouse(flags, data=0):
 
 
 KEYS = {"ctrl": 0x11, "shift": 0x10, "alt": 0x12, "win": 0x5B, "tab": 9, "enter": 13, "esc": 27, "space": 32, "backspace": 8,
-        "delete": 46, "left": 37, "up": 38, "right": 39, "down": 40, "home": 36, "end": 35, "pagedown": 34, "pageup": 33,
+        "delete": 46, "plus": 0xBB, "minus": 0xBD, "left": 37, "up": 38, "right": 39, "down": 40, "home": 36, "end": 35, "pagedown": 34, "pageup": 33,
         **{f"f{n}": 0x6F + n for n in range(1, 13)}}
 EXTENDED = {"left", "up", "right", "down", "home", "end", "pagedown", "pageup", "delete"}
 
@@ -85,8 +106,10 @@ def until(what, check, seconds=15):
 
 
 class Vanta:
-    def __init__(self, exe, *args, folder=None, keep=False):
-        self.exe, self.args = exe, args
+    def __init__(self, exe, *args, folder=None, keep=False, name="failed", engine=""):
+        self.exe, self.args, self.name = exe, args, name
+        self.env = {**os.environ, "VANTA_QA_ENGINE": engine}
+        self.log = ""
         self.keep = keep or folder is not None
         self.folder = pathlib.Path(folder or tempfile.mkdtemp(prefix="vanta-test-"))
         self.pipe = self.process = None
@@ -96,13 +119,14 @@ class Vanta:
 
     def __exit__(self, kind, *_):
         if kind:
-            self.shot("failed")
+            self.shot("BAD-" + self.name)
         self.stop()
+        self.log = self.errors()
         if not self.keep:
             shutil.rmtree(self.folder, ignore_errors=True)
 
     def start(self, *more):
-        self.process = subprocess.Popen([self.exe, "--profile", str(self.folder), *self.args, *more])
+        self.process = subprocess.Popen([self.exe, "--profile", str(self.folder), *self.args, *more], env=self.env)
         self.connect()
         return self
 
@@ -152,10 +176,35 @@ class Vanta:
         return self.ask("state")
 
     def window(self, at=0):
-        return self.state()["windows"][at]
+        windows = self.state()["windows"]
+        if at >= len(windows):
+            raise Failed(f"there is no window {at}")
+        return windows[at]
+
+    def kill_engine(self):
+        """Ends Chromium's main process, as a crash does."""
+        self.end_process(next(id for id, kind in self.state()["engine"] if kind == 0))
+
+    def kill_page(self, tab=None):
+        """Ends the process that runs the page."""
+        self.pipe.write((json.dumps({"op": "devtools", "tab": tab or self.active(), "method": "Page.crash", "args": {}}) + "\n").encode())
+        self.pipe.readline()
+
+    def end_process(self, id):
+        subprocess.run(["taskkill", "/F", "/PID", str(id)], check=True, capture_output=True)
 
     def ui(self, script, window=""):
         return self.ask("ui", script=script, window=window)
+
+    def tabs(self, at=0):
+        return self.window(at)["tabs"]["tabs"]
+
+    def tab(self, id=None, at=0):
+        """A tab as the program knows it: the one in use, or the one with this id in any window."""
+        if id:
+            return next(t for w in self.state()["windows"] for t in w["tabs"]["tabs"] if t["id"] == id)
+        window = self.window(at)
+        return next((t for t in window["tabs"]["tabs"] if t["id"] == window["tabs"]["active"]), {"url": "", "loading": True})
 
     def page(self, script, tab=None):
         return self.ask("page", script=script, tab=tab or self.active())
@@ -172,6 +221,48 @@ class Vanta:
         corner = w.POINT(0, 0)
         user.ClientToScreen(window["handle"], ctypes.byref(corner))
         return round(corner.x + x * window["scale"]), round(corner.y + y * window["scale"])
+
+    def outside(self, at=0):
+        """The whole window on the screen, its invisible edges included: left, top, right, bottom."""
+        r = w.RECT()
+        user.GetWindowRect(self.window(at)["handle"], ctypes.byref(r))
+        return r.left, r.top, r.right, r.bottom
+
+    def work_area(self):
+        r = w.RECT()
+        user.SystemParametersInfoW(0x30, 0, ctypes.byref(r), 0)
+        return r.left, r.top, r.right, r.bottom
+
+    def covers_screen(self, at=0):
+        size, scale = self.window(at)["size"], self.window(at)["scale"]
+        return (round(size[0] * scale), round(size[1] * scale)) == (user.GetSystemMetrics(0), user.GetSystemMetrics(1))
+
+    def middle(self, tab=None, at=0):
+        pane = until("the page is on screen", lambda: self.pane(tab, at))
+        return pane["x"] + pane["w"] / 2, pane["y"] + pane["h"] * 0.7
+
+    def pull(self, start, end, steps=15):
+        """The mouse, pressed, from one point of the screen to another."""
+        user.SetCursorPos(*start)
+        mouse(1)
+        time.sleep(0.1)
+        mouse(2)
+        for step in range(1, steps + 1):
+            user.SetCursorPos(*(round(a + (b - a) * step / steps) for a, b in zip(start, end)))
+            mouse(1)
+            time.sleep(0.02)
+        mouse(4)
+
+    def tap(self, x, y, at=0):
+        """A finger."""
+        x, y = self.screen(x, y, at)
+        contact = Touch(Pointer(type=2, x=x, y=y, flags=0x10000 | 2 | 4), 0, 7, w.RECT(x - 4, y - 4, x + 4, y + 4), w.RECT(), 90, 512)
+        user.InitializeTouchInjection(1, 1)
+        for flags in (0x10000 | 2 | 4, 0x40000):
+            contact.pointer.flags = flags
+            if not user.InjectTouchInput(1, ctypes.byref(contact)):
+                raise Failed(f"Windows refused the finger ({ctypes.get_last_error()})")
+            time.sleep(0.05)
 
     def move(self, x, y, at=0):
         user.SetCursorPos(*self.screen(x, y, at))

@@ -9,14 +9,17 @@ mod drop;
 mod exec;
 mod input;
 mod interface;
+mod keys;
 mod log;
 mod pages;
 mod place;
 #[cfg(feature = "qa")]
 mod qa;
-mod route;
 mod scene;
+mod start;
+mod thumbs;
 mod view;
+mod watch;
 mod window;
 
 fn main() -> std::process::ExitCode {

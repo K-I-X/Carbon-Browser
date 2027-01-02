@@ -1,0 +1,231 @@
+//! Which tabs have a page, and where it is.
+use super::*;
+
+impl App {
+    pub fn engine(&self) -> Option<Engine> {
+        self.engine.borrow().clone()
+    }
+
+    pub fn page(&self, tab: &str) -> Option<Rc<Page>> {
+        self.pages.borrow().get(tab).cloned()
+    }
+
+    pub fn active_page(&self, window: &Window) -> Option<Rc<Page>> {
+        self.page(&self.active_tab(&window.id)?)
+    }
+
+    /// Whose cookies a tab's page uses: everyone's, its Space's own, or a Ghost window's.
+    pub(super) fn profile_of(&self, tab: &str) -> Option<Profile> {
+        let book = self.book.borrow();
+        let tab = book.tab(tab)?;
+        if tab.space == GHOST {
+            let mut ghost = self.ghost.borrow_mut();
+            // A name of its own each time: the last one may still be on its way out.
+            return Some(ghost.get_or_insert_with(|| Profile { name: format!("Ghost-{}", vanta_core::new_id()), private: true }).clone());
+        }
+        let apart = book.spaces().iter().any(|s| s.id == tab.space && s.isolated);
+        Some(Profile { name: if apart { format!("Space-{}", tab.space) } else { "Default".into() }, private: false })
+    }
+
+    pub(super) fn step(&'static self, tab: &str, step: PageDo) {
+        let here = match &step {
+            PageDo::Load(url) => return self.make_page(tab, url.clone(), None),
+            PageDo::Unload => return self.drop_page(tab),
+            PageDo::Go(url) if url.starts_with("vanta:") => return self.drop_page(tab),
+            _ => self.page(tab),
+        };
+        if let Some(page) = here {
+            if let Err(error) = page.perform(step) {
+                log::error("doing something to a page", &error);
+            }
+        } else if let Some((_, waiting)) = self.making.borrow_mut().get_mut(tab) {
+            waiting.push(step);
+        } else if let PageDo::Go(url) = step {
+            self.make_page(tab, url, None);
+        }
+    }
+
+    pub(super) fn make_page(&'static self, tab: &str, url: String, by: Option<NewWindow>) {
+        if self.engine.borrow().is_none() {
+            // `make_missing_pages` comes by once the engine runs.
+            return;
+        }
+        let (Some(profile), Some(window)) = (self.profile_of(tab), self.window_of(tab)) else { return };
+        let (muted, zoom) = self.book.borrow().tab(tab).map_or((false, 1.0), |t| (t.muted, t.zoom));
+        let attempt = exec::new_scope();
+        self.making.borrow_mut().insert(tab.into(), (attempt, vec![]));
+        let tab = tab.to_string();
+        exec::spawn(PROGRAM, async move {
+            let made = pages::open(&tab, window.handle, profile, &url, by).await;
+            let steps = {
+                let mut making = self.making.borrow_mut();
+                match making.get(&tab) {
+                    Some((current, _)) if *current == attempt => making.remove(&tab).map(|(_, steps)| steps),
+                    // The tab was closed or unloaded meanwhile.
+                    _ => None,
+                }
+            };
+            let Some(steps) = steps else { return };
+            match made {
+                Ok(page) => {
+                    if muted {
+                        _ = page.perform(PageDo::Mute(true));
+                    }
+                    if zoom != 1.0 {
+                        _ = page.perform(PageDo::Zoom(zoom));
+                    }
+                    self.pages.borrow_mut().insert(tab.clone(), page.clone());
+                    for step in steps {
+                        if let Err(error) = page.perform(step) {
+                            log::error("doing something to a page", &error);
+                        }
+                    }
+                    // The tab may be in another window by now.
+                    let window = self.book.borrow().tab(&tab).map(|t| t.window.clone());
+                    self.settle_pages(&window.unwrap_or_default());
+                }
+                Err(error) => {
+                    log::error("opening a page", &error);
+                    self.update(&tab, |t| (t.loading, t.trouble) = (false, Some(Trouble::Crashed)));
+                }
+            }
+        });
+    }
+
+    pub(super) fn drop_page(&self, tab: &str) {
+        self.making.borrow_mut().remove(tab);
+        let page = self.pages.borrow_mut().remove(tab);
+        if let Some(page) = page {
+            // One that still downloads is kept by its download.
+            _ = page.view.show(false);
+            self.arrange_around(tab);
+        }
+    }
+
+    pub(super) fn arrange_around(&self, tab: &str) {
+        for window in window::all().into_iter().filter(|w| w.reports(tab)) {
+            if let Err(error) = window.arrange() {
+                log::error("placing pages", &error);
+            }
+        }
+    }
+
+    /// After tabs moved: their pages follow them to this window, and start anew in a Space that is signed in separately.
+    pub(super) fn settle_pages(&'static self, window: &str) {
+        let Some(window) = window::by_id(window) else { return };
+        let tabs = self.book.borrow().window(&window.id).map(|w| w.tabs.clone()).unwrap_or_default();
+        for tab in tabs {
+            let Some(page) = self.page(&tab) else { continue };
+            if self.profile_of(&tab).as_ref() != Some(&page.profile) {
+                let url = page.view.source();
+                self.drop_page(&tab);
+                self.make_page(&tab, url, None);
+            } else if let Err(error) = page.move_to(&window) {
+                log::error("moving a page to another window", &error);
+            }
+        }
+        if let Err(error) = window.arrange() {
+            log::error("placing pages", &error);
+        }
+    }
+
+    /// A page opens a link elsewhere. A pop-up with a size gets a window of that size, everything else a tab.
+    pub fn page_opens(&'static self, opener: &str, url: String, size: Option<(f64, f64)>, new: NewWindow) {
+        let Some(from) = self.window_of(opener) else { return };
+        let background = size.is_none() && from.input.wants_background();
+        let place = size.map(|(w, h)| {
+            let (scale, at) = (from.scale(), from.spot());
+            // What a page asks for is the page; around it comes the window.
+            let (w, h) = (((w + 16.0) * scale) as i32, ((h + 90.0) * scale) as i32);
+            self.next_spot.set(Some(Spot { x: at.x + (at.w - w) / 2, y: at.y + (at.h - h) / 2, w, h, maximized: false }));
+            let space = self.book.borrow().tab(opener).map(|t| t.space.clone());
+            let (id, changes) = self.book.borrow_mut().open_window(from.ghost, space.as_deref(), now());
+            self.apply(changes);
+            Place { window: Some(id), ..Default::default() }
+        });
+        let what = Open { url, opener: Some(opener.into()), background, place };
+        let done = {
+            let settings = self.settings.borrow();
+            self.book.borrow_mut().open(&what, &Ask { window: &from.id, now: now(), settings: &settings })
+        };
+        self.opened(done, new);
+    }
+
+    /// Opens a finished address from a page, as a link does.
+    pub fn open_page(&'static self, window: &str, what: Open) -> Result<()> {
+        let done = {
+            let settings = self.settings.borrow();
+            self.book.borrow_mut().open(&what, &Ask { window, now: now(), settings: &settings })
+        };
+        self.apply(done.map_err(anyhow::Error::msg)?.changes);
+        Ok(())
+    }
+
+    pub(super) fn opened(&'static self, done: Result<vanta_core::tabs::Done, String>, new: NewWindow) {
+        match done {
+            Ok(mut done) => {
+                let tab = done.reply.as_str().unwrap_or_default().to_string();
+                // Its page belongs to the page that opened it, so it isn't loaded here.
+                done.changes.pages.retain(|(id, step)| !(*id == tab && matches!(step, PageDo::Load(_))));
+                self.make_page(&tab, String::new(), Some(new));
+                self.apply(done.changes);
+            }
+            Err(why) => log::line(&format!("a page couldn't open a tab: {why}")),
+        }
+    }
+
+    /// An icon as the address the interface loads it from. A Ghost window's never reaches the disk.
+    pub fn keep_icon(&self, page: &Page, bytes: Vec<u8>) -> String {
+        let hash = store::favicons::hash(&bytes);
+        let bytes: Rc<[u8]> = bytes.into();
+        let known = self.icons.borrow_mut().insert(hash.clone(), bytes.clone()).is_some();
+        if !known && !page.profile.private {
+            let (name, bytes) = (hash.clone(), bytes.to_vec());
+            self.store.run(
+                move |db| store::favicons::save(db, &name, &bytes),
+                |saved| {
+                    if let Err(error) = saved {
+                        log::line(&format!("keeping a site's icon: {error}"));
+                    }
+                },
+            );
+        }
+        format!("/favicon/{hash}")
+    }
+
+    pub async fn icon(&self, hash: &str) -> Option<Rc<[u8]>> {
+        if let Some(bytes) = self.icons.borrow().get(hash).cloned() {
+            return Some(bytes);
+        }
+        let name = hash.to_string();
+        let bytes: Rc<[u8]> = self.stored(move |db| store::favicons::get(db, &name)).await.ok()??.into();
+        self.icons.borrow_mut().insert(hash.into(), bytes.clone());
+        Some(bytes)
+    }
+
+    /// What the page looks like now, for the tab's card.
+    pub async fn keep_picture(&self, page: &Page) {
+        match thumbs::take(&page.view).await {
+            Ok(picture) if self.page(&page.tab).is_some() => {
+                self.pictures.borrow_mut().insert(page.tab.clone(), picture.into());
+            }
+            Ok(_) => {}
+            // A page that hasn't drawn anything yet has none. The card then shows the tab's icon.
+            Err(error) => log::error("taking a tab's picture", &error),
+        }
+    }
+
+    pub fn picture(&self, tab: &str) -> Option<Rc<[u8]>> {
+        self.pictures.borrow().get(tab).cloned()
+    }
+
+    /// Work on the database, awaited here.
+    pub async fn stored<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&mut store::Db) -> Result<T, store::Error> + Send + 'static,
+    ) -> Result<T> {
+        let (sender, receiver) = exec::answer();
+        self.store.run(work, move |result| sender.send(result));
+        Ok(receiver.await??)
+    }
+}

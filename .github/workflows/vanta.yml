@@ -38,14 +38,28 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: vanta
+      - name: Clippy
+        timeout-minutes: 15
+        run: cargo clippy --workspace --all-targets --features vanta/qa -- -D warnings
+      - name: Tests of the logic
+        timeout-minutes: 15
+        run: cargo test --workspace
       - name: Build
         timeout-minutes: 20
-        run: cargo build -p vanta --features qa
-      - run: python -m pip install --quiet pillow
+        run: |
+          cargo build --release -p vanta
+          mkdir -Force ../built | Out-Null
+          copy target/release/VANTA.exe ../built/VANTA.exe
+          cargo build --release -p vanta --features qa
+      - run: python -m pip install --quiet pillow uiautomation
         timeout-minutes: 3
-      - name: Spike
+      - name: What a person does
+        timeout-minutes: 20
+        run: python tests/run.py target/release/VANTA.exe
+      - name: Measured
+        if: success() || failure()
         timeout-minutes: 5
-        run: python tests/spike.py target/debug/VANTA.exe
+        run: python tests/measure.py target/release/VANTA.exe ../built/VANTA.exe
       - name: Pictures
         if: always()
         timeout-minutes: 3

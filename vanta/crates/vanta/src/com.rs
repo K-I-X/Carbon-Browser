@@ -14,7 +14,7 @@ macro_rules! wait {
                 sender.send(result.map(|()| value));
                 Ok(())
             }));
-            #[allow(unused_unsafe)]
+            #[allow(unused_unsafe, clippy::macro_metavars_in_unsafe)]
             unsafe { $call }.map(|_| receiver)
         };
         match answer {
@@ -29,7 +29,7 @@ macro_rules! wait {
                 sender.send(result);
                 Ok(())
             }));
-            #[allow(unused_unsafe)]
+            #[allow(unused_unsafe, clippy::macro_metavars_in_unsafe)]
             unsafe { $call }.map(|_| receiver)
         };
         match answer {

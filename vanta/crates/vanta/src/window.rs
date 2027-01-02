@@ -24,6 +24,7 @@ use vanta_core::api::{
     window::{LayoutReport, WindowState},
 };
 use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC;
+use vanta_core::route::Target;
 use windows::Win32::{
     Foundation::*,
     Graphics::{Dwm::*, Gdi::*},
@@ -70,6 +71,8 @@ pub struct Window {
     pub layout: RefCell<LayoutReport>,
     /// The pages on screen, in the order of the report.
     pub showing: RefCell<Vec<Rc<Page>>>,
+    /// The pages drawn small, as live previews.
+    small: RefCell<Vec<Rc<Page>>>,
     backdrop: Cell<bool>,
     /// What to go back to when full screen ends.
     before_fullscreen: Cell<Option<WINDOWPLACEMENT>>,
@@ -88,6 +91,10 @@ pub fn all() -> Vec<Rc<Window>> {
 
 pub fn find(handle: HWND) -> Option<Rc<Window>> {
     OPEN.with_borrow(|o| o.iter().find(|w| w.handle == handle).cloned())
+}
+
+pub fn by_id(id: &str) -> Option<Rc<Window>> {
+    OPEN.with_borrow(|o| o.iter().find(|w| w.id == id).cloned())
 }
 
 fn pixels(css: f64, dpi: u32) -> i32 {
@@ -136,7 +143,7 @@ fn starting_place(spot: Option<Spot>) -> Spot {
 }
 
 impl Window {
-    pub fn open(id: Id, ghost: bool, spot: Option<Spot>, active: bool) -> Result<Rc<Self>> {
+    pub fn open(id: Id, ghost: bool, spot: Option<Spot>) -> Result<Rc<Self>> {
         static REGISTER: Once = Once::new();
         unsafe {
             let program = GetModuleHandleW(None)?;
@@ -181,6 +188,7 @@ impl Window {
                 ready: Cell::default(),
                 layout: RefCell::default(),
                 showing: RefCell::default(),
+                small: RefCell::default(),
                 backdrop: Cell::default(),
                 before_fullscreen: Cell::default(),
                 fullscreen: Cell::default(),
@@ -194,12 +202,7 @@ impl Window {
             RegisterDragDrop(handle, &target).context("Nothing can be dropped on the window")?;
             // The frame was measured before the window was known here.
             SetWindowPos(handle, None, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)?;
-            let show = match (spot.maximized, active) {
-                (true, _) => SW_SHOWMAXIMIZED,
-                (false, true) => SW_SHOW,
-                (false, false) => SW_SHOWNOACTIVATE,
-            };
-            _ = ShowWindow(handle, show);
+            _ = ShowWindow(handle, if spot.maximized { SW_SHOWMAXIMIZED } else { SW_SHOW });
             Ok(window)
         }
     }
@@ -324,28 +327,114 @@ impl Window {
         };
         let mut showing = Vec::new();
         for pane in &panes {
-            let Some(page) = app().page(&pane.tab) else { continue };
+            // A tab that moved to another window is still in this one's last report.
+            let Some(page) = app().page(&pane.tab).filter(|p| p.is_in(self)) else { continue };
             page.view.place(self.edges(&pane.rect), (pane.radius * self.scale()) as f32, pane.opacity as f32)?;
             showing.push(page);
         }
+        let has = |list: &[Rc<Page>], page: &Rc<Page>| list.iter().any(|p| Rc::ptr_eq(p, page));
+        let previews = self.layout.borrow().previews.clone();
+        let usual = panes.first().map(|p| self.edges(&p.rect)).unwrap_or_default();
+        let mut small = Vec::new();
+        for pane in &previews {
+            // A page can't be on the screen twice, so one that is there already has no live preview.
+            let page = app().page(&pane.tab).filter(|p| p.is_in(self) && !has(&showing, p) && !has(&small, p));
+            let Some(page) = page else { continue };
+            let radius = (pane.radius * self.scale()) as f32;
+            page.view.place_small(self.edges(&pane.rect), usual, radius, pane.opacity as f32)?;
+            small.push(page);
+        }
         let before = self.showing.replace(showing.clone());
-        let same = before.len() == showing.len() && before.iter().zip(&showing).all(|(a, b)| Rc::ptr_eq(a, b));
-        if !same {
-            self.scene.show_pages(showing.iter().map(|p| &p.view.layer))?;
-            for page in &before {
-                if !showing.iter().any(|p| Rc::ptr_eq(p, page)) {
-                    page.view.show(false)?;
-                }
+        let small_before = self.small.replace(small.clone());
+        let equal = |a: &[Rc<Page>], b: &[Rc<Page>]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| Rc::ptr_eq(a, b));
+        let same = equal(&before, &showing);
+        if !same || !equal(&small_before, &small) {
+            self.scene.show_pages(showing.iter().map(|p| &p.view.layer), small.iter().map(|p| &p.view.layer))?;
+            for page in before.iter().filter(|p| !has(&showing, p) && !has(&small, p)) {
+                self.hide_soon(page.clone(), true);
             }
-            for page in &showing {
+            for page in small_before.into_iter().filter(|p| !has(&showing, p) && !has(&small, p)) {
+                self.hide_soon(page, false);
+            }
+            for page in showing.iter().chain(&small) {
                 page.view.show(true)?;
             }
         }
         scene::commit()?;
         if !same {
             self.input.pages_changed(self);
+            // The tab in use came on the screen: the keyboard goes along.
+            let active = app().active_page(self);
+            if let Some(page) = active
+                && showing.iter().any(|p| Rc::ptr_eq(p, &page))
+                && !before.iter().any(|p| Rc::ptr_eq(p, &page))
+            {
+                self.input.give(self, Target::Page(page.tab.clone()))?;
+            }
         }
         Ok(())
+    }
+
+    /// Another tab is in use. Its page gets the keyboard once it is on the screen; VANTA's own pages are the interface's.
+    pub fn follow_active(self: &Rc<Self>) {
+        if app().active_page(self).is_none()
+            && let Err(error) = self.input.give(self, Target::Interface)
+        {
+            log::error("moving the keyboard", &error);
+        }
+    }
+
+    /// Takes a last picture of it, or waits a little: the next card may want the same page again right away, and stopping
+    /// and starting it costs more than waiting.
+    fn hide_soon(&self, page: Rc<Page>, picture: bool) {
+        exec::spawn(exec::PROGRAM, async move {
+            if picture {
+                app().keep_picture(&page).await;
+            } else {
+                exec::sleep(std::time::Duration::from_millis(300)).await;
+            }
+            // It may be on screen again by now, perhaps in another window.
+            let used = |list: &RefCell<Vec<Rc<Page>>>| list.borrow().iter().any(|p| Rc::ptr_eq(p, &page));
+            if all().iter().any(|w| used(&w.showing) || used(&w.small)) {
+                return;
+            }
+            if let Err(error) = page.view.show(false) {
+                log::error("hiding a page", &error);
+            }
+        });
+    }
+
+    /// The last report shows this tab.
+    pub fn reports(&self, tab: &str) -> bool {
+        let layout = self.layout.borrow();
+        layout.panes.iter().chain(&layout.previews).any(|p| p.tab == tab)
+    }
+
+    /// The interface's view broke down. Another one can take its place.
+    pub fn forget_interface(&self) {
+        self.ready.set(false);
+        *self.layout.borrow_mut() = LayoutReport::default();
+        self.showing.take();
+        self.small.take();
+        self.input.forget();
+        drop(self.interface.take());
+    }
+
+    pub fn toggle_fullscreen(self: &Rc<Self>) -> Result<()> {
+        self.set_fullscreen(Some(!self.fullscreen.get()), None)
+    }
+
+    /// Where the pages on the screen are, as the tests count it.
+    #[cfg(feature = "qa")]
+    pub fn on_screen(&self) -> serde_json::Value {
+        let scale = self.scale();
+        let css = |v: i32| v as f64 / scale;
+        let pane = |p: &Rc<Page>| {
+            let at = p.view.at();
+            let rect = serde_json::json!({ "x": css(at.left), "y": css(at.top), "w": css(at.right - at.left), "h": css(at.bottom - at.top) });
+            serde_json::json!({ "tab": p.tab, "rect": rect })
+        };
+        self.showing.borrow().iter().map(pane).collect()
     }
 
     /// The keyboard goes to the page in use, if there is one.
@@ -509,10 +598,12 @@ impl Window {
                 app().save_now();
                 return Ok(Some(LRESULT(1)));
             }
+            WM_ENDSESSION if w.0 != 0 => app().windows_ends(),
             WM_DESTROY => {
                 OPEN.with_borrow_mut(|o| o.retain(|other| !Rc::ptr_eq(other, self)));
                 exec::end(self.scope);
                 self.showing.take();
+                self.small.take();
                 self.interface.take();
             }
             _ => return Ok(None),
@@ -577,6 +668,12 @@ fn high_contrast() -> bool {
 pub fn alert(owner: Option<HWND>, text: &str) {
     let text = wide(text);
     unsafe { MessageBoxW(owner, text.ptr(), w!("VANTA"), MB_OK | MB_ICONWARNING) };
+}
+
+/// The same with a question. True is yes.
+pub fn ask(owner: Option<HWND>, text: &str) -> bool {
+    let text = wide(text);
+    unsafe { MessageBoxW(owner, text.ptr(), w!("VANTA"), MB_OKCANCEL | MB_ICONQUESTION) == IDOK }
 }
 
 unsafe extern "system" fn procedure(handle: HWND, kind: u32, w: WPARAM, l: LPARAM) -> LRESULT {

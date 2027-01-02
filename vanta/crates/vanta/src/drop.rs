@@ -1,7 +1,7 @@
 //! Files, links and text dragged over the window, handed to whoever is under them. Dragging out is the engine's own.
 use crate::{view::View, window};
 use std::{cell::RefCell, rc::Rc};
-use crate::route::Target;
+use vanta_core::route::Target;
 use windows::Win32::{
     Foundation::{HWND, POINT, POINTL},
     Graphics::Gdi::ScreenToClient,

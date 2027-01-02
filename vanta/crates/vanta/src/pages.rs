@@ -1,22 +1,573 @@
-use crate::{app::app, input, view::*, window};
+//! Web pages: one view per tab that is awake or asleep, and everything a page says about itself.
+use crate::{
+    app::app,
+    com::{flag, text, wide},
+    exec::{self, Sender},
+    input, log, on,
+    view::*,
+    wait,
+    window::{self, Window},
+};
 use anyhow::{Context, Result};
-use std::rc::Rc;
-use vanta_core::api::Id;
-use crate::route::Target;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    rc::{Rc, Weak},
+    time::Duration,
+};
+use vanta_core::{
+    api::{
+        Id,
+        tabs::{Life, Security, Trouble},
+    },
+    route::Target,
+    tabs::{Facts, PageDo},
+};
+use webview2_com::Microsoft::Web::WebView2::Win32::*;
+use windows::Win32::{Foundation::HWND, System::Com::IStream};
+use windows::core::Interface;
+
+const SCRIPT: &str = include_str!("page.js");
 
 pub struct Page {
     pub tab: Id,
     pub view: Rc<View>,
+    pub profile: Profile,
+    /// The window the engine places its own pop-ups by.
+    parent: Cell<isize>,
+    /// What each frame says it is doing; the page itself is frame 0.
+    said: RefCell<HashMap<u32, Said>>,
+    /// Somebody waits for the page to agree to being closed.
+    leaving: RefCell<Option<Sender<()>>>,
+    downloads: Cell<u32>,
+    /// Its `https` was VANTA's guess, so `http` may be tried once.
+    pub guessed: Cell<bool>,
+    /// It has shown something, so "about:blank" is no longer just the empty start.
+    begun: Cell<bool>,
+    /// The shortcut that waits for what the page does with its key.
+    pub asked_key: RefCell<Option<(u32, Sender<bool>)>>,
 }
 
-pub async fn open(tab: &str, window: &Rc<window::Window>, url: &str) -> Result<Rc<Page>> {
+/// A message of `page.js`. Anything else a page posts is not for VANTA.
+#[derive(Deserialize)]
+#[serde(tag = "vanta", rename_all = "lowercase")]
+enum Heard {
+    Page(Said),
+    Key { key: u32, used: bool },
+}
+
+#[derive(Deserialize, Default, Clone)]
+#[serde(default)]
+struct Said {
+    camera: bool,
+    microphone: bool,
+    call: bool,
+    media: bool,
+    typed: bool,
+    floating: bool,
+    notify: bool,
+    pdf: bool,
+    color: Option<String>,
+}
+
+/// A page that another page opens: its view must be handed to the engine before anything loads in it.
+pub struct NewWindow {
+    args: ICoreWebView2NewWindowRequestedEventArgs,
+    deferral: ICoreWebView2Deferral,
+}
+
+impl Drop for NewWindow {
+    fn drop(&mut self) {
+        unsafe {
+            // Without a view of ours the engine would open a bare window of its own.
+            _ = self.args.SetHandled(true);
+            _ = self.deferral.Complete();
+        }
+    }
+}
+
+/// Opens the page of a tab that should have one. `address` is loaded, unless the page belongs to another page's call.
+pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: Option<NewWindow>) -> Result<Rc<Page>> {
     let engine = app().engine().context("The browser engine isn't running")?;
-    let profile = Profile { name: "Default".into(), private: false };
-    let view = Rc::new(View::new(&engine, window.handle, &profile, false).await?);
-    view.scale(window.scale())?;
-    let handle = window.handle;
-    input::follow(&view, Target::Page(tab.into()), move || window::find(handle))?;
-    crate::on!(view.events, view.core, add_WindowCloseRequested, remove_WindowCloseRequested, WindowCloseRequestedEventHandler, |_| app().note("close requested".into()));
-    view.navigate(url)?;
-    Ok(Rc::new(Page { tab: tab.into(), view }))
+    let view = Rc::new(View::new(&engine, window, &profile, false).await?);
+    unsafe {
+        let settings: ICoreWebView2Settings8 = view.core.Settings()?.cast()?;
+        settings.SetAreHostObjectsAllowed(false)?;
+        // Passwords and forms are VANTA's own to keep; until they are, the engine keeps none in secret.
+        settings.SetIsPasswordAutosaveEnabled(false)?;
+    }
+    let page = Rc::new(Page {
+        tab: tab.into(),
+        view: view.clone(),
+        profile,
+        parent: Cell::new(window.0 as isize),
+        said: RefCell::default(),
+        leaving: RefCell::default(),
+        downloads: Cell::default(),
+        guessed: Cell::default(),
+        begun: Cell::new(by.is_some()),
+        asked_key: RefCell::default(),
+    });
+    listen(&page)?;
+    if let Some(at) = window::find(window) {
+        view.scale(at.scale())?;
+    }
+    view.show(false)?;
+    if page.profile.private {
+        app().keep_ghost(unsafe { view.core.Profile()?.cast()? });
+    }
+    let script = wide(SCRIPT);
+    wait!(AddScriptToExecuteOnDocumentCreatedCompletedHandler, |done| {
+        view.core.AddScriptToExecuteOnDocumentCreated(script.ptr(), &done)
+    })?;
+    view.devtools("Security.enable", json!({})).await?;
+    match by {
+        Some(new) => unsafe { new.args.SetNewWindow(&view.core)? },
+        None => view.navigate(address)?,
+    }
+    Ok(page)
+}
+
+impl Page {
+    pub fn is_in(&self, window: &Window) -> bool {
+        self.parent.get() == window.handle.0 as isize
+    }
+
+    pub fn window(&self) -> Option<Rc<Window>> {
+        app().window_of(&self.tab)
+    }
+
+    /// The tab is in another window now.
+    pub fn move_to(&self, window: &Window) -> Result<()> {
+        if self.parent.replace(window.handle.0 as isize) != window.handle.0 as isize {
+            unsafe { self.view.controller.SetParentWindow(window.handle)? };
+            self.view.scale(window.scale())?;
+        }
+        Ok(())
+    }
+
+    /// Everything but `Load` and `Unload`, which are the app's.
+    pub fn perform(self: &Rc<Self>, step: PageDo) -> Result<()> {
+        let core = &self.view.core;
+        unsafe {
+            match step {
+                PageDo::Load(url) | PageDo::Go(url) => self.view.navigate(&url)?,
+                PageDo::Back => core.GoBack()?,
+                PageDo::Forward => core.GoForward()?,
+                PageDo::Reload { hard: false } => core.Reload()?,
+                PageDo::Reload { hard: true } => {
+                    let page = self.clone();
+                    exec::spawn(exec::PROGRAM, async move {
+                        if let Err(error) = page.view.devtools("Page.reload", json!({ "ignoreCache": true })).await {
+                            log::error("reloading a page", &error);
+                        }
+                    });
+                }
+                PageDo::Stop => core.Stop()?,
+                PageDo::Mute(on) => core.SetIsMuted(on)?,
+                PageDo::Zoom(zoom) => self.view.controller.SetZoomFactor(zoom)?,
+                PageDo::Wake => core.Resume()?,
+                PageDo::Sleep => self.sleep(),
+                PageDo::Unload => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn sleep(self: &Rc<Self>) {
+        let page = self.clone();
+        exec::spawn(exec::PROGRAM, async move {
+            let core = page.view.core.clone();
+            // A page on the screen can't sleep.
+            let slept = wait!(TrySuspendCompletedHandler, |done| core.TrySuspend(&done)).unwrap_or(false);
+            let wanted = app().life(&page.tab) == Some(Life::Asleep);
+            if slept && !wanted {
+                _ = unsafe { core.Resume() };
+            } else if !slept && wanted {
+                app().update(&page.tab, |t| t.life = Life::Awake);
+            }
+        });
+    }
+
+    /// Asks the page to close, as its own "Leave site?" question wants it. True when it agreed within a second; later
+    /// agreement closes the tab by itself. A page that doesn't answer at all hangs or is already asking, and then the
+    /// person who closes it means it.
+    pub async fn may_close(self: &Rc<Self>) -> bool {
+        // One that sleeps can't be asked.
+        _ = unsafe { self.view.core.Resume() };
+        let answers = exec::within(Duration::from_secs(1), self.view.eval("0")).await;
+        if !matches!(answers, Some(Ok(_))) {
+            return true;
+        }
+        let (sender, agreed) = exec::answer();
+        *self.leaving.borrow_mut() = Some(sender);
+        if self.view.devtools("Page.close", json!({})).await.is_err() {
+            return true;
+        }
+        matches!(exec::within(Duration::from_secs(1), agreed).await, Some(Ok(())))
+    }
+
+    /// Nobody waits for it any more.
+    pub fn stays(&self) {
+        self.leaving.take();
+    }
+
+    /// What it is doing, for the rules about sleeping.
+    pub async fn facts(&self) -> Facts {
+        // What frames said stays true until they say something else, as long as the page still runs at all.
+        let answers = matches!(exec::within(Duration::from_secs(1), self.view.eval("0")).await, Some(Ok(_)));
+        let said = self.said.borrow();
+        let any = |is: fn(&Said) -> bool| said.values().any(is);
+        Facts {
+            playing: any(|s| s.media) || flag(|f| unsafe { self.view.core.IsDocumentPlayingAudio(f) }),
+            call: any(|s| s.call || s.camera || s.microphone),
+            typed: any(|s| s.typed),
+            downloading: self.downloading(),
+            floating: any(|s| s.floating),
+            notifies: any(|s| s.notify),
+            pdf: any(|s| s.pdf),
+            unsure: !answers,
+            ..Default::default()
+        }
+    }
+
+    pub fn downloading(&self) -> bool {
+        self.downloads.get() > 0
+    }
+
+    fn hear(&self, frame: u32, message: &str) {
+        match serde_json::from_str(message) {
+            Ok(Heard::Page(said)) => {
+                let color = said.color.clone().filter(|c| is_color(c));
+                self.said.borrow_mut().insert(frame, said);
+                let (camera, microphone) = {
+                    let said = self.said.borrow();
+                    (said.values().any(|s| s.camera), said.values().any(|s| s.microphone))
+                };
+                app().update(&self.tab, |t| {
+                    (t.camera, t.microphone) = (camera, microphone);
+                    if frame == 0 {
+                        t.color = color;
+                    }
+                });
+            }
+            Ok(Heard::Key { key, used }) => {
+                let asked = self.asked_key.borrow_mut().take_if(|(asked, _)| *asked == key);
+                if let Some((_, answer)) = asked {
+                    answer.send(used);
+                }
+            }
+            Err(_) => {}
+        }
+    }
+}
+
+fn is_color(text: &str) -> bool {
+    text.len() == 7 && text.starts_with('#') && text[1..].bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// A name for people, from a page that may call itself anything.
+fn title_of(title: &str) -> String {
+    title.chars().filter(|c| !c.is_control()).take(300).collect()
+}
+
+fn listen(page: &Rc<Page>) -> Result<()> {
+    let (events, core, tab) = (&page.view.events, &page.view.core, page.tab.clone());
+    let here = || Rc::downgrade(page);
+    // The listeners belong to the view, so they must not keep the page that owns it.
+    fn still(page: &Weak<Page>) -> Result<Rc<Page>> {
+        page.upgrade().context("the page is closed")
+    }
+
+    let me = here();
+    on!(events, core, add_SourceChanged, remove_SourceChanged, SourceChangedEventHandler, |_| {
+        let page = still(&me)?;
+        let url = page.view.source();
+        if url != "about:blank" || page.begun.get() {
+            page.begun.set(true);
+            app().update(&page.tab, |t| t.url = url);
+        }
+    });
+    let me = here();
+    on!(events, core, add_DocumentTitleChanged, remove_DocumentTitleChanged, DocumentTitleChangedEventHandler, |_| {
+        let page = still(&me)?;
+        let title = title_of(&text(|t| unsafe { page.view.core.DocumentTitle(t) }));
+        if page.begun.get() && !title.is_empty() {
+            app().update(&page.tab, |t| t.title = title);
+        }
+    });
+    let me = here();
+    on!(events, core, add_HistoryChanged, remove_HistoryChanged, HistoryChangedEventHandler, |_| {
+        let page = still(&me)?;
+        let back = flag(|f| unsafe { page.view.core.CanGoBack(f) });
+        let forward = flag(|f| unsafe { page.view.core.CanGoForward(f) });
+        app().update(&page.tab, |t| (t.can_back, t.can_forward) = (back, forward));
+    });
+    let id = tab.clone();
+    on!(events, core, add_NavigationStarting, remove_NavigationStarting, NavigationStartingEventHandler, |_| {
+        app().update(&id, |t| (t.loading, t.trouble) = (true, None));
+    });
+    let me = here();
+    on!(events, core, add_ContentLoading, remove_ContentLoading, ContentLoadingEventHandler, |_| {
+        // A new document: what the old one was doing is over.
+        still(&me)?.said.borrow_mut().clear();
+        app().first_page();
+        app().update(&still(&me)?.tab, |t| (t.camera, t.microphone, t.color) = (false, false, None));
+    });
+    let me = here();
+    on!(events, core, add_NavigationCompleted, remove_NavigationCompleted, NavigationCompletedEventHandler, |args| {
+        let page = still(&me)?;
+        let ok = args.as_ref().is_none_or(|a| flag(|f| unsafe { a.IsSuccess(f) }));
+        let mut why = COREWEBVIEW2_WEB_ERROR_STATUS::default();
+        if let Some(args) = &args {
+            unsafe { args.WebErrorStatus(&mut why)? };
+        }
+        let guessed = page.guessed.replace(false);
+        let unreachable = matches!(
+            why,
+            COREWEBVIEW2_WEB_ERROR_STATUS_CANNOT_CONNECT
+                | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED
+                | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_RESET
+                | COREWEBVIEW2_WEB_ERROR_STATUS_TIMEOUT
+                | COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN
+        );
+        if !ok && guessed && unreachable
+            && let Some(rest) = page.view.source().strip_prefix("https://")
+        {
+            let plain = format!("http://{rest}");
+            exec::spawn(exec::PROGRAM, async move {
+                if let Err(error) = page.view.navigate(&plain) {
+                    log::error("trying http", &error);
+                }
+            });
+            return Ok(());
+        }
+        app().update(&page.tab, |t| t.loading = false);
+    });
+    let me = here();
+    on!(events, core, add_FaviconChanged, remove_FaviconChanged, FaviconChangedEventHandler, |_| {
+        let page = still(&me)?;
+        exec::spawn(exec::PROGRAM, async move {
+            if let Err(error) = take_icon(&page).await {
+                log::error("reading a site's icon", &error);
+            }
+        });
+    });
+    let me = here();
+    on!(
+        events, core, add_IsDocumentPlayingAudioChanged, remove_IsDocumentPlayingAudioChanged,
+        IsDocumentPlayingAudioChangedEventHandler, |_| {
+            let page = still(&me)?;
+            let on = flag(|f| unsafe { page.view.core.IsDocumentPlayingAudio(f) });
+            app().update(&page.tab, |t| t.audible = on);
+        }
+    );
+    let me = here();
+    on!(events, page.view.controller, add_ZoomFactorChanged, remove_ZoomFactorChanged, ZoomFactorChangedEventHandler, |_| {
+        let page = still(&me)?;
+        let mut zoom = 1.0;
+        unsafe { page.view.controller.ZoomFactor(&mut zoom)? };
+        app().update(&page.tab, |t| t.zoom = zoom);
+    });
+    let me = here();
+    on!(
+        events, core, add_ContainsFullScreenElementChanged, remove_ContainsFullScreenElementChanged,
+        ContainsFullScreenElementChangedEventHandler, |_| {
+            let page = still(&me)?;
+            let on = flag(|f| unsafe { page.view.core.ContainsFullScreenElement(f) });
+            if let Some(window) = page.window() {
+                // Resizing the window in the middle of the engine's own event would come back in here.
+                let inner = window.clone();
+                window.spawn("a page's full screen", async move { inner.set_fullscreen(None, Some(on)) });
+            }
+        }
+    );
+    let me = here();
+    on!(events, core, add_WindowCloseRequested, remove_WindowCloseRequested, WindowCloseRequestedEventHandler, |_| {
+        let page = still(&me)?;
+        match page.leaving.take() {
+            Some(waiting) => waiting.send(()),
+            None => app().close_now(vec![page.tab.clone()]),
+        }
+    });
+    let me = here();
+    on!(events, core, add_NewWindowRequested, remove_NewWindowRequested, NewWindowRequestedEventHandler, |args| {
+        if let Some(args) = args {
+            ask_new_window(&*still(&me)?, args)?;
+        }
+    });
+    let id = tab.clone();
+    on!(events, core, add_ProcessFailed, remove_ProcessFailed, ProcessFailedEventHandler, |args| {
+        let Some(args) = args else { return Ok(()) };
+        let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+        unsafe { args.ProcessFailedKind(&mut kind)? };
+        app().process_failed(kind, Some(&id));
+    });
+    let me = here();
+    on!(events, core, add_DownloadStarting, remove_DownloadStarting, DownloadStartingEventHandler, |args| {
+        let Some(args) = args else { return Ok(()) };
+        let page = still(&me)?;
+        let download = unsafe { args.DownloadOperation()? };
+        page.downloads.set(page.downloads.get() + 1);
+        // The page stays until its download is done, even when the tab is closed meanwhile.
+        let (held, over) = (RefCell::new(Some(page)), Cell::new(0));
+        let handler = webview2_com::StateChangedEventHandler::create(Box::new(move |download, _| {
+            let mut state = COREWEBVIEW2_DOWNLOAD_STATE::default();
+            if let Some(download) = download {
+                unsafe { download.State(&mut state)? };
+            }
+            if state != COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS && let Some(page) = held.take() {
+                page.downloads.set(page.downloads.get() - 1);
+            }
+            Ok(())
+        }));
+        let mut token = over.get();
+        unsafe { download.add_StateChanged(&handler, &mut token)? };
+    });
+    let me = here();
+    on!(events, core, add_WebMessageReceived, remove_WebMessageReceived, WebMessageReceivedEventHandler, |args| {
+        let Some(args) = args else { return Ok(()) };
+        still(&me)?.hear(0, &text(|t| unsafe { args.WebMessageAsJson(t) }));
+    });
+    // shortcut: frames inside frames don't report, add them when a site that matters types or calls in one
+    let me = here();
+    on!(events, core, add_FrameCreated, remove_FrameCreated, FrameCreatedEventHandler, |args| {
+        let Some(args) = args else { return Ok(()) };
+        let frame: ICoreWebView2Frame5 = unsafe { args.Frame()?.cast()? };
+        let mut id = 0;
+        unsafe { frame.FrameId(&mut id)? };
+        let (hears, leaves, mut token) = (me.clone(), me.clone(), 0);
+        unsafe {
+            // These go with the frame, which goes with its page.
+            let heard = webview2_com::FrameWebMessageReceivedEventHandler::create(Box::new(move |_, args| {
+                if let (Some(args), Some(page)) = (args, hears.upgrade()) {
+                    page.hear(id, &text(|t| args.WebMessageAsJson(t)));
+                }
+                Ok(())
+            }));
+            frame.add_WebMessageReceived(&heard, &mut token)?;
+            let gone = webview2_com::FrameDestroyedEventHandler::create(Box::new(move |_, _| {
+                if let Some(page) = leaves.upgrade() {
+                    page.said.borrow_mut().remove(&id);
+                }
+                Ok(())
+            }));
+            frame.add_Destroyed(&gone, &mut token)?;
+        }
+    });
+    // The engine's own word on whether the connection is safe, mixed content and bad certificates included.
+    let security = unsafe { core.GetDevToolsProtocolEventReceiver(windows::core::w!("Security.visibleSecurityStateChanged"))? };
+    let me = here();
+    on!(
+        events, security, add_DevToolsProtocolEventReceived, remove_DevToolsProtocolEventReceived,
+        DevToolsProtocolEventReceivedEventHandler, |args| {
+            let Some(args) = args else { return Ok(()) };
+            let page = still(&me)?;
+            let said: Value = serde_json::from_str(&text(|t| unsafe { args.ParameterObjectAsJson(t) }))?;
+            let state = said["visibleSecurityState"]["securityState"].as_str().unwrap_or_default();
+            let security = security_of(&page.view.source(), state);
+            app().update(&page.tab, |t| t.security = security);
+        }
+    );
+    let handle = page.clone();
+    let page = Rc::downgrade(&handle);
+    input::follow(&handle.view, Target::Page(tab), move || page.upgrade()?.window())
+}
+
+fn security_of(url: &str, state: &str) -> Security {
+    let web = url.starts_with("http:") || url.starts_with("https:") || url.starts_with("ws");
+    match state {
+        _ if !web => Security::Local,
+        "secure" => Security::Secure,
+        "insecure-broken" => Security::Broken,
+        _ => Security::NotSecure,
+    }
+}
+
+async fn take_icon(page: &Rc<Page>) -> Result<()> {
+    let core = page.view.core.clone();
+    if text(|t| unsafe { core.FaviconUri(t) }).is_empty() {
+        app().update(&page.tab, |t| t.icon = None);
+        return Ok(());
+    }
+    let stream: Option<IStream> = wait!(GetFaviconCompletedHandler, |done| core.GetFavicon(COREWEBVIEW2_FAVICON_IMAGE_FORMAT_PNG, &done))?;
+    let bytes = stream.map(|s| read(&s)).transpose()?.unwrap_or_default();
+    let icon = if bytes.is_empty() { None } else { Some(app().keep_icon(page, bytes)) };
+    app().update(&page.tab, |t| t.icon = icon);
+    Ok(())
+}
+
+/// The whole stream, up to the size no icon has.
+fn read(stream: &IStream) -> Result<Vec<u8>> {
+    let mut all = Vec::new();
+    let mut part = vec![0u8; 16 << 10];
+    while all.len() < 1 << 20 {
+        let mut got = 0;
+        unsafe { stream.Read(part.as_mut_ptr().cast(), part.len() as u32, Some(&mut got)).ok()? };
+        if got == 0 {
+            break;
+        }
+        all.extend_from_slice(&part[..got as usize]);
+    }
+    Ok(all)
+}
+
+/// A link that opens elsewhere, `window.open` or a pop-up.
+fn ask_new_window(page: &Page, args: ICoreWebView2NewWindowRequestedEventArgs) -> Result<()> {
+    unsafe {
+        if !flag(|f| args.IsUserInitiated(f)) {
+            // Nobody clicked for it.
+            args.SetHandled(true)?;
+            return Ok(());
+        }
+        let url = text(|t| args.Uri(t));
+        let features = args.WindowFeatures()?;
+        let (mut w, mut h) = (0, 0);
+        let sized = flag(|f| features.HasSize(f));
+        if sized {
+            features.Width(&mut w)?;
+            features.Height(&mut h)?;
+        }
+        let size = sized.then_some((w as f64, h as f64));
+        let new = NewWindow { deferral: args.GetDeferral()?, args };
+        let opener = page.tab.clone();
+        // The engine waits for the answer, which starts from the loop: making a view inside its event would hang.
+        exec::spawn(exec::PROGRAM, async move { app().page_opens(&opener, url, size, new) });
+    }
+    Ok(())
+}
+
+/// What a page's trouble looks like to the book.
+pub fn trouble(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> Option<Trouble> {
+    match kind {
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => Some(Trouble::Crashed),
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE => Some(Trouble::Frozen),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_a_page_says_is_only_believed_in_its_own_form() {
+        let said = |text: &str| serde_json::from_str::<Heard>(text);
+        assert!(matches!(said(r#"{"vanta":"page","typed":true}"#), Ok(Heard::Page(s)) if s.typed && !s.call));
+        assert!(matches!(said(r#"{"vanta":"key","key":82,"used":false}"#), Ok(Heard::Key { key: 82, used: false })));
+        assert!(said(r#"{"vanta":"close"}"#).is_err());
+        assert!(said(r#""hello""#).is_err());
+        assert!(is_color("#a0b1c2") && !is_color("#a0b1c") && !is_color("red;}</s") && !is_color("#é12345"));
+        assert_eq!(title_of("a\nb\u{0}"), "ab");
+    }
+
+    #[test]
+    fn a_connection_is_what_the_engine_says_it_is() {
+        assert_eq!(security_of("https://a.example/", "secure"), Security::Secure);
+        assert_eq!(security_of("https://a.example/", "insecure-broken"), Security::Broken);
+        assert_eq!(security_of("http://a.example/", "neutral"), Security::NotSecure);
+        assert_eq!(security_of("file:///C:/a.html", "neutral"), Security::Local);
+    }
 }

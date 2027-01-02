@@ -103,13 +103,20 @@ async fn handle(request: &Value) -> Result<Value> {
         }
         "devtools" => {
             let page = app().page(text("tab")).context("That tab has no page")?;
-            page.view.devtools(text("method"), request["args"].clone()).await
+            // A page that is made to crash never answers.
+            let work = page.view.devtools(text("method"), request["args"].clone());
+            exec::within(std::time::Duration::from_secs(3), work).await.unwrap_or(Ok(Value::Null))
         }
         // The same commands the interface sends.
         "call" => {
             let window = window.context("No such window")?;
             let request = serde_json::from_value(json!({ "id": 0, "area": text("area"), "args": request["args"] }))?;
             crate::areas::run(&window, request).await
+        }
+        // As if the tabs had been unused for so long.
+        "rest" => {
+            app().rest_as_if(request["minutes"].as_f64().unwrap_or(0.0), request["pressure"] == true).await;
+            Ok(Value::Null)
         }
         "quit" => {
             app().quit();

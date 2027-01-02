@@ -1,6 +1,7 @@
 //! The mouse, touch, pen and keyboard focus of one window, handed to the interface or to the page under the pointer.
 use crate::{
     app::app,
+    keys,
     view::View,
     window::Window,
 };
@@ -10,7 +11,7 @@ use std::{
     collections::HashMap,
     rc::Rc,
 };
-use crate::route::{self, Hit, Target};
+use vanta_core::route::{self, Hit, Target};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use windows::Win32::{
     Foundation::*,
@@ -36,6 +37,8 @@ pub struct Input {
     watching: Cell<bool>,
     /// The press on the maximize button, which Windows treats as part of the frame.
     frame_press: Cell<bool>,
+    /// The last press was the middle button, which opens links in the background.
+    middle: Cell<bool>,
 }
 
 fn point(l: LPARAM) -> POINT {
@@ -66,6 +69,29 @@ impl Input {
         let found = route::target(&window.layout.borrow(), at.x as f64 / scale, at.y as f64 / scale);
         // A page that isn't there yet leaves its place to the interface.
         if self.view(window, &found).is_some() { found } else { Target::Interface }
+    }
+
+    /// Whether the click that opens a link wants it behind the page: the middle button, or Ctrl without Shift.
+    pub fn wants_background(&self) -> bool {
+        self.middle.get() || keys::held(VK_CONTROL) && !keys::held(VK_SHIFT)
+    }
+
+    /// Everything about views that are gone.
+    pub fn forget(&self) {
+        self.hover.take();
+        self.capture.take();
+        self.focus.take();
+        self.touching.borrow_mut().clear();
+    }
+
+    /// Gives the keyboard to the interface or a page: now, or when its window comes to the front.
+    pub fn give(&self, window: &Window, target: Target) -> Result<()> {
+        let view = self.view(window, &target);
+        self.focused(target);
+        match view {
+            Some(view) if window.focused() => view.focus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC),
+            _ => Ok(()),
+        }
     }
 
     pub fn focus(&self) -> Target {
@@ -153,7 +179,7 @@ impl Input {
                 let button = (w.0 >> 16) as u32 & 0xffff;
                 let to = self.mouse(window, kind, w, button, at)?;
                 if to == Target::Interface && kind == WM_XBUTTONUP {
-                    app().side_button(window, button == 1);
+                    keys::side_button(window, button == 1);
                 }
                 Ok(Some(LRESULT(1)))
             }
@@ -229,6 +255,7 @@ impl Input {
                 | WM_MBUTTONDBLCLK | WM_XBUTTONDBLCLK
         );
         if press {
+            self.middle.set(matches!(kind, WM_MBUTTONDOWN | WM_MBUTTONDBLCLK));
             if held.is_none() {
                 *self.capture.borrow_mut() = Some(target.clone());
                 unsafe { SetCapture(window.handle) };
@@ -431,7 +458,7 @@ pub fn follow(view: &View, target: Target, find: impl Fn() -> Option<Rc<Window>>
     });
     on!(events, view.controller, add_AcceleratorKeyPressed, remove_AcceleratorKeyPressed, AcceleratorKeyPressedEventHandler, |args| {
         let (Some(args), Some(window)) = (args, find()) else { return Ok(()) };
-        if app().key(&window, &target, &args)? {
+        if keys::pressed(&window, &target, &args)? {
             unsafe { args.SetHandled(true)? };
         }
     });

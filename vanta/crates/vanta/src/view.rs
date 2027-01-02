@@ -30,7 +30,7 @@ impl Engine {
             // Video as an overlay could freeze in full screen on NVIDIA cards while its sound played on.
             let mut arguments = "--disable-direct-composition-video-overlays".to_owned();
             if cfg!(feature = "qa") {
-                arguments += " --mute-audio --autoplay-policy=no-user-gesture-required ";
+                arguments += " --mute-audio ";
                 arguments += &std::env::var("VANTA_QA_ENGINE").unwrap_or_default();
             }
             options.set_additional_browser_arguments(arguments);
@@ -47,6 +47,39 @@ impl Engine {
 
     pub fn version(&self) -> String {
         text(|t| unsafe { self.environment.BrowserVersionString(t) })
+    }
+
+    /// The engine's processes: their ids, and what kind each is (0 is the one that runs the others).
+    #[cfg(feature = "qa")]
+    pub fn processes(&self) -> Vec<(i32, i32)> {
+        unsafe {
+            let Ok(all) = self.environment.GetProcessInfos() else { return vec![] };
+            let mut count = 0;
+            _ = all.Count(&mut count);
+            let one = |at| {
+                let info = all.GetValueAtIndex(at).ok()?;
+                let (mut id, mut kind) = (0, COREWEBVIEW2_PROCESS_KIND::default());
+                info.ProcessId(&mut id).ok()?;
+                info.Kind(&mut kind).ok()?;
+                Some((id, kind.0))
+            };
+            (0..count).filter_map(one).collect()
+        }
+    }
+
+    /// Answers when the engine's process has ended and its files are closed.
+    pub fn ended(&self) -> Result<exec::Receiver<()>> {
+        let (sender, receiver) = exec::answer();
+        let sender = Cell::new(Some(sender));
+        let handler = webview2_com::BrowserProcessExitedEventHandler::create(Box::new(move |_, _| {
+            if let Some(sender) = sender.take() {
+                sender.send(());
+            }
+            Ok(())
+        }));
+        let mut token = 0;
+        unsafe { self.environment.add_BrowserProcessExited(&handler, &mut token)? };
+        Ok(receiver)
     }
 }
 
@@ -104,7 +137,18 @@ impl View {
                 self.controller.SetBounds(RECT { left: at.left, top: at.top, right: at.right, bottom: at.bottom })?
             };
         }
-        self.layer.place(at, radius, opacity)
+        self.layer.place(at, radius, opacity, 1.0)
+    }
+
+    /// Draws it small, as wide as `at`, without the page noticing: it keeps its own size. One that was never on the
+    /// screen takes `usual`.
+    pub fn place_small(&self, at: Edges, usual: Edges, radius: f32, opacity: f32) -> Result<()> {
+        if self.place.get() == Edges::default() {
+            self.place(usual, 0.0, 0.0)?;
+        }
+        let own = self.place.get();
+        let scale = (at.right - at.left) as f32 / (own.right - own.left).max(1) as f32;
+        self.layer.place(at, radius, opacity, scale.max(0.01))
     }
 
     pub fn at(&self) -> Edges {
@@ -113,7 +157,12 @@ impl View {
 
     pub fn show(&self, on: bool) -> Result<()> {
         if self.shown.replace(on) != on {
-            unsafe { self.controller.SetIsVisible(on)? };
+            unsafe {
+                self.controller.SetIsVisible(on)?;
+                // Chromium lets go of caches it can build again.
+                let memory = if on { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW };
+                self.core.SetMemoryUsageTargetLevel(memory)?;
+            }
         }
         Ok(())
     }
