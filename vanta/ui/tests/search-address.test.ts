@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { tail } from "../src/search/words.ts";
+import { tail, Writing } from "../src/search/words.ts";
 import { blank, DAY, day, read, span, turned, write } from "../src/search/address.ts";
 import { late, settle } from "../src/search/settle.ts";
 
@@ -61,4 +61,12 @@ test("a long path keeps the end that tells pages apart", () => {
   assert.equal(tail("/en-US/docs/Web/CSS/Reference/Properties/gap"), "…/Reference/Properties/gap");
   assert.equal(tail(`/a/${"x".repeat(60)}`), `…/${"x".repeat(60)}`);
   assert.ok(tail("/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map/").length <= 29);
+});
+
+test("a date a source wrote in numbers is told in words, and nothing else is touched", () => {
+  const en = new Writing("en", null), ar = new Writing("ar", "KW");
+  assert.equal(en.dated("2027-02-25", true), "Thu, 25 Feb 2027");
+  assert.equal(en.dated("2027-03-09 (expected)"), "9 Mar 2027 (expected)");
+  assert.equal(ar.dated("2027-02-25 (متوقع)").replace(/\p{Cf}/gu, ""), "25 فبراير 2027 (متوقع)");
+  for (const text of ["2027-02-25T10:00", "2027-99-99", "ISO 8601-2019-02", "187 m"]) assert.equal(en.dated(text), text);
 });

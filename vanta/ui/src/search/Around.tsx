@@ -54,7 +54,7 @@ export function AboutBlock({ about }: { about: About }) {
         <h2 dir="auto">{about.title}</h2>
         {about.short && <p class="second" dir="auto">{about.short}</p>}
         <p class="s-read" dir="auto">{about.text}</p>
-        <dl class="s-facts">{about.facts.map(([name, value]) => <div key={name}><dt dir="auto">{name}</dt><dd dir="auto">{value}</dd></div>)}</dl>
+        <dl class="s-facts">{about.facts.map(([name, value], i) => <div key={i}><dt dir="auto">{name}</dt><dd dir="auto">{writing.value.dated(value)}</dd></div>)}</dl>
         <p class="s-links">
           {about.website && <a class="link" {...linkProps(about.website)}>{words.website}</a>}
           {about.place && <a class="link" href={to({ ...turned(search.value, "maps"), text: about.title })}>{words.onMap}</a>}

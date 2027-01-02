@@ -167,7 +167,7 @@ const ar: Said = {
   },
   rulesOn: "غيّرت قواعدك هذا الترتيب.", rulesOff: "تظهر بلا قواعدك.", without: "اعرضها بدونها", withRules: "استخدمها مجدداً",
 
-  answer: "الجواب", about: "نبذة", pictures: "صور", allOf: (kind) => `كل ${kind}`, places: "أماكن", questions: "أسئلة", related: "عمليات بحث قريبة", website: "الموقع", source: "المصدر", asOf: (t) => `حتى ${t}`, gap: "غير متاح",
+  answer: "الجواب", about: "نبذة", pictures: "صور", allOf: (kind) => `كل ${kind}`, places: "أماكن", questions: "أسئلة", related: "عمليات بحث قريبة", website: "الموقع", source: "المصدر", asOf: (t) => `كما في ${t}`, gap: "غير متاح",
   takenFrom: "منقول حرفياً من الصفحة", open: "افتح", shut: "أغلق", amount: "المبلغ", swap: "اعكس الاتجاه", result: "الناتج",
   sky: { clear: "صافٍ", cloudy: "غائم جزئياً", overcast: "غائم", fog: "ضباب", drizzle: "رذاذ", rain: "مطر", snow: "ثلج", storm: "عاصفة رعدية" },
   feels: "المحسوسة", wind: "الرياح", humidity: "الرطوبة", rainy: "احتمال المطر", sunrise: "الشروق", sunset: "الغروب", daylight: (h, m) => `النهار ${h} س ${m} د`, minutes: (n) => `${n} دقيقة`, serves: (n) => `يكفي ${n}`,
@@ -231,6 +231,11 @@ export class Writing {
     return `${price} ${currency}`.trim();
   }
   date = (at: number, year = true) => new Intl.DateTimeFormat(this.locale, { day: "numeric", month: "short", ...(year && { year: "numeric" }), timeZone: "UTC" }).format(at);
+  /** A date a source wrote as `2027-02-25`, in words. Everything else stays as it was. */
+  dated = (text: string, weekday = false) => text.replace(/^\d{4}-\d\d-\d\d(?=$| \()/, (day) => {
+    const at = Date.parse(day);
+    return Number.isNaN(at) ? day : new Intl.DateTimeFormat(this.locale, { ...(weekday && { weekday: "short" }), day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(at);
+  });
   time = (at: number, zone?: string) => new Intl.DateTimeFormat(this.locale, { hour: "numeric", minute: "2-digit", ...(zone && { timeZone: zone }) }).format(at);
   moment = (at: number) => new Intl.DateTimeFormat(this.locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(at);
   /** `3 hours ago` for the last week, the date before that. */

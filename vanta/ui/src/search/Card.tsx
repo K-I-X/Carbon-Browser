@@ -137,9 +137,9 @@ function Recipe({ data }: { data: Raw }) {
   if (!parts.length) return null;
   return <div class="s-recipe"><p>{[num(data.minutes) !== null && words.minutes(w.number(num(data.minutes)!)), str(data.serves) && words.serves(str(data.serves))].filter(Boolean).join(", ")}</p><ul>{parts.map((p) => <li key={p} dir="auto">{p}</li>)}</ul></div>;
 }
-function Facts({ data }: { data: Raw }) {
+function Facts({ data, weekday }: { data: Raw; weekday: boolean }) {
   const facts = (Array.isArray(data.facts) ? data.facts.slice(0, 20) : []).filter((f): f is [string, string] => Array.isArray(f) && !!str(f[0]) && !!str(f[1]));
-  return facts.length ? <dl class="s-facts">{facts.map(([name, value]) => <div key={name}><dt dir="auto">{name}</dt><dd dir="auto">{value}</dd></div>)}</dl> : null;
+  return facts.length ? <dl class="s-facts">{facts.map(([name, value], i) => <div key={i}><dt dir="auto">{name}</dt><dd dir="auto">{writing.value.dated(value, weekday)}</dd></div>)}</dl> : null;
 }
 
 const body = (kind: string, data: Raw) => {
@@ -152,7 +152,7 @@ const body = (kind: string, data: Raw) => {
     case "sport": return Sport({ data });
     case "event": return Events({ data });
     case "recipe": return Recipe({ data });
-    default: return Facts({ data });
+    default: return Facts({ data, weekday: kind === "holidays" });
   }
 };
 

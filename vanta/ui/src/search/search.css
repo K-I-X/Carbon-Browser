@@ -103,8 +103,8 @@ body { min-height: 100vh; }
 .s-body :is(main, .s-side) > * + :is(.s-list, .s-block) { margin-top: 28px; }
 .s-body .s-top + * { margin-top: 0 !important; }
 /* Where a title stands right above its facts, both keep to the page's side, whatever language the title is in. */
-:root[dir="ltr"] :is(.s-lines, .s-clips, .s-place) :is(a, h2, p, small) { text-align: left; }
-:root[dir="rtl"] :is(.s-lines, .s-clips, .s-place) :is(a, h2, p, small) { text-align: right; }
+:root[dir="ltr"] :is(.s-lines, .s-clips, .s-place, .s-facts) :is(a, h2, p, small, dt, dd) { text-align: left; }
+:root[dir="rtl"] :is(.s-lines, .s-clips, .s-place, .s-facts) :is(a, h2, p, small, dt, dd) { text-align: right; }
 /* Where the order of one source begins or ends. */
 .s-apart { border-top: 1px solid var(--hair); padding-top: 9px; min-height: 28px; }
 .s-found { align-items: start; grid-template-columns: var(--from) var(--axis) minmax(0, 1fr) auto auto; max-width: calc(var(--from) + var(--axis) + var(--main)); }
@@ -238,8 +238,8 @@ a.s-meta:hover { color: var(--ink); }
 .s-sum { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 12px; }
 .s-sum > span { color: var(--ink2); font: var(--read); }
 .s-sum > output { font: var(--readout-big); }
-.s-facts { display: grid; gap: 5px; }
-.s-facts > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; }
+.s-facts { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); gap: 5px 20px; }
+.s-facts > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
 .s-facts dt { color: var(--ink2); }
 .s-facts dd { overflow-wrap: anywhere; }
 .s-about { display: grid; gap: 8px; }
