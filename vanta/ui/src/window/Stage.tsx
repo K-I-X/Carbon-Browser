@@ -5,6 +5,7 @@ import { effect, signal, useSignal } from "@preact/signals";
 import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import type { Split } from "../api/gen/Split";
 import type { Tab } from "../api/gen/Tab";
+import { Harmful } from "../blocking";
 import { call } from "../bridge";
 import { Empty, IconKey, Key, menuProps, openMenu, tell } from "../controls";
 import { aroundPages, follow, modal, over, pane } from "../layout";
@@ -155,7 +156,7 @@ function PaneBox({ tab, hidden = false, many, front, split }: { tab: Tab; hidden
   const choose = () => own && many && !front && act.send({ cmd: "activate", tab: tab.id });
   return (
     <div class="w-pane" ref={ref} hidden={hidden} data-front={(many && front) || undefined} data-own={own || undefined} onPointerDownCapture={choose} onFocusIn={choose}>
-      {own ? <OwnPage tab={tab} /> : broken ? <Broken tab={tab} /> : <div class="w-hole" ref={pane(tab.id)} />}
+      {own ? <OwnPage tab={tab} /> : tab.blocked ? <Harmful tab={tab} /> : broken ? <Broken tab={tab} /> : <div class="w-hole" ref={pane(tab.id)} />}
       {tab.trouble === "frozen" && (
         <div class="w-frozen" role="alert" ref={over}>
           <span>This page isn’t answering.</span>
