@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="preload" as="font" type="font/woff2" href="/src/look/fonts/national-park-latin.woff2" crossorigin />
+    <title>VANTA Search</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <!-- The program writes the first results in here, so they are in the first frame. Data, never run. -->
+    <script type="application/json" id="boot">null</script>
+    <!-- Nothing is drawn before this has run: no empty page, no flash of another theme. -->
+    <script type="module" src="/src/search/main.tsx" blocking="render"></script>
+  </body>
+</html>

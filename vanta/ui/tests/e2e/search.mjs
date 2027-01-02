@@ -1,0 +1,165 @@
+// The results page against its stand-in. Needs `npm run dev` and Playwright.
+import assert from "node:assert/strict";
+import { browser, done, errors, until, URL_UI } from "./kit.mjs";
+
+const PAGE = `${URL_UI}search.html`;
+async function open(query, { width = 1440, height = 900, ...more } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, ...more }), page = await context.newPage();
+  page.on("pageerror", (e) => errors.push(e.stack ?? e.message));
+  page.on("console", (m) => m.type() === "error" && !/ERR_|Failed to load/.test(m.text()) && errors.push(m.text()));
+  // No website is ever reached from here; each of them is this page.
+  await context.route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ contentType: "text/html", body: "<title>Elsewhere</title><h1>Elsewhere</h1>" }));
+  await page.addInitScript(() => {
+    globalThis.shifts = 0;
+    new PerformanceObserver((list) => list.getEntries().forEach((e) => (globalThis.shifts += e.value))).observe({ type: "layout-shift", buffered: true });
+  });
+  await page.goto(`${PAGE}${query}`);
+  await page.locator(".s-head").waitFor();
+  await page.waitForTimeout(250);
+  return page;
+}
+const titles = (page) => page.locator("main .s-found h2").allInnerTexts();
+const state = (page) => page.evaluate(() => ({ url: location.search, top: scrollY, at: document.activeElement.textContent, chosen: [...document.querySelectorAll("[data-chosen]")].map((e) => e.dataset.block) }));
+const asked = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("stand-in")).asked);
+
+{ // Results, and the keyboard.
+  const page = await open("?q=kuwait+towers");
+  const all = await titles(page);
+  assert.ok(all.length >= 9);
+  assert.equal(await page.title(), "kuwait towers - VANTA Search");
+  // A title can look like an address, but the place for the real one is VANTA's.
+  const fake = page.locator(".s-found").filter({ hasText: "kuwait-towers.example: official tickets" });
+  assert.match(await fake.locator(".s-host").innerText(), /login\.attacker\.example$/);
+  assert.ok(await page.locator(".s-found").first().locator("a[rel=noreferrer]").count());
+
+  await page.keyboard.press("j");
+  assert.equal((await state(page)).at, all[0]);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("j");
+  await page.keyboard.press("k");
+  assert.equal((await state(page)).at, all[1]);
+  await page.keyboard.press("x");
+  for (let i = 0; i < 6; i++) await page.keyboard.press("j");
+  await page.keyboard.press("x");
+  const before = await state(page);
+  assert.equal(before.chosen.length, 2);
+  assert.ok(before.top > 100, "the page follows the keyboard");
+
+  // Away and back: the same place, the same choice, the same result under the keyboard.
+  await page.keyboard.press("Enter");
+  await page.locator("h1", { hasText: "Elsewhere" }).waitFor();
+  await page.goBack();
+  await page.locator(".s-found").first().waitFor();
+  await until("everything is as it was", async () => assert.deepEqual(await state(page), before) ?? true);
+  assert.deepEqual(await titles(page), all);
+  assert.equal(await page.locator(".s-tray li:not(.s-room)").count(), 2);
+
+  await page.keyboard.press("/");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "s-words");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("?");
+  await page.getByRole("dialog", { name: "Keys" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.context().close();
+}
+{ // The field: suggestions of every kind, by keyboard, and another search.
+  const page = await open("?q=weather");
+  await page.locator("#s-words").fill("kuwait");
+  await page.getByRole("option").nth(5).waitFor();
+  const offers = await page.getByRole("option").allInnerTexts();
+  assert.ok(offers.some((o) => o.includes("encyclopedia.example")) && offers.some((o) => o.includes("kuwait towers height")), offers.join());
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await page.locator("#s-words").getAttribute("aria-activedescendant"), await page.getByRole("option", { selected: true }).getAttribute("id"));
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\?q=kuwait$/);
+  assert.equal(await page.locator("#s-words").inputValue(), "kuwait");
+  // Typing and then nothing: what was asked stands there again.
+  await page.locator("#s-words").fill("some");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#s-words").inputValue(), "kuwait");
+  // A shortcut says where it goes before it goes there.
+  await page.locator("#s-words").fill("!w otters");
+  await page.getByRole("option", { name: /Wikipedia: otters/ }).waitFor();
+  await page.context().close();
+}
+{ // Kinds and filters are addresses, so back undoes them one by one.
+  const page = await open("?q=kuwait+towers");
+  await page.getByRole("button", { name: /^Date/ }).click();
+  await page.getByRole("option", { name: "Past week" }).click();
+  await page.waitForURL(/7d/);
+  assert.match(await page.locator(".s-filter[data-on]").innerText(), /Past week/);
+  await page.getByRole("button", { name: /^Date/ }).click();
+  await page.getByRole("option", { name: "Your own dates" }).click();
+  await page.locator(".s-date").first().fill("2026-11-05");
+  await page.locator(".s-date").nth(1).fill("2026-11-01");
+  assert.equal(await page.getByRole("button", { name: "Use these dates" }).isDisabled(), true);
+  await page.locator(".s-date").nth(1).fill("2026-12-01");
+  await page.getByRole("button", { name: "Use these dates" }).click();
+  await page.waitForURL(/2026-11-05/);
+  assert.match(await page.locator(".s-filter[data-on]").innerText(), /5 Nov 2026 to 1 Dec 2026/);
+  await page.goBack();
+  await page.waitForURL(/7d/);
+  await page.getByRole("link", { name: "Reset filters" }).click();
+  await page.waitForURL((url) => !url.search.includes("7d"));
+  await page.getByRole("link", { name: "News", exact: true }).click();
+  await page.locator(".s-kinds [aria-current]", { hasText: "News" }).waitFor();
+  await page.context().close();
+}
+{ // Slow sources: what is there stays where it is, and the page says who is still being asked.
+  const page = await open("?q=kuwait+towers&state=slow");
+  await page.locator(".s-found").first().waitFor();
+  const place = () => page.locator(".s-found").evaluateAll((all) => Object.fromEntries(all.slice(0, 4).map((e) => [e.dataset.block, e.getBoundingClientRect().top])));
+  assert.match(await page.getByRole("status").innerText(), /Still asking/);
+  const first = await place();
+  await until("all have answered", async () => !/Still asking/.test(await page.getByRole("status").innerText()), 6000);
+  const last = await place();
+  for (const url of Object.keys(first)) assert.equal(last[url], first[url], `${url} moved`);
+  assert.ok((await page.evaluate(() => shifts)) < 0.001, `it shifted by ${await page.evaluate(() => shifts)}`);
+  await page.getByRole("button", { name: "Put them in order" }).click();
+  assert.equal(await page.getByRole("button", { name: "Put them in order" }).count(), 0);
+  await page.context().close();
+}
+{ // Nothing in the page yet, one source silent, nothing found, everything away, and the engine itself broken.
+  const first = await open("?q=kuwait+towers&state=first");
+  await until("results come later", async () => (await titles(first)).length > 8, 5000);
+  const silent = await open("?q=kuwait+towers&state=silent");
+  assert.match(await silent.getByRole("status").innerText(), /Sample Forums\u2069 didn't answer/);
+  assert.ok((await titles(silent)).length);
+  const none = await open("?q=%22kuwait+towers%22+site%3Aa.example&state=none&after=7d");
+  await none.getByRole("heading", { name: /Nothing found for/ }).waitFor();
+  await none.getByRole("button", { name: /Search without the quotation marks/ }).click();
+  await none.waitForURL((url) => url.searchParams.get("q") === "kuwait towers a.example");
+  const away = await open("?q=kuwait+towers&state=offline");
+  await away.getByRole("heading", { name: "No source could be reached" }).waitFor();
+  assert.ok(await away.getByRole("link", { name: "Bing" }).getAttribute("href"));
+  const broken = await open("?q=kuwait+towers&state=broken");
+  await broken.getByRole("alert").filter({ hasText: "The index couldn't be opened" }).waitFor();
+  await broken.getByRole("button", { name: "Search again" }).click();
+  for (const page of [first, silent, none, away, broken]) await page.context().close();
+}
+{ // Spelling: said, and one click away from what was typed.
+  const page = await open("?q=kuwiat+towers");
+  assert.match(await page.locator(".s-spelling").innerText(), /Showing results for .*kuwait towers/);
+  await page.locator(".s-spelling a").click();
+  await page.waitForURL(/typed/);
+  assert.match(await page.locator(".s-spelling").innerText(), /Did you mean/);
+  await page.context().close();
+}
+{ // Arabic: the whole page turns, each piece of text keeps its own direction, and nothing sticks out at any width.
+  const page = await open(`?q=${encodeURIComponent("أبراج الكويت")}`);
+  assert.deepEqual(await page.evaluate(() => [document.documentElement.dir, document.documentElement.lang]), ["rtl", "ar"]);
+  const from = await page.locator(".s-from").first().boundingBox(), title = await page.locator(".s-found h2").first().boundingBox();
+  assert.ok(from.x > title.x, "the sites stand on the right");
+  assert.equal(await page.locator(".s-found h2", { hasText: "Sample Encyclopedia" }).evaluate((e) => getComputedStyle(e).direction), "ltr");
+  for (const width of [400, 620, 760, 900, 1180, 1920, 3840]) {
+    for (const query of ["?q=أبراج الكويت", "?q=kuwait towers"]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${PAGE}${query}`);
+      await page.locator(".s-found").first().waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${query} is too wide at ${width}`);
+    }
+  }
+  await page.context().close();
+}
+await done("search");
