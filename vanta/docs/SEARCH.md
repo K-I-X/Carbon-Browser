@@ -40,6 +40,8 @@ told apart in words, not only by colour. The credit a source asks for is shown.
   its side and can be hosted by anyone), or the person's own key, which is kept in Windows' protected storage.
 - With no key at all, search is VANTA's index plus the public sources that need none. The page says plainly what that covers, and
   offers the same words in a search engine of the person's choice, labelled as another site.
+- Whether a source still answers in the form VANTA reads is checked with real questions in every run of `vanta-search.yml`
+  (`vanta-index live`): one that is down is a warning, one that has changed is a failure.
 - Ghost windows keep nothing: no history, no saved searches, no suggestions from outside.
 - New profiles search with VANTA Search. Whoever used VANTA before it keeps the engine they had, and any of them can be chosen.
 
