@@ -747,7 +747,7 @@
   "settings": [
     {
       "default": "",
-      "description": "What the home button opens. Empty opens the new tab page.",
+      "description": "Alt+Home opens it. Leave it empty for the new tab page.",
       "group": "Home",
       "key": "general.homePage",
       "kind": {
@@ -1497,8 +1497,8 @@
       "words": ""
     },
     {
-      "default": "4",
-      "description": "An unloaded tab uses no memory and loads again when you open it. Pinned tabs and tabs with text you typed are never unloaded.",
+      "default": "1",
+      "description": "An unloaded tab gives its memory back. When you open it, it loads again and scrolls to where you were. Pinned tabs, tabs with text you typed and tabs that are doing something for you are never unloaded.",
       "group": "Memory",
       "key": "tabs.unload",
       "kind": {
@@ -1518,6 +1518,14 @@
           {
             "label": "After 2 hours",
             "value": "2"
+          },
+          {
+            "label": "After 1 hour",
+            "value": "1"
+          },
+          {
+            "label": "After 30 minutes",
+            "value": "0.5"
           }
         ],
         "type": "choice"
@@ -2108,7 +2116,7 @@
     "tabs.side": "wide",
     "tabs.sleep": true,
     "tabs.sleepAfter": 1.0,
-    "tabs.unload": "4",
+    "tabs.unload": "1",
     "tabs.width": 246.0
   }
 }

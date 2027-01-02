@@ -363,6 +363,13 @@ mod tests {
     }
 
     #[test]
+    fn nothing_speaks_of_a_button_that_isnt_there_yet() {
+        if arriving::SETTINGS.contains(&general::HOME_BUTTON.name) {
+            defs().iter().for_each(|d| assert!(!d.description.contains("home button"), "{}", d.key));
+        }
+    }
+
+    #[test]
     fn a_space_can_have_settings_of_its_own() {
         let mut s = Settings::default();
         s.set("tabs.sleep", &json!(false)).unwrap();

@@ -24,7 +24,7 @@ pub fn defs() -> Vec<Def> {
                 Kind::Text { placeholder: "New tab page" },
                 "Home",
                 "Home page",
-                "What the home button opens. Empty opens the new tab page.",
+                "Alt+Home opens it. Leave it empty for the new tab page.",
             )
             .words("homepage address start"),
         CONFIRM_CLOSE
