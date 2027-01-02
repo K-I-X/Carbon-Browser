@@ -31,7 +31,7 @@ use vanta_core::api::{
 };
 
 /// Where the results page may load pictures from, for its content policy.
-pub const PICTURES: &[&str] = &["https://upload.wikimedia.org", "https://api.openverse.org"];
+pub const PICTURES: &[&str] = &["https://upload.wikimedia.org", "https://thumb.wikimedia.org", "https://api.openverse.org"];
 
 /// What the program knows that a source may need. All of it may be empty.
 #[derive(Debug, Clone, Default)]

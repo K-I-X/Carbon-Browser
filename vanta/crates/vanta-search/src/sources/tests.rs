@@ -65,7 +65,7 @@ fn samples() -> Vec<(&'static str, Search, Vec<Value>)> {
             "url": "https://upload.wikimedia.org/wikipedia/commons/b/bb/Second_sample.webm", "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/Second_sample.webm/330px.jpg",
             "extmetadata": {"LicenseShortName": {"value": "CC0"}, "Artist": {"value": "B"}}}]},
         "9": {"index": 1, "title": "File:Kuwait_Towers_sample.jpg", "imageinfo": [{"descriptionurl": "https://commons.wikimedia.org/wiki/File:Kuwait_Towers_sample.jpg", "width": 4000, "height": 3000,
-            "url": "https://upload.wikimedia.org/wikipedia/commons/a/aa/Kuwait_Towers_sample.jpg", "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/aa/Kuwait_Towers_sample.jpg/330px.jpg",
+            "url": "https://upload.wikimedia.org/wikipedia/commons/a/aa/Kuwait_Towers_sample.jpg", "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Kuwait_Towers_sample.jpg/330px.jpg?utm_source=sample",
             "extmetadata": {"LicenseShortName": {"value": "CC BY-SA 4.0"}, "Artist": {"value": "<a href=\"//x\">Sample Photographer</a>"}, "ImageDescription": {"value": "Three towers"}, "DateTimeOriginal": {"value": "2020-05-01 10:00:00"}}}]},
         "11": {"index": 3, "title": "File:Nude_sample.jpg", "imageinfo": [{"descriptionurl": "https://commons.wikimedia.org/wiki/File:Nude_sample.jpg", "width": 400, "height": 300,
             "url": "https://upload.wikimedia.org/wikipedia/commons/c/cc/Nude_sample.jpg", "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cc/Nude_sample.jpg/330px.jpg",
@@ -78,7 +78,7 @@ fn samples() -> Vec<(&'static str, Search, Vec<Value>)> {
                 json!({"pages": [
                     {"id": 1, "key": "Kuwait", "title": "Kuwait", "excerpt": "<span class=\"searchmatch\">Kuwait</span> is a sample &amp; a country", "description": "Country in West Asia", "matched_title": null, "thumbnail": null},
                     {"id": 2, "key": "Kuwait_City", "title": "Kuwait City", "excerpt": "The capital", "description": null}]}),
-                json!({"type": "standard", "title": "Kuwait", "description": "Country", "extract": "Kuwait is a sample country.", "originalimage": {"source": "https://upload.wikimedia.org/wikipedia/commons/a/aa/Kuwait_Towers_sample.jpg"}}),
+                json!({"type": "standard", "title": "Kuwait", "description": "Country", "extract": "Kuwait is a sample country.", "originalimage": {"source": "https://upload.wikimedia.org/wikipedia/commons/a/aa/Kuwait_Towers_sample.jpg?utm_source=sample"}}),
                 file.clone(),
             ],
         ),
@@ -265,6 +265,16 @@ fn encyclopedia_dictionary_and_facts() {
     quoted["originalimage"]["source"] = json!("https://upload.wikimedia.org/wikipedia/en/a/aa/Poster.jpg");
     let bytes = [had[0].to_string().into_bytes(), quoted.to_string().into_bytes()];
     assert!(with(search, &[], |a| source("wikipedia").ask(a, &bytes)).is_empty());
+    let asks = |picture: &str| {
+        let mut summary = had[1].clone();
+        summary["originalimage"]["source"] = json!(picture);
+        let bytes = [had[0].to_string().into_bytes(), summary.to_string().into_bytes()];
+        with(sample("wikipedia").0, &[], |a| source("wikipedia").ask(a, &bytes)).first().map(|r| r.url.clone()).unwrap_or_default()
+    };
+    for picture in ["https://upload.wikimedia.org/wikipedia/commons/a/aa/A_b.jpg?utm_source=x", "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/A_b.jpg/330px-A_b.jpg"] {
+        assert!(asks(picture).ends_with("titles=File%3AA_b.jpg"), "{}", asks(picture));
+    }
+    assert_eq!(asks("https://evil.example/wikipedia/commons/a/aa/A_b.jpg"), "");
     assert_eq!(source("wikipedia").suggestions(had[0].to_string().as_bytes()), ["Kuwait", "Kuwait City"]);
     assert!(source("wikipedia").suggest("الكو", None).unwrap().url.starts_with("https://ar.wikipedia.org/w/rest.php/v1/search/title?q="));
     assert!(source("wikipedia").suggest("k", None).is_none());

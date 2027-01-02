@@ -118,7 +118,8 @@ impl Source for Wikipedia {
 
 /// The name of a file on Commons by the address of its picture. Other files there aren't free: they are quoted.
 fn file_of(url: &str) -> Option<String> {
-    let path = url.split('?').next()?.strip_prefix("https://upload.wikimedia.org/wikipedia/commons/")?;
+    // Behind the `?` stands who asked for the address. Small ones have a server of their own.
+    let path = url.split('?').next()?.strip_prefix("https://")?.split_once("/wikipedia/commons/").filter(|p| ["upload.wikimedia.org", "thumb.wikimedia.org"].contains(&p.0))?.1;
     let parts: Vec<&str> = path.split('/').collect();
     let name = match parts[..] {
         ["thumb", _, _, name, _] | [_, _, name] => name,
