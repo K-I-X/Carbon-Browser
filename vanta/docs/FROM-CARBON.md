@@ -15,6 +15,20 @@ person clicks Update or when Carbon closes:
 
 The second half runs only after a click on Update.
 
+## The repository's name decides whether this works
+
+Installed Carbons for Windows only accept a download whose address starts with `https://github.com/K-I-X/Carbon-Browser/releases/download/`
+(`DownloadUpdate`). GitHub writes the repository's present name into that address. The repository has been called `Vanta-Browser`
+since 2 January 2027, so at the moment **no installed Carbon can update itself**: it still finds a newer version through GitHub's
+redirect, shows Update, and then silently refuses the file. Found by comparing the code with GitHub's answer for v1.1.0.
+
+Before the VANTA release, `K-I-X/Carbon-Browser` must answer with the release again. Either the repository gets its old name back
+until the Carbons have changed over, or a second repository of that name carries the same release and installer. The owner decides.
+The proof below must use the real address, not a copy of it.
+
+VANTA's own updater must not repeat this: it asks `api.github.com/repositories/1471503151`, which stays the same when the name
+changes, and checks the file by its signature and SHA-256, not by the repository's name in an address.
+
 ## So a VANTA release
 
 - is numbered from **2.0.0**, tagged `v2.0.0`, and is the repository's latest release. Anything unfinished is a prerelease,
