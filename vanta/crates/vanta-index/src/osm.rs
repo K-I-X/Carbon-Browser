@@ -464,7 +464,7 @@ mod tests {
         let things = [
             square("a3", [47.9, 29.2], 0.3, json!({"admin_level": "4", "boundary": "administrative", "name": "محافظة حولي", "name:en": "Hawalli Governorate"})),
             square("a12", [48.05, 29.32], 0.04, json!({"place": "suburb", "name": "السالمية", "name:en": "As Sālimīyah"})),
-            square("a16", [48.065, 29.325], 0.01, json!({"admin_level": "10", "name:en": "Salmiya - Block 2", "name:ar": "السالمية - قطعة 2"})),
+            square("a16", [48.051, 29.325], 0.01, json!({"admin_level": "10", "name:en": "Salmiya - Block 2", "name:ar": "السالمية - قطعة 2"})),
             square("a18", [48.065, 29.325], 0.008, json!({"admin_level": "10", "name": "قطعة 3"})),
             point("n7", [48.07, 29.33], json!({"amenity": "pharmacy", "name": "صيدلية الدواء - Dawa Pharmacy", "phone": "+965 1", "opening_hours": "24/7", "website": "dawa.example", "addr:block": "4", "@timestamp": 1_700_000_000})),
             square("a14", [48.0700, 29.3300], 0.0001, json!({"amenity": "pharmacy", "name:en": "Dawa Pharmacy"})),
@@ -490,6 +490,20 @@ mod tests {
         let area = at("way/6");
         assert_eq!((area.title.as_str(), area.names.as_slice()), ("Salmiya", &["السالمية".to_string(), "As Sālimīyah".into()][..]));
         assert!(found.iter().any(|d| d.title == "Salem Al Mubarak Street" && d.short == "street in Salmiya"));
+    }
+
+    #[test]
+    fn a_block_is_taken_from_the_name_of_its_area() {
+        let named = |a: &str, b: &str| (a.to_string(), b.to_string());
+        for (name, area, block) in [
+            (named("Salmiya - Block 2", "السالمية - قطعة 2"), named("Salmiya", "السالمية"), Some("2")),
+            (named("Block 12A", ""), named("", ""), Some("12A")),
+            (named("", "قطعة ٣ب"), named("", ""), Some("٣ب")),
+            (named("Ahmadi", "الأحمدي"), named("Ahmadi", "الأحمدي"), None),
+            (named("Blockbuster 5", ""), named("Blockbuster 5", ""), None),
+        ] {
+            assert_eq!(apart(name), (area, block.map(str::to_string)));
+        }
     }
 
     #[test]
