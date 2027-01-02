@@ -47,7 +47,9 @@ class Wall {
     size.observe(box);
     this.ends = [
       () => size.disconnect(),
-      effect(() => this.stage?.dial(dialPlace.value)), effect(() => this.stage?.turn(dialTurn.value)),
+      // The value is read first: behind `?.` it isn't read while there is no stage, and the effect would never run again.
+      effect(() => { const place = dialPlace.value; this.stage?.dial(place); }),
+      effect(() => { const turn = dialTurn.value; this.stage?.turn(turn); }),
       effect(() => void (awake.value && life.value !== "off" ? this.media instanceof HTMLVideoElement && this.media.play().catch(() => {}) : this.media instanceof HTMLVideoElement && this.media.pause())),
     ];
   }
