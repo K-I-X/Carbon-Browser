@@ -6,6 +6,7 @@ use crate::{
     downloads,
     exec::{self, Sender},
     input, interface, log, on, page_menu, search,
+    trail::Trail,
     view::*,
     wait,
     window::{self, Window},
@@ -76,9 +77,11 @@ pub struct Page {
     /// Its `https` was VANTA's guess, so `http` may be tried once.
     pub guessed: Cell<bool>,
     /// What it shows now is the engine's own page about what went wrong.
-    failed: Cell<bool>,
+    pub failed: Cell<bool>,
     /// It has shown something, so "about:blank" is no longer just the empty start.
     begun: Cell<bool>,
+    /// Where the tab has been.
+    pub trail: Trail,
     /// The tab whose page opened it, and may still hold on to it.
     from: Option<Id>,
     /// Something in it wants the whole screen, a video for example.
@@ -158,6 +161,7 @@ pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: 
         failed: Cell::default(),
         begun: Cell::new(by.is_some()),
         asked_key: RefCell::default(),
+        trail: Trail::new(app().ways.borrow_mut().remove(tab), address),
         from: by.as_ref().map(|new| new.from.clone()),
         full: Cell::default(),
         scrolled: Cell::default(),
@@ -240,8 +244,8 @@ impl Page {
         unsafe {
             match step {
                 PageDo::Load(url) | PageDo::Go(url) => self.go(&url)?,
-                PageDo::Back => core.GoBack()?,
-                PageDo::Forward => core.GoForward()?,
+                PageDo::Back => self.step(true)?,
+                PageDo::Forward => self.step(false)?,
                 PageDo::Reload { hard: false } => core.Reload()?,
                 PageDo::Reload { hard: true } => {
                     let page = self.clone();
@@ -262,7 +266,7 @@ impl Page {
         Ok(())
     }
 
-    fn go(&self, url: &str) -> Result<()> {
+    pub fn go(&self, url: &str) -> Result<()> {
         *self.sent.borrow_mut() = address::search_page(url);
         self.view.navigate(url)
     }
@@ -324,6 +328,9 @@ impl Page {
         let answers = matches!(answer, Some(Ok(_)));
         if let Some(Ok(Ok(scrolled))) = answer.map(|said| said.map(serde_json::from_value)) {
             self.scrolled.set(scrolled);
+        }
+        if answers && let Err(error) = self.look_back().await {
+            log::error("asking where a tab has been", &error);
         }
         let mut tied = self.holds_opener().await;
         for page in app().all_pages().iter().filter(|p| p.from.as_ref() == Some(&self.tab)) {
@@ -503,15 +510,14 @@ fn listen(page: &Rc<Page>) -> Result<()> {
     let me = here();
     on!(events, core, add_HistoryChanged, remove_HistoryChanged, HistoryChangedEventHandler, |_| {
         let page = still(&me)?;
-        let back = flag(|f| unsafe { page.view.core.CanGoBack(f) });
-        let forward = flag(|f| unsafe { page.view.core.CanGoForward(f) });
-        app().update(&page.tab, |t| (t.can_back, t.can_forward) = (back, forward));
+        page.tell_steps();
     });
     let me = here();
     on!(events, core, add_NavigationStarting, remove_NavigationStarting, NavigationStartingEventHandler, |args| {
         let page = still(&me)?;
-        let mut kind = COREWEBVIEW2_NAVIGATION_KIND::default();
+        let (mut kind, mut number) = (COREWEBVIEW2_NAVIGATION_KIND::default(), 0);
         if let Some(args) = args {
+            unsafe { args.NavigationId(&mut number)? };
             unsafe { args.cast::<ICoreWebView2NavigationStartingEventArgs3>()?.NavigationKind(&mut kind)? };
             let url = text(|t| unsafe { args.Uri(t) });
             let sent = page.sent.borrow().is_some();
@@ -532,7 +538,8 @@ fn listen(page: &Rc<Page>) -> Result<()> {
                 return Ok(());
             }
         }
-        page.fresh.set(kind == COREWEBVIEW2_NAVIGATION_KIND_NEW_DOCUMENT);
+        let step = page.step_begins(number);
+        page.fresh.set(kind == COREWEBVIEW2_NAVIGATION_KIND_NEW_DOCUMENT && !step);
         page.returning.set(kind == COREWEBVIEW2_NAVIGATION_KIND_BACK_OR_FORWARD);
         app().update(&page.tab, |t| (t.loading, t.stage, t.trouble) = (true, Some(Stage::Asked), None));
     });
@@ -591,7 +598,12 @@ fn listen(page: &Rc<Page>) -> Result<()> {
         if page.finding.replace(false) {
             page.tell_found();
         }
-        page.failed.set(args.is_some_and(|a| flag(|f| unsafe { a.IsErrorPage(f) })));
+        page.failed.set(args.as_ref().is_some_and(|a| flag(|f| unsafe { a.IsErrorPage(f) })));
+        if let Some(args) = args {
+            let mut number = 0;
+            unsafe { args.NavigationId(&mut number)? };
+            page.step_arrives(number);
+        }
         app().first_page();
         app().update(&page.tab, |t| (t.stage, t.camera, t.microphone, t.color) = (Some(Stage::Answered), false, false, None));
         if page.fresh.take() && !page.failed.get() {
@@ -609,13 +621,15 @@ fn listen(page: &Rc<Page>) -> Result<()> {
     on!(events, core, add_NavigationCompleted, remove_NavigationCompleted, NavigationCompletedEventHandler, |args| {
         let page = still(&me)?;
         let ok = args.as_ref().is_none_or(|a| flag(|f| unsafe { a.IsSuccess(f) }));
-        let (mut why, mut answer) = (COREWEBVIEW2_WEB_ERROR_STATUS::default(), 0);
+        let (mut why, mut answer, mut number) = (COREWEBVIEW2_WEB_ERROR_STATUS::default(), 0, 0);
         if let Some(args) = &args {
             unsafe {
+                args.NavigationId(&mut number)?;
                 args.WebErrorStatus(&mut why)?;
                 args.cast::<ICoreWebView2NavigationCompletedEventArgs2>()?.HttpStatusCode(&mut answer)?;
             }
         }
+        page.step_ends(number, ok);
         let guessed = page.guessed.replace(false);
         let unreachable = matches!(
             why,

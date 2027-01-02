@@ -70,6 +70,7 @@ impl App {
             PageDo::Unload => {
                 if let Some(page) = self.page(tab) {
                     self.places.borrow_mut().insert(tab.into(), (page.view.source(), page.scrolled.get()));
+                    self.ways.borrow_mut().insert(tab.into(), page.trail.seen.take());
                 }
                 return self.drop_page(tab);
             }

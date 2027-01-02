@@ -26,6 +26,7 @@ mod start;
 mod thumbs;
 mod tools;
 mod view;
+mod trail;
 mod wallpaper;
 mod watch;
 mod window;

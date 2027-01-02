@@ -5,6 +5,7 @@ use crate::{
     exec::{self, PROGRAM},
     interface, log, notify,
     pages::{self, NewWindow, Page},
+    trail::Way,
     search::{self, Search},
     start::{self, Asked, Instance},
     thumbs,
@@ -75,6 +76,8 @@ pub struct App {
     /// The address of each unloaded tab, and how far down its page was.
     // shortcut: known until VANTA ends, keep it with the session when people miss it after a restart
     pub places: RefCell<HashMap<Id, (String, [f64; 2])>>,
+    /// Where tabs without a page have been.
+    pub ways: RefCell<HashMap<Id, Way>>,
     /// When the computer last woke up while VANTA was running.
     woke: Cell<f64>,
     /// The engine profile of the Ghost windows that are open.
@@ -192,6 +195,7 @@ fn run() -> Result<()> {
         search: Search::load(searching),
         pictures: RefCell::default(),
         places: RefCell::default(),
+        ways: RefCell::default(),
         woke: Cell::default(),
         ghost: RefCell::default(),
         ghost_data: RefCell::default(),

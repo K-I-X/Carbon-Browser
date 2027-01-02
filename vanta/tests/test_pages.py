@@ -394,6 +394,49 @@ def test_sleep_and_unload(v):
     until("it is as far down as before", lambda: v.page("scrollY", second) == 2400)
 
 
+def test_back_and_forward_after_a_rest(v):
+    """The engine forgets where an unloaded tab has been. VANTA doesn't."""
+    tab = go(v, "/")
+    v.click_page("#next")
+    until("the link opens", lambda: v.tab()["title"] == "Second page")
+    go(v, "/keys")
+    press("alt+left")
+    until("back in the middle", lambda: v.tab()["title"] == "Second page" and v.tab()["canForward"])
+
+    def rest():
+        v.call("tabs", cmd="open", url=None, background=False, place=None)
+        until("it is off the screen", lambda: v.page("document.visibilityState", tab) == "hidden")
+        v.ask("rest", minutes=2)
+        v.ask("rest", minutes=300)
+        until("it is unloaded", lambda: v.tab(tab)["life"] == "unloaded")
+        v.call("tabs", cmd="activate", tab=tab)
+
+    def stands(title, back, forward):
+        until(f"{title}, back {back}, forward {forward}", lambda: [v.tab()[k] for k in ("title", "canBack", "canForward", "loading")] == [title, back, forward, False])
+
+    rest()
+    stands("Second page", True, True)
+    press("alt+left")
+    stands("Home page", False, True)
+    press("alt+right")
+    stands("Second page", True, True)
+    press("alt+right")
+    stands("Keys", True, False)
+    press("alt+left")
+    stands("Second page", True, True)
+    # Twice in a row, and from the middle to somewhere else: what came after it is gone then, what came before isn't.
+    rest()
+    stands("Second page", True, True)
+    press("alt+left")
+    stands("Home page", False, True)
+    v.click_page("#next")
+    stands("Second page", True, False)
+    press("alt+left")
+    stands("Home page", False, True)
+    asked = [e["url"] for e in v.call("history", cmd="list", after=None, limit=50) if e["url"].startswith(site.url)]
+    print("      in the history:", asked, flush=True)
+
+
 def test_pages_that_hold_on_to_each_other_stay(v):
     """A page that waits for the one it opened, a sign-in for example, must still be there when it is done."""
     opener = go(v, "/opens")

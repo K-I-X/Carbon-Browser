@@ -41,6 +41,7 @@ impl App {
         for id in &changes.closed {
             self.pictures.borrow_mut().remove(id);
             self.places.borrow_mut().remove(id);
+            self.ways.borrow_mut().remove(id);
             self.arrivals.borrow_mut().remove(id);
             self.drop_page(id);
         }
