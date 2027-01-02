@@ -17,15 +17,19 @@ export type PageAction = { id: string; draw: FunctionComponent<{ tab: Tab }> };
 const actions = signal<PageAction[]>([]);
 export const addPageAction = (action: PageAction) => void (actions.value = [...actions.value.filter((a) => a.id !== action.id), action]);
 
-const KIND: Record<"secure" | "notSecure" | "broken" | "local" | "own", { icon: IconName; label: string; title: string; text: string }> = {
+const KIND: Record<"secure" | "notSecure" | "broken" | "local" | "own" | "coming" | "unknown", { icon: IconName; label: string; title: string; text: string }> = {
   secure: { icon: "lock", label: "Secure connection", title: "The connection is secure", text: "What you send to this site and what it sends back is encrypted, so nobody on the way can read it. That says nothing about who runs the site." },
   notSecure: { icon: "lockOpen", label: "Not secure", title: "The connection isn't secure", text: "Anyone between you and this site can read and change what is sent. Don't type passwords, card numbers or anything private here." },
   broken: { icon: "warning", label: "Certificate problem", title: "This site couldn't prove who it is", text: "Its certificate is wrong, so this may be somebody pretending to be the site. Don't type anything private here." },
   local: { icon: "page", label: "On this computer", title: "This page is on your computer", text: "It wasn't sent over the internet." },
+  coming: { icon: "globe", label: "Not here yet", title: "This page hasn't arrived yet", text: "Whether the connection is secure shows when it does." },
+  // `about:blank`, `blob:`, `data:`: a website can fill these with whatever it likes.
+  unknown: { icon: "info", label: "Made by no known site", title: "It isn't known who made this page", text: "It came from no site VANTA can name, and another page may have written it. Don't type anything private here." },
   own: { icon: "dial", label: "A page of VANTA", title: "This is a page of VANTA", text: "It belongs to the browser and isn't a website." },
 };
 const uses = (tab: Tab) => `Using your ${[tab.camera && "camera", tab.microphone && "microphone"].filter(Boolean).join(" and ")} now`;
-const kindOf = (tab: Tab) => KIND[tab.url.startsWith("vanta:") ? "own" : tab.security];
+const nameOfKind = ({ url, security }: Tab) => (url.startsWith("vanta:") ? "own" : security === "unknown" && /^(view-source:)?https?:/.test(url) ? "coming" : security);
+const kindOf = (tab: Tab) => KIND[nameOfKind(tab)];
 
 const siteParts = signal<FunctionComponent<{ tab: Tab }>[]>([]);
 /** Something more about the website, below what the lock says: what it may do. */
@@ -103,7 +107,7 @@ function Bar({ tab }: { tab: Tab }) {
 
   const text = of.text.value !== "" || of.open.value;
   return (
-    <div class="a-bar" ref={box} role="search" data-kind={tab.url.startsWith("vanta:") ? "own" : tab.security} data-typing={text || undefined} data-lamp>
+    <div class="a-bar" ref={box} role="search" data-kind={nameOfKind(tab)} data-typing={text || undefined} data-lamp>
       <button
         ref={lock} type="button" class="a-lock" aria-label={`${kind.label}. About this site`} aria-haspopup="dialog" data-tip={kind.label}
         onClick={() => openPopover(lock.current!, kind.title, () => <Site tab={tab} />, { gap: 7 })}

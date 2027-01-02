@@ -5,11 +5,11 @@ use super::{
     rest::Known,
 };
 use crate::{
-    address::{Engines, Go, is_drawn, page_key, read, show_text},
+    address::{Engines, Go, is_drawn, page_key, read, security, show_text},
     api::{
         Id, Millis,
         spaces::Space,
-        tabs::{ClosedItem, ClosedKind, Folder, Life, Place, Split, Tab, TabsCmd, TabsState},
+        tabs::{ClosedItem, ClosedKind, Folder, Life, Place, Split, Tab, TabsCmd, TabsState, Trouble},
     },
     new_id,
     settings::{self, Settings},
@@ -118,7 +118,8 @@ pub struct Done {
 /// A tab that the program opens by itself: a link, a page that opens another.
 #[derive(Debug, Clone, Default)]
 pub struct Open {
-    /// A finished address.
+    /// A finished address. For a page that another page opens it is `about:blank`, whatever address that page asked for: the
+    /// tab shows where it is, and until the engine gets somewhere the other page can write into it what it likes.
     pub url: String,
     /// The tab it was opened from. The new one goes next to it, in the same folder.
     pub opener: Option<Id>,
@@ -330,7 +331,7 @@ impl Book {
     fn wake_shown(&mut self, before: &State, now: Millis) {
         let shown: Vec<Id> = self.on_screen().into_iter().cloned().collect();
         for id in shown {
-            if let Some(tab) = self.state.tabs.get_mut(&id) {
+            if let Some(tab) = self.state.tabs.get_mut(&id).filter(|t| !is_held(t)) {
                 tab.life = Life::Awake;
             }
         }
@@ -369,14 +370,14 @@ impl Book {
                 let t = self.tab_mut(tab)?;
                 t.trouble = None;
                 if t.life == Life::Unloaded {
-                    t.url = url;
+                    (t.security, t.url) = (security(&url, ""), url);
                     t.life = Life::Awake;
                 } else {
                     t.life = Life::Awake;
                     let vanta = is_drawn(&url);
                     // The engine says when it gets to a website; nobody else says it for VANTA's own pages.
                     if vanta {
-                        *t = Tab { url: url.clone(), title: title(&url), icon: None, color: None, loading: false, ..t.clone() };
+                        *t = Tab { security: security(&url, ""), url: url.clone(), title: title(&url), icon: None, color: None, loading: false, ..t.clone() };
                     }
                     self.steps.push((tab.clone(), PageDo::Go(url)));
                 }
@@ -550,6 +551,7 @@ impl Book {
             id: new_id(),
             title: title(&what.url),
             url: what.url.clone(),
+            security: security(&what.url, ""),
             life: Life::Awake,
             zoom: 1.0,
             last_active: self.stamp(ask.now),
@@ -1035,6 +1037,26 @@ impl Book {
         changes
     }
 
+    /// VANTA or its engine ended again and again, and a page on the screen may be why: none of them loads before somebody
+    /// asks for it. Until then they look like pages that stopped working, which have a key to load them again.
+    pub fn hold(&mut self, now: Millis) -> Changes {
+        self.change_surely(now, |b| {
+            let shown: Vec<Id> = b.on_screen().into_iter().cloned().collect();
+            for id in shown {
+                if let Some(t) = b.state.tabs.get_mut(&id).filter(|t| has_page(t)) {
+                    (t.life, t.trouble) = (Life::Unloaded, Some(Trouble::Crashed));
+                }
+            }
+        })
+    }
+
+    /// The Spaces that are signed in separately, also those that can still be brought back. The engine's data of any other
+    /// can go.
+    pub fn apart(&self) -> HashSet<&Id> {
+        let closed = self.state.closed.iter().filter_map(|c| c.space.as_ref());
+        self.state.spaces.iter().chain(closed).filter(|s| s.isolated).map(|s| &s.id).collect()
+    }
+
     /// Starts the session that was restored: every window's tab loads.
     pub fn begin(&mut self, now: Millis) -> Changes {
         self.change_surely(now, |_| {})
@@ -1047,6 +1069,11 @@ impl Book {
             self.latest = self.latest.max(t.last_active);
         }
     }
+}
+
+/// See `Book::hold`.
+fn is_held(tab: &Tab) -> bool {
+    tab.life == Life::Unloaded && tab.trouble == Some(Trouble::Crashed)
 }
 
 /// What a tab is called until its page says.

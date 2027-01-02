@@ -100,6 +100,18 @@ fn a_proper_end_and_a_crash_are_told_apart() {
 }
 
 #[test]
+fn crashes_in_a_row_are_counted() {
+    let folder = Folder::new();
+    // A store that isn't closed is what a crash leaves behind.
+    let start = || Store::open(&folder.file()).unwrap();
+    for crashes in 0..3 {
+        assert_eq!(start().1.crashes, crashes);
+    }
+    start().0.close();
+    assert_eq!(start().1.crashes, 0);
+}
+
+#[test]
 fn a_damaged_file_is_set_aside_and_said_so() {
     let folder = Folder::new();
     fs::write(folder.file(), "this is no database, whatever its name says ".repeat(50)).unwrap();
@@ -125,7 +137,7 @@ fn damage_inside_the_file_is_found_after_a_crash() {
     fs::write(folder.file(), bytes).unwrap();
     // As if VANTA hadn't ended properly.
     let db = Db::open(folder.file()).unwrap();
-    schema::mark(&db, true).unwrap();
+    schema::mark(&db, 1).unwrap();
     drop(db);
     let (_, opened) = Store::open(&folder.file()).unwrap();
     assert!(opened.trouble.unwrap().contains("damaged"));

@@ -7,12 +7,12 @@ import type { Space } from "../api/gen/Space";
 import type { Split } from "../api/gen/Split";
 import type { Tab } from "../api/gen/Tab";
 import { answer, tell } from "./link";
-import { find, makeTab, newId, world } from "./world";
+import { find, makeTab, newId, securityOf, world } from "./world";
 
 const state = world.tabs;
 /** The tab each Space shows. */
 const actives = new Map<string, string>([[state.space, state.active!]]);
-type Gone = { item: ClosedItem; tabs: Tab[]; folders: Folder[]; at: number; space?: Space };
+type Gone = { item: ClosedItem; tabs: Tab[]; folders: Folder[]; at: number; space?: { it: Space; at: number; active?: string; shown: boolean } };
 const closed: Gone[] = [];
 
 const folderOf = (id: string) => state.folders.find((f) => f.id === id);
@@ -70,7 +70,7 @@ export const change = (id: string, to: Partial<Tab>) => {
 };
 const load = (id: string, ms = 900) => {
   change(id, { loading: true, life: "awake", trouble: undefined });
-  setTimeout(() => change(id, { loading: false }), ms);
+  setTimeout(() => state.tabs.some((t) => t.id === id) && change(id, { loading: false, security: securityOf(find(id).url) }), ms);
 };
 
 /** Out of their splits, and the next tab is chosen before they go. */
@@ -102,7 +102,7 @@ function shut(tabs: Tab[], kind: ClosedItem["kind"], title: string, more: Partia
 }
 export function removeSpace(id: string) {
   const space = world.spaces.find((s) => s.id === id)!;
-  shut(state.tabs.filter((t) => t.space === id), "space", space.name, { folders: state.folders.filter((f) => f.space === id), space });
+  shut(state.tabs.filter((t) => t.space === id), "space", space.name, { folders: state.folders.filter((f) => f.space === id), space: { it: space, at: world.spaces.indexOf(space), active: actives.get(id), shown: state.space === id } });
   state.folders = state.folders.filter((f) => f.space !== id);
   world.spaces.splice(world.spaces.indexOf(space), 1);
   if (state.space === id) state.space = world.spaces[0]!.id;
@@ -112,7 +112,7 @@ export const switchTo = (space: string) => (state.space = space);
 function go(id: string, typed: string) {
   const url = /^[\w-]+:/.test(typed) ? typed : /^\S+\.\S+$/.test(typed) ? `https://${typed}` : `vanta://search/?q=${encodeURIComponent(typed)}`;
   const own = url.startsWith("vanta://") && !url.startsWith("vanta://search/");
-  change(id, { url, title: own ? titleOf(url) : url.replace(/^\w+:\/\//, ""), icon: null, canBack: true, security: url.startsWith("https:") ? "secure" : "local" });
+  change(id, { url, title: own ? titleOf(url) : url.replace(/^\w+:\/\//, ""), icon: null, canBack: true, security: own ? "local" : "unknown" });
   if (!own) load(id);
 }
 
@@ -151,11 +151,13 @@ answer("tabs", (c) => {
     case "reopen": {
       const at = c.closed ? closed.findIndex((g) => g.item.id === c.closed) : closed.length - 1, [back] = closed.splice(at, 1);
       if (!back) throw new Error("There is nothing to bring back.");
-      if (back.space) world.spaces.push(back.space), tell("spaces.changed", world.spaces);
+      if (back.space) world.spaces.splice(back.space.at, 0, back.space.it), tell("spaces.changed", world.spaces);
       state.folders.push(...back.folders.filter((f) => !folderOf(f.id)));
       for (const t of back.tabs) if (t.folder && !folderOf(t.folder)) t.folder = null;
       state.tabs.splice(back.at < 0 ? state.tabs.length : back.at, 0, ...back.tabs);
-      show(back.tabs[0]!.id);
+      // As in the program: undo puts a Space back where it was, in the background if nobody was in it. Picked from the list, it is shown.
+      if (back.space?.active) actives.set(back.space.it.id, back.space.active);
+      if (!back.space || c.closed || back.space.shown) show(back.space?.active ?? back.tabs[0]!.id);
       return all();
     }
     case "duplicate": {

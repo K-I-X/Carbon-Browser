@@ -1,5 +1,8 @@
 //! An address the way it may be shown: short, and never looking like another one.
-use crate::{api::address::Shown, text::fold};
+use crate::{
+    api::{address::Shown, tabs::Security},
+    text::fold,
+};
 use icu_properties::{
     CodePointMapData,
     props::{GeneralCategory, Script},
@@ -40,6 +43,23 @@ pub fn show(url: &str) -> Shown {
             host: show_host(host) + &parsed.port().map(|p| format!(":{p}")).unwrap_or_default(),
             after: rest(),
         },
+    }
+}
+
+/// What can be said about the connection of a page. `state` is the engine's word for it (`securityState` of DevTools), empty
+/// as long as it hasn't said anything.
+pub fn security(url: &str, state: &str) -> Security {
+    let url = url.strip_prefix("view-source:").unwrap_or(url);
+    let starts = |scheme: &str| url.starts_with(scheme);
+    match state {
+        // A file with the name of a server (`file://server/…`) came over the network.
+        _ if starts("vanta:") || starts("file:///") => Security::Local,
+        _ if !(starts("http:") || starts("https:")) => Security::Unknown,
+        "" | "unknown" => Security::Unknown,
+        // The last word may still be about the page before.
+        "secure" if starts("https:") => Security::Secure,
+        "insecure-broken" => Security::Broken,
+        _ => Security::NotSecure,
     }
 }
 
@@ -254,6 +274,28 @@ mod tests {
         assert!(search_page("https://search/").is_none() && !is_drawn("https://search/"));
     }
 
+
+    #[test]
+    fn nothing_is_said_about_a_connection_nobody_knows() {
+        for (url, state, is) in [
+            ("https://a.example/", "secure", Security::Secure),
+            ("https://a.example/", "insecure-broken", Security::Broken),
+            ("http://a.example/", "neutral", Security::NotSecure),
+            ("http://a.example/", "secure", Security::NotSecure),
+            ("view-source:https://a.example/", "secure", Security::Secure),
+            ("file:///C:/a.html", "neutral", Security::Local),
+            ("vanta://settings/tabs", "", Security::Local),
+            // It hasn't arrived.
+            ("https://a.example/", "", Security::Unknown),
+            // A website can make each of these and write into it what it likes.
+            ("about:blank", "neutral", Security::Unknown),
+            ("blob:https://evil.example/1b2c", "secure", Security::Unknown),
+            ("data:text/html,hi", "neutral", Security::Unknown),
+            ("file://server/a.html", "neutral", Security::Unknown),
+        ] {
+            assert_eq!(security(url, state), is, "{url} {state}");
+        }
+    }
 
     fn shown(url: &str) -> [String; 3] {
         let Shown { before, host, after } = show(url);

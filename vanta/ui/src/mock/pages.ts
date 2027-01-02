@@ -65,7 +65,7 @@ export function lay(report: LayoutReport) {
     if (!small) size.splice(0, 2, rect.w, rect.h);
     Object.assign(box.style, { display: "block", transform: `translate(${rect.x}px, ${rect.y}px)`, width: `${rect.w}px`, height: `${rect.h}px`, borderRadius: `${radius}px`, opacity: `${opacity}`, zIndex: `${z}` });
     box.className = tab.life;
-    Object.assign(page.style, { width: `${size[0]}px`, height: `${size[1]}px`, transform: small ? `scale(${rect.w / size[0]})` : "" });
+    Object.assign(page.style, { width: `${size[0]}px`, height: `${size[1]}px`, transform: small ? `scale(${Math.max(rect.w / size[0], rect.h / size[1])})` : "" });
   };
   report.panes.forEach((p) => put(p, 1, false));
   report.previews?.forEach((p, i) => put(p, 2 + i, true));

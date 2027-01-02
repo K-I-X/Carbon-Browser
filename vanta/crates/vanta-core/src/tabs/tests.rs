@@ -3,7 +3,7 @@ use crate::{
     api::{
         Id,
         spaces::{Space, SpacesCmd},
-        tabs::{ClosedKind, Folder, Life, Place, Split, SplitShape, Tab, TabsCmd},
+        tabs::{ClosedKind, Folder, Life, Place, Security, Split, SplitShape, Tab, TabsCmd, Trouble},
     },
     settings::Settings,
 };
@@ -534,6 +534,60 @@ fn going_somewhere_is_read_as_typed() {
     assert!(refused.unwrap_err().contains("doesn't run code"));
     let done = d.run(TabsCmd::Open { url: Some("localhost:3000".into()), background: false, place: None });
     assert!(done.changes.guessed.is_empty());
+}
+
+#[test]
+fn a_tab_says_nothing_about_a_page_that_hasnt_arrived() {
+    let mut d = Desk::new();
+    let a = d.open("a.com");
+    assert_eq!(d.book.tab(&a).unwrap().security, Security::Unknown);
+    d.book.update(&a, d.now, |t| (t.security, t.life) = (Security::Secure, Life::Unloaded));
+    d.open("b.com");
+    d.run(TabsCmd::Navigate { tab: a.clone(), url: "http://c.com".into() });
+    assert_eq!(d.book.tab(&a).unwrap().security, Security::Unknown, "what was known is about another page");
+    // As the program opens what a page asks for.
+    let what = Open { url: "about:blank".into(), opener: Some(a), background: false, place: None };
+    let n = id(d.with(|b, ask| b.open(&what, ask)).unwrap());
+    let tab = d.book.tab(&n).unwrap();
+    assert_eq!((tab.url.as_str(), tab.title.as_str(), tab.security), ("about:blank", "about:blank", Security::Unknown));
+    d.run(TabsCmd::Navigate { tab: n.clone(), url: "vanta://settings".into() });
+    assert_eq!(d.book.tab(&n).unwrap().security, Security::Local);
+}
+
+#[test]
+fn after_crashes_in_a_row_pages_wait_until_they_are_asked_for() {
+    let mut d = Desk::new();
+    let (a, b) = (d.open("a.com"), d.open("b.com"));
+    let mut saved = Saved { windows: d.book.windows().to_vec(), spaces: d.book.spaces().to_vec(), ..Saved::default() };
+    saved.tabs = d.book.tabs().map(kept).collect();
+    d.book = Book::restore(saved, d.now);
+    let life = |d: &Desk, tab: &Id| d.book.tab(tab).map(|t| (t.life, t.trouble)).unwrap();
+    d.book.hold(d.now);
+    assert!(d.book.begin(d.now).pages.is_empty());
+    assert_eq!(life(&d, &b), (Life::Unloaded, Some(Trouble::Crashed)));
+    let done = d.run(TabsCmd::Activate { tab: a.clone() });
+    assert_eq!(done.changes.pages, [(a.clone(), PageDo::Load("https://a.com/".into()))], "the others load as ever");
+    assert!(d.run(TabsCmd::Activate { tab: b.clone() }).changes.pages.is_empty());
+    let done = d.run(TabsCmd::Reload { tab: b.clone(), hard: false });
+    assert_eq!(done.changes.pages, [(b.clone(), PageDo::Load("https://b.com/".into()))]);
+    assert_eq!(life(&d, &b), (Life::Awake, None));
+}
+
+#[test]
+fn a_space_that_can_come_back_keeps_its_sign_ins() {
+    let mut d = Desk::new();
+    d.open("a.com");
+    let save = SpacesCmd::Save { space: Space { name: "Bank".into(), isolated: true, ..Space::default() } };
+    let bank = id(d.with(|b, ask| b.apply_spaces(&save, ask)).unwrap());
+    d.space("Work");
+    assert_eq!(d.book.apart(), HashSet::from([&bank]));
+    d.with(|b, ask| b.apply_spaces(&SpacesCmd::Remove { space: bank.clone() }, ask)).unwrap();
+    assert_eq!(d.book.apart(), HashSet::from([&bank]), "it can be undone");
+    for n in 0..50 {
+        let t = d.open(&format!("{n}.com"));
+        d.close(&[&t]);
+    }
+    assert!(d.book.apart().is_empty(), "it has left the list of what was closed");
 }
 
 #[test]

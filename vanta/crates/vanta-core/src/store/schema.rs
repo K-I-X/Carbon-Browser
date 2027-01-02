@@ -78,16 +78,17 @@ pub(super) fn ready(path: &Path) -> Result<(Db, Opened), Error> {
         change.pragma_update(None, "user_version", n + 1)?;
         change.commit()?;
     }
-    let crashed = db.query_row("SELECT value FROM about WHERE key = 'running'", [], |r| r.get(0)).unwrap_or(false);
-    if crashed {
+    // How many runs in a row didn't end properly, the last one included.
+    let crashes: u32 = db.query_row("SELECT value FROM about WHERE key = 'running'", [], |r| r.get(0)).unwrap_or(0);
+    if crashes > 0 {
         // Only then, because it reads the whole file.
         let found: String = db.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
         if found != "ok" {
             return Err(Error::new(Kind::Damaged, found));
         }
     }
-    mark(&db, true)?;
-    Ok((db, Opened { trouble: None, crashed, first: version == 0 }))
+    mark(&db, crashes.saturating_add(1))?;
+    Ok((db, Opened { trouble: None, crashed: crashes > 0, crashes, first: version == 0 }))
 }
 
 pub(super) fn prepare(db: &Db) -> Result<(), Error> {
@@ -97,8 +98,8 @@ pub(super) fn prepare(db: &Db) -> Result<(), Error> {
     Ok(())
 }
 
-/// Notes that VANTA runs or has ended.
-pub(super) fn mark(db: &Db, running: bool) -> Result<(), Error> {
+/// Notes that VANTA runs, for the which time in a row without a proper end, or 0 when it has ended.
+pub(super) fn mark(db: &Db, running: u32) -> Result<(), Error> {
     db.execute("INSERT OR REPLACE INTO about VALUES ('running', ?)", [running])?;
     Ok(())
 }

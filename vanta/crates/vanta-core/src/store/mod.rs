@@ -34,6 +34,8 @@ pub struct Opened {
     pub trouble: Option<String>,
     /// VANTA didn't end properly the last time.
     pub crashed: bool,
+    /// How many times in a row it didn't.
+    pub crashes: u32,
     /// There was no data yet.
     pub first: bool,
 }
@@ -119,7 +121,7 @@ fn work_off(db: Db, inbox: &Receiver<Message>) {
             Message::Close(done) => {
                 if let Some(db) = db.take() {
                     // When this fails, the next start takes it for a crash and looks the file over, which is right.
-                    if !damaged && schema::mark(&db, false).is_ok() {
+                    if !damaged && schema::mark(&db, 0).is_ok() {
                         _ = favicons::sweep(&db);
                     }
                     // Closing moves the write-ahead log into the file.

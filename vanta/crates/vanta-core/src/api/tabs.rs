@@ -24,6 +24,9 @@ pub enum Security {
     /// One of VANTA's own pages, or a file on this computer.
     #[default]
     Local,
+    /// Nothing can be said: the page hasn't arrived yet, or it came from no server, as what a website puts into an empty
+    /// page (`about:blank`) or makes itself (`blob:`, `data:`).
+    Unknown,
     Secure,
     NotSecure,
     /// The certificate has a problem.

@@ -4,7 +4,7 @@ use super::{
     book::{Book, State},
 };
 use crate::{
-    address::is_drawn,
+    address::{is_drawn, security},
     api::{
         Id,
         spaces::Space,
@@ -120,6 +120,8 @@ pub(super) fn kept(tab: &Tab) -> Tab {
         microphone: false,
         trouble: None,
         stage: None,
+        // That is found out again with every load.
+        security: security(&tab.url, ""),
         ..tab.clone()
     }
 }
