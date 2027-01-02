@@ -4,7 +4,7 @@ use crate::{
     fetch::{self, run},
     list::{Collected, Recipe, Work},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
     collections::{BTreeMap, HashMap},
@@ -65,8 +65,8 @@ const KINDS: &[(&str, &str, &str, &str, f64)] = &[
 const WORSHIP: [(&str, &str, &str); 3] = [("muslim", "mosque", "مسجد"), ("christian", "church", "كنيسة"), ("hindu", "temple", "معبد")];
 
 /// The parts of a town, from OpenStreetMap's own borders and points.
-#[derive(Default)]
-struct Areas {
+#[derive(Default, Serialize, Deserialize)]
+pub struct Areas {
     /// English and Arabic name, the border, and its size.
     borders: Vec<(Named, Border, f64)>,
     governorates: Vec<(Named, Border, f64)>,
@@ -91,7 +91,9 @@ pub fn collect(recipe: &Recipe, osm: &Osm, mark: &str, work: &Work) -> Result<Op
         _ = std::fs::remove_file(file);
     }
     let things: Vec<Value> = text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
-    let documents = read(recipe, &osm.country, &things, work.now);
+    let areas = Areas::read(&things);
+    std::fs::write(work.folder.join("areas.json"), serde_json::to_vec(&areas).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let documents = read(recipe, &osm.country, &things, &areas, work.now);
     if documents.len() < 1000 {
         return Err(format!("Only {} places came out of {} things, so something is wrong", documents.len(), things.len()));
     }
@@ -109,10 +111,9 @@ pub fn collect(recipe: &Recipe, osm: &Osm, mark: &str, work: &Work) -> Result<Op
     Ok(Some(Collected { documents, mark: changed, left: None }))
 }
 
-fn read(recipe: &Recipe, country: &str, things: &[Value], now: Millis) -> Vec<Document> {
-    let areas = Areas::read(things);
-    let mut out: Vec<Document> = things.iter().filter_map(|t| place(recipe, country, t, &areas, now)).collect();
-    out.extend(streets(recipe, country, things, &areas, now));
+fn read(recipe: &Recipe, country: &str, things: &[Value], areas: &Areas, now: Millis) -> Vec<Document> {
+    let mut out: Vec<Document> = things.iter().filter_map(|t| place(recipe, country, t, areas, now)).collect();
+    out.extend(streets(recipe, country, things, areas, now));
     // A shop is often there twice, as a point and as the outline of its house.
     let mut had: HashMap<(String, String), Vec<[f64; 2]>> = HashMap::new();
     out.sort_by_key(|d| std::cmp::Reverse(d.text.len() + d.website.len() + d.names.len()));
@@ -174,7 +175,7 @@ fn each_point(value: &Value, give: &mut impl FnMut([f64; 2])) {
     }
 }
 
-fn metres(a: [f64; 2], b: [f64; 2]) -> f64 {
+pub fn metres(a: [f64; 2], b: [f64; 2]) -> f64 {
     let x = (a[0] - b[0]) * 111_320.0 * a[1].to_radians().cos();
     let y = (a[1] - b[1]) * 110_570.0;
     x.hypot(y)
@@ -213,6 +214,12 @@ fn known((english, arabic): Named) -> Named {
 }
 
 impl Areas {
+    /// As the last look at OpenStreetMap left them, for other collections of places.
+    pub fn load(folder: &Path) -> Result<Areas, String> {
+        let file = folder.join("areas.json");
+        serde_json::from_slice(&std::fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?).map_err(|e| e.to_string())
+    }
+
     fn read(things: &[Value]) -> Areas {
         let mut areas = Areas::default();
         for thing in things {
@@ -233,7 +240,7 @@ impl Areas {
     }
 
     /// The area a point lies in and its governorate, each in both languages, as far as known.
-    fn of(&self, at: [f64; 2]) -> (Named, Named) {
+    pub fn of(&self, at: [f64; 2]) -> (Named, Named) {
         let within = |list: &[(Named, Border, f64)]| list.iter().find(|(_, border, _)| inside(border, at)).map(|(name, ..)| name.clone());
         let near = || self.points.iter().map(|(name, p)| (name, metres(*p, at))).filter(|(_, m)| *m < 2500.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(name, _)| name.clone());
         (within(&self.borders).or_else(near).unwrap_or_default(), within(&self.governorates).unwrap_or_default())
@@ -428,7 +435,7 @@ mod tests {
             street("w2", 48.061),
             json!({"id": "w3", "geometry": {"type": "LineString", "coordinates": [[48.06, 29.33], [48.061, 29.33]]}, "properties": {"highway": "residential", "name": "شارع 5", "name:en": "Street 5"}}),
         ];
-        let found = read(&recipe, "KW", &things, 9.0);
+        let found = read(&recipe, "KW", &things, &Areas::read(&things), 9.0);
         let at = |url: &str| found.iter().find(|d| d.url.ends_with(url)).unwrap();
         assert_eq!(found.len(), 4, "{:?}", found.iter().map(|d| &d.title).collect::<Vec<_>>());
         let pharmacy = at("node/7");

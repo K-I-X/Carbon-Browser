@@ -3,7 +3,7 @@
 use crate::{
     commons, git, keep,
     list::{self, Collected, From, Last, Recipe, State, Work},
-    osm, visited, wiki, wikidata,
+    osm, overture, visited, wiki, wikidata,
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -87,14 +87,15 @@ fn collect(recipe: &Recipe, mark: &str, part: &Path, work: &Work) -> Result<Opti
         From::Wiki(wiki) => wiki::collect(recipe, wiki, load(part)?, work).map(Some),
         From::Osm(osm) => osm::collect(recipe, osm, mark, work),
         From::Wikidata(wikidata) => wikidata::collect(recipe, wikidata, work).map(Some),
-        From::Commons(commons) => {
-            let mut articles = vec![];
-            for id in &commons.of {
-                articles.extend(load(&part.with_file_name(format!("{id}.jsonl")))?);
-            }
-            commons::collect(recipe, commons, load(part)?, &articles, work).map(Some)
-        }
+        From::Overture(overture) => overture::collect(recipe, overture, mark, &others(part, &overture.besides)?, work),
+        From::Commons(commons) => commons::collect(recipe, commons, load(part)?, &others(part, &commons.of)?, work).map(Some),
     }
+}
+
+/// What other collections, which stand above in the list, have found.
+fn others(part: &Path, ids: &[String]) -> Result<Vec<Document>, String> {
+    let all: Result<Vec<Vec<Document>>, String> = ids.iter().map(|id| load(&part.with_file_name(format!("{id}.jsonl")))).collect();
+    Ok(all?.concat())
 }
 
 /// A number for a text, the same in every run.

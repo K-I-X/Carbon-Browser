@@ -102,6 +102,10 @@ pub fn refuse(document: &mut Document) -> Option<&'static str> {
             return Some("there is nothing on it");
         }
     }
+    // Kuwait's government wants nothing of its pages copied. A name is no text; what describes a site comes from Wikidata.
+    if document.collection == "visited" && page_key(&document.url).split('/').next().is_some_and(|h| h.ends_with(".gov.kw")) {
+        document.text.clear();
+    }
     if has(&named, &GROWN_UP_WORDS) {
         document.adult = Some(true);
     }
@@ -132,6 +136,10 @@ mod tests {
             ("بيت التمويل الكويتي", "بنك إسلامي", None),
         ] {
             assert_eq!(refuse(&mut front(title, text)), why, "{title}");
+        }
+        for (url, collection, text) in [("https://www.moi.gov.kw/main/", "visited", ""), ("https://www.moi.gov.kw/main/", "websites", "What we do."), ("https://notgov.kw/", "visited", "What we do.")] {
+            let mut page = Document { url: url.into(), collection: collection.into(), ..front("MOI", "What we do.") };
+            assert_eq!((refuse(&mut page), page.text.as_str()), (None, text), "{url}");
         }
         // An article about it is an article, but not for everyone.
         let mut article = Document { title: "Human sexuality".into(), url: "https://en.wikipedia.org/wiki/Human_sexuality".into(), adult: Some(false), ..Default::default() };

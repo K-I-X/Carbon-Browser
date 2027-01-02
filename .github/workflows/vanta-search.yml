@@ -62,9 +62,9 @@ jobs:
           workspaces: vanta
       - name: Build
         run: cargo build --release -p vanta-index
-      # osmium cuts Kuwait out of OpenStreetMap's files; the others are for the map.
+      # osmium cuts Kuwait out of OpenStreetMap's files; Overture's tool fetches more places; the others are for the map.
       - name: Tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends osmium-tool gdal-bin tippecanoe >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends osmium-tool gdal-bin tippecanoe >/dev/null && pipx install --quiet overturemaps==2.2.1
       # What the last run found. Without it everything is fetched anew.
       - uses: actions/cache/restore@v4
         with:
