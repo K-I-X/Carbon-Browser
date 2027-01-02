@@ -17,7 +17,7 @@ assert.match(all, /<script type="module" blocking="render"/);
 const source = (id, name, own) => ({ id, name, own, kinds: ["web"], on: true, sees: "", credit: "", link: "", needs: null, holds: null, filters: [] });
 const found = (url, title, snippet, source) => ({ url, shown: { before: "", host: url.startsWith("http") ? new URL(url).host : "odd.example", after: "" }, title: [{ text: title, hit: false }], snippet: [{ text: snippet, hit: false }], date: null, language: null, sources: [source], visited: false, moved: false, picture: null, length: null, place: null, offer: null });
 const HOSTILE = `</script><img src=x onerror="document.title='taken'">`;
-const results = (search, items, done) => ({ search, spelling: null, corrected: false, items, more: false, done, notes: [], answers: [], cards: [], about: null, groups: [], questions: [], related: [], personal: [], sources: [{ source: "own", ms: 8, count: 1, trouble: null }, { source: "far", ms: done ? 300 : null, count: done ? 1 : 0, trouble: null }] });
+const results = (search, items, done) => ({ search, spelling: null, corrected: false, items, more: false, done, notes: [{ kind: "cut", what: "word", count: 0 }, { kind: "shown", what: "sample.example", count: 0 }, { kind: "of-a-later-version", what: "x", count: 1 }], answers: [], cards: [], about: null, groups: [], questions: [], related: [], personal: [], sources: [{ source: "own", ms: 8, count: 1, trouble: null }, { source: "far", ms: done ? 300 : null, count: done ? 1 : 0, trouble: null }] });
 const own = [found("https://sample.example/a", HOSTILE, "Made up. ".repeat(20), "own"), found("javascript:document.title='taken'", "A link that isn't one", "", "own"), ...Array.from({ length: 8 }, (_, i) => found(`https://sample.example/${i}`, `Sample ${i}`, "Made up. ".repeat(20), "own"))];
 const place = { ...found("https://sample.example/place", "A place", "", "own"), place: { latitude: 29.37, longitude: 47.98, address: "1 Sample Street", kind: "", phone: "", hours: "" } };
 const heads = { "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" };
@@ -57,6 +57,14 @@ page.on("pageerror", (e) => errors.push(e.message));
 // A refused style, picture or script is an error on the console.
 page.on("console", (m) => m.type() === "error" && !/favicon/.test(m.location().url) && errors.push(m.text()));
 await page.goto(`${at}?q=sample`);
+// The line under the field is there only while something lies beneath it, and no note is an empty line.
+const line = () => page.evaluate(() => getComputedStyle(document.querySelector(".s-head"), "::after").opacity);
+await page.locator(".s-found").first().waitFor();
+assert.equal(await line(), "0");
+await page.evaluate(() => scrollTo(0, 200));
+await until("the line", async () => (await line()) === "1");
+await page.evaluate(() => scrollTo(0, 0));
+assert.deepEqual((await page.locator(".s-note").allInnerTexts()).map((t) => t.replace(/\p{Cf}/gu, "")), ["A search has room for 40 words, so everything from word on was left out.", "You hid sample.example. You asked for it here, so it is shown this once."]);
 await until("the late answer came over http", async () => (await page.getByText("From far away").count()) === 1);
 assert.equal(await page.locator(".s-found h2").first().innerText(), HOSTILE, "text from outside stays text");
 assert.equal(await page.title(), "sample - VANTA Search");

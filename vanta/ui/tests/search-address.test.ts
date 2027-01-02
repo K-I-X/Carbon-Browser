@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { tail } from "../src/search/words.ts";
 import { blank, DAY, day, read, span, turned, write } from "../src/search/address.ts";
 import { late, settle } from "../src/search/settle.ts";
 
@@ -53,4 +54,11 @@ test("how many would stand higher", () => {
   assert.equal(late(list("abxy"), list("xaby")), 1);
   assert.equal(late(list("abxy"), list("xyab")), 2);
   assert.equal(late(list("ab"), list("abzz")), 0, "what isn't on the page isn't late");
+});
+
+test("a long path keeps the end that tells pages apart", () => {
+  assert.equal(tail("/docs/gap"), "/docs/gap");
+  assert.equal(tail("/en-US/docs/Web/CSS/Reference/Properties/gap"), "…/Reference/Properties/gap");
+  assert.equal(tail(`/a/${"x".repeat(60)}`), `…/${"x".repeat(60)}`);
+  assert.ok(tail("/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map/").length <= 29);
 });

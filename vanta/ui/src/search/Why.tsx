@@ -5,14 +5,14 @@ import type { Reason } from "../api/gen/Reason";
 import { call } from "../bridge";
 import { Answers, Choice, Field, Key, openDialog, tell, toast } from "../controls";
 import { Scale } from "../dial/Scale";
-import { boot, flag, say, search, writing } from "./state";
+import { alive, boot, flag, say, search, writing } from "./state";
 import { plain } from "./words";
 
 const Title = ({ found }: { found: Found }) => <p class="s-of"><b dir="auto">{plain(found.title)}</b><span dir="ltr">{found.shown.host}</span></p>;
 
 export function openWhy(found: Found) {
   const reasons = signal<Reason[] | string | null>(null);
-  call<Reason[], "search">("search", { cmd: "why", url: found.url }).then((list) => void (reasons.value = list), (error: Error) => void (reasons.value = error.message));
+  alive().then(() => call<Reason[], "search">("search", { cmd: "why", url: found.url })).then((list) => void (reasons.value = list), (error: Error) => void (reasons.value = error.message));
   const Reasons = () => {
     const list = reasons.value, words = say.value;
     if (!list) return <p role="status">{words.starting}</p>;

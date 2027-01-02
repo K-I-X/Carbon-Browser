@@ -8,7 +8,7 @@ import type { Move } from "../api/gen/Move";
 import { call } from "../bridge";
 import { Field, Key, MenuKey, Search, Switch, tell, toast } from "../controls";
 import { copy } from "./do";
-import { boot, go, results, say, search } from "./state";
+import { alive, boot, go, results, say, search } from "./state";
 import { plain } from "./words";
 
 /** Gives the person a text as a file of their own. */
@@ -97,6 +97,7 @@ function Editor({ done, change }: { done: () => void; change: (work: Promise<unk
       if (old) return;
       setChecked(now);
       if (now.faults.length || !results.value?.items.length) return;
+      await alive();
       const moved = await call<Move[], "search">("search", { cmd: "tryLens", text });
       if (!old) setMoves(moved);
     }, 200);

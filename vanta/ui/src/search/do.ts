@@ -4,7 +4,11 @@ import type { Found } from "../api/gen/Found";
 import { call } from "../bridge";
 import { tell, toast } from "../controls";
 import { chosen, isChosen, main, say } from "./state";
+import type { Part } from "./settings";
 import { plain } from "./words";
+
+/** The settings come when they are opened, so the results don't wait for them. */
+export const openSettings = (part?: Part) => tell(import("./settings").then((m) => m.openSettings(part)));
 
 /** As a click with Ctrl, so the engine does what it does with any link. */
 export function openBehind(url: string) {

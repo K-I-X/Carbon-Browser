@@ -4,10 +4,9 @@ import type { Found } from "../api/gen/Found";
 import { IconKey, Key, Tick } from "../controls";
 import { Mark } from "../dial/Mark";
 import { Icon } from "../icons/Icon";
-import { choose } from "./do";
+import { choose, openSettings } from "./do";
 import type { Spot, View } from "./map";
 import { linkProps, openResultMenu, Site, sourcesOf } from "./Result";
-import { openSettings } from "./settings";
 import { go, isChosen, MAP, say, sources, viewed, writing } from "./state";
 import { isArabic, plain } from "./words";
 

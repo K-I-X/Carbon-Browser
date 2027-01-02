@@ -3,10 +3,10 @@
 import { signal } from "@preact/signals";
 import { Field, Key, menuProps, openPopover, toast, type Items } from "../controls";
 import { Icon } from "../icons/Icon";
+import { openSettings } from "./do";
 import { day, FILTERS, KINDS, turned } from "./address";
 import { ago, boot, fixed, go, say, search, sources, to, wished, writing } from "./state";
 import { LANGUAGES, REGIONS } from "./regions";
-import { openSettings } from "./settings";
 import { roughly } from "./Places";
 import { apart, ltr } from "./words";
 

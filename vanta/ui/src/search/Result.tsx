@@ -11,7 +11,7 @@ import { resultMenu } from "./menu";
 import { Price } from "./Offer";
 import { at, flag, isChosen, say, search, sourceName, writing } from "./state";
 import { openWhy } from "./Why";
-import { plain } from "./words";
+import { plain, tail } from "./words";
 
 export const Marked = ({ of }: { of: Words[] }) => <>{of.map((w, i) => (w.hit ? <b key={i}>{w.text}</b> : w.text))}</>;
 
@@ -22,7 +22,7 @@ export function Site({ of, path = true }: { of: Shown; path?: boolean }) {
   return (
     <>
       <span class="s-host" dir="ltr" title={of.host.length > LONGEST ? of.host : undefined}>{of.before && <i>{of.before}</i>}{host.split(".").map((part, i) => <>{i > 0 && <>.<wbr /></>}{part}</>)}</span>
-      {path && of.after && <span class="s-path cut" dir="ltr">{of.after}</span>}
+      {path && of.after && <span class="s-path cut" dir="ltr" title={tail(of.after) === of.after ? undefined : of.after}>{tail(of.after)}</span>}
     </>
   );
 }

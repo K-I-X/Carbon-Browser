@@ -4,8 +4,8 @@ import type { Heard } from "../api/gen/Heard";
 import { Key } from "../controls";
 import { Icon } from "../icons/Icon";
 import { Scale } from "../dial/Scale";
+import { openSettings } from "./do";
 import { linkProps } from "./Result";
-import { openSettings } from "./settings";
 import { afresh, behind, boot, go, inOrder, noted, noteKey, results, ruled, say, search, sourceName, sources, to, trouble, writing } from "./state";
 import { filtered, unfiltered } from "./Filters";
 import { apart, ltr } from "./words";
@@ -44,7 +44,7 @@ export function Notes({ late = false }: { late?: boolean }) {
       {r.spelling && here("spelling") && (r.corrected ? (
         <p class="s-note s-spelling">{words.showing(apart(r.spelling))} <a class="link" href={to({ asTyped: true })}>{words.instead(apart(s.text))}</a></p>
       ) : <p class="s-note s-spelling"><a class="link" href={to({ text: r.spelling, asTyped: false })}>{words.meant(apart(r.spelling))}</a></p>)}
-      {r.notes.map((n) => here(noteKey(n)) && <p key={noteKey(n)} class="s-note">{words.note[n.kind]?.(apart(named(n.kind, n.what)), n.count)}</p>)}
+      {r.notes.map((n) => words.note[n.kind] && here(noteKey(n)) && <p key={noteKey(n)} class="s-note">{words.note[n.kind]!(apart(named(n.kind, n.what)), n.count)}</p>)}
       {s.plain ? !late && <p class="s-note">{words.rulesOff} <a class="link" href={to({ plain: false })}>{words.withRules}</a></p>
         : ruled(r) && here("rules") && <p class="s-note">{words.rulesOn} <a class="link" href={to({ plain: true })}>{words.without}</a> <button type="button" class="link" onClick={() => openSettings("sites")}>{words.yourSites}</button></p>}
     </>

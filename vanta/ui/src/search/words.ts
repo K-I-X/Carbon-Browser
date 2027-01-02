@@ -64,6 +64,7 @@ const en = {
   didNot: "didn't answer", waiting: "still being asked", foundHere: many("1 result", "# results"), none: "nothing",
   note: {
     plain: (w: string) => `${w} isn't a search sign VANTA knows, so it was taken as a word.`, undated: (_: string, n: number) => (n === 1 ? "1 page without a known date was left out." : `${n} pages without a known date were left out.`),
+    cut: (w: string) => `A search has room for 40 words, so everything from ${w} on was left out.`, shown: (w: string) => `You hid ${w}. You asked for it here, so it is shown this once.`,
     hidden: (_: string, n: number) => (n === 1 ? "1 result from a site you hid was left out." : `${n} results from sites you hid were left out.`),
     lens: (w: string, n: number) => (n === 1 ? `1 result was left out by the lens ${w}.` : `${n} results were left out by the lens ${w}.`),
     unsafe: (_: string, n: number) => (n === 1 ? "SafeSearch left out 1 result." : `SafeSearch left out ${n} results.`),
@@ -154,6 +155,7 @@ const ar: Said = {
   didNot: "لم يرد", waiting: "ما زال يُسأل", foundHere: counted("نتيجة واحدة", "نتيجتان", "# نتائج", "# نتيجة"), none: "لا شيء",
   note: {
     plain: (w) => `لا يعرف VANTA الرمز ${w} فعدّه كلمة.`, undated: (_, n) => counted("استُبعدت صفحة لا يُعرف تاريخها.", "استُبعدت صفحتان لا يُعرف تاريخهما.", "استُبعدت # صفحات لا يُعرف تاريخها.", "استُبعدت # صفحة لا يُعرف تاريخها.")(n),
+    cut: (w) => `يتسع البحث لأربعين كلمة، فتُرك كل شيء ابتداءً من ${w}.`, shown: (w) => `أخفيت ${w}، لكنك سألت عنه هنا، فيظهر هذه المرة.`,
     hidden: (_, n) => counted("استُبعدت نتيجة من موقع أخفيته.", "استُبعدت نتيجتان من مواقع أخفيتها.", "استُبعدت # نتائج من مواقع أخفيتها.", "استُبعدت # نتيجة من مواقع أخفيتها.")(n),
     lens: (w, n) => `${counted("نتيجة واحدة استبعدتها", "نتيجتان استبعدتهما", "# نتائج استبعدتها", "# نتيجة استبعدتها")(n)} العدسة ${w}.`,
     unsafe: (_, n) => counted("استبعد البحث الآمن نتيجة واحدة.", "استبعد البحث الآمن نتيجتين.", "استبعد البحث الآمن # نتائج.", "استبعد البحث الآمن # نتيجة.")(n),
@@ -250,4 +252,12 @@ export class Writing {
   }
 }
 
+/** The end of a path tells the pages of a site apart, so a long one loses what comes before. */
+export function tail(path: string, most = 27) {
+  if (path.length <= most) return path;
+  const parts = path.split("/");
+  let out = parts.pop()!;
+  while (parts.length > 1 && out.length + parts.at(-1)!.length + 3 <= most) out = `${parts.pop()}/${out}`;
+  return `…/${out}`;
+}
 export const plain = (words: Found["title"]) => words.map((w) => w.text).join("");

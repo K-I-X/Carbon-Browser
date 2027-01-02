@@ -120,10 +120,23 @@ export function take(next: Results, order = false) {
 /** The person asked for the order the newest answer has. */
 export const inOrder = () => results.value && take(results.value, true);
 
+let asked: Promise<void> | null = null;
 /** Asks, or asks again. The program goes on with this very search when it is already running it. */
 export function ask() {
   if (!search.value.text.trim()) return;
-  call<Results, "search">("search", { cmd: "run", search: search.value }).then((found) => take(found), (error: Error) => void (trouble.value = error.message));
+  asked = call<Results, "search">("search", { cmd: "run", search: search.value }).then((found) => take(found), (error: Error) => void (trouble.value = error.message));
+}
+/** The program can only say something about results it has found for this page itself. Those that came with the page or from the
+ * history are looked for again first, and stay where they are. */
+export async function alive() {
+  if (!asked) ask();
+  await asked;
+  if (trouble.value) throw new Error(trouble.value);
+  if (results.value?.done) return;
+  let stop = () => {};
+  // A source that never answers must not keep the person waiting: after this the program says what it knows.
+  await new Promise<void>((ready) => (setTimeout(ready, 5000), (stop = effect(() => void (results.value?.done && ready())))));
+  stop();
 }
 /** After the person changed a rule: what is there now may look different. */
 export function afresh() {

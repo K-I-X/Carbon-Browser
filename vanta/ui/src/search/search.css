@@ -30,8 +30,10 @@ body { min-height: 100vh; }
 /* ---------- the field ---------- */
 .s-head { position: sticky; inset-block-start: 0; z-index: 5; padding: 16px 0 12px; background: var(--page); }
 /* The hairline is there while something lies under the bar. */
-.s-head::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: var(--hair); animation: s-lie linear both; animation-timeline: scroll(root); animation-range: 0 60px; }
-@keyframes s-lie { from { opacity: 0; } }
+.s-head::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: var(--hair); animation: s-lie linear both; }
+/* Apart from the rule above, or the build makes one line of them that no browser understands. */
+@supports (animation-timeline: scroll(root)) { .s-head::after { opacity: 0; animation-timeline: scroll(root); animation-range: 0 60px; } }
+@keyframes s-lie { from { opacity: 0; } to { opacity: 1; } }
 .s-head > .s-row { grid-template-columns: var(--from) minmax(0, calc(var(--axis) + var(--main))) var(--gap) minmax(0, 1fr); align-items: center; }
 .s-mark { justify-self: end; margin-inline-end: 14px; display: grid; color: var(--point); border-radius: var(--r-key); padding: 5px; }
 .s-tools { grid-column: 4; display: flex; gap: 4px; justify-self: end; }
@@ -93,7 +95,8 @@ body { min-height: 100vh; }
 .s-status a { text-decoration: none; }
 .s-status a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--edge); }
 .s-note { font: var(--second); color: var(--ink2); margin-top: 4px; text-wrap: pretty; }
-.s-note .link { margin-inline-start: 2px; }
+.s-note .link { color: var(--ink); }
+.s-note .link:not(:first-child) { margin-inline-start: 2px; }
 .s-spelling { font: var(--read); color: var(--ink); margin: 8px 0 4px; }
 
 .s-list { display: grid; gap: 28px; }
@@ -493,6 +496,9 @@ body:has(.s-tray) .v-toasts { bottom: 90px; }
   .s-set [aria-selected="true"], .s-mark-on[data-on] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 @media print {
-  .s-head, .s-choices, .s-tray, .s-more, .s-axis > *, .s-pages, #layers { display: none !important; }
+  /* Ink on paper, whatever the theme. */
+  :root { --ink: #000 !important; --ink2: #444 !important; --hair: #bbb !important; --page: #fff !important; }
+  .s-head, .s-choices, .s-tray, .s-more, .s-axis > *, .s-pages, .s-elsewhere, .s-map, #layers { display: none !important; }
+  .s-side { margin-top: 32px; }
   .s-found { break-inside: avoid; }
 }

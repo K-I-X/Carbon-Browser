@@ -347,7 +347,7 @@ const asked = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("s
   await text.fill("! name: Old pictures\nhigher old-photos.example 9\nnever architecture.example\n");
   const moves = dialog.locator(".s-moves > ol").last().locator("li");
   await until("the effect is there", async () => /higher old-photos/.test(await moves.first().innerText()));
-  assert.match(await moves.last().innerText(), /water-tower[^]*Left out/);
+  assert.match(await moves.last().innerText(), /A water tower[^]*Left out/);
   const shown = (await moves.locator("b").allInnerTexts()).slice(0, -1);
   // Closing by accident loses nothing.
   await Promise.all([page.waitForEvent("load"), page.keyboard.press("Escape")]);
@@ -397,7 +397,7 @@ const asked = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("s
   assert.ok(!(await page.locator(".s-heard").innerText()).includes("Sample Atlas"));
   await page.goto(`${PAGE}?q=towers&state=managed`);
   await settings();
-  assert.ok(await dialog.getByText("Set by whoever manages this computer").count());
+  await dialog.getByText("Set by whoever manages this computer").first().waitFor();
   await page.context().close();
 }
 { // Arabic: the whole page turns, each piece of text keeps its own direction, and nothing sticks out at any width.

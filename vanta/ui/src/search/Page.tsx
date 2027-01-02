@@ -1,11 +1,11 @@
 import { call } from "../bridge";
 import { IconKey, MenuKey, tell, toast } from "../controls";
 import { Mark } from "../dial/Mark";
+import { openSettings } from "./do";
 import { Blocks } from "./Blocks";
 import { Field } from "./Field";
 import { Filters, Kinds } from "./Filters";
 import { Places } from "./Places";
-import { openSettings } from "./settings";
 import { boot, main, results, say, search, side, to, trouble, wide, writing } from "./state";
 import { Broken, End, Nothing, Notes, Status } from "./Status";
 import { Tray } from "./Tray";
@@ -61,7 +61,7 @@ export function Page() {
           <main aria-label={words.kind[kind]}>
             <div class="s-row s-top"><div class="s-says"><Status /><Notes /></div></div>
             {empty && <Nothing />}
-            {kind === "images" ? <Wall items={list()} /> : kind === "maps" ? <Places items={list()} /> : <Blocks of={main.value} />}
+            {kind === "images" ? <Wall items={list()} /> : kind === "maps" ? !empty && <Places items={list()} /> : <Blocks of={main.value} />}
             {r?.done && !empty && <Pages />}
             <End />
           </main>
