@@ -100,7 +100,7 @@ fn others(part: &Path, ids: &[String]) -> Result<Vec<Document>, String> {
 }
 
 /// A number for a text, the same in every run.
-fn vanta_hash(text: &str) -> i64 {
+pub fn vanta_hash(text: &str) -> i64 {
     text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)) as i64
 }
 
@@ -224,7 +224,7 @@ fn write(recipes: &[Recipe], parts: &Path, out: &Path, now: Millis) -> Result<()
         println!("  {collection}: {count} {what}{}{}", if titles.is_empty() { "" } else { ": " }, titles.join("; "));
     }
     index.finish(now).map_err(|e| e.0)?;
-    let megabytes = std::fs::metadata(&new).map_err(|e| e.to_string())?.len() >> 20;
+    let megabytes = std::fs::metadata(&new).map_err(|e| e.to_string())?.len() / 1_000_000;
     if megabytes > MOST_MEGABYTES {
         return Err(format!("The index would have {megabytes} MB, {MOST_MEGABYTES} are allowed. The last one stays."));
     }

@@ -85,7 +85,7 @@
    "from": {"wiki": {"host": "en.wikipedia.org", "views": "en", "other": "ar", "most": 50000, "also": [["KW", "deepcat:\"Kuwait\""]], "minutes": 15}}},
   {"id": "wikivoyage", "name": "Wikivoyage", "licence": "CC BY-SA 4.0", "credit": "Wikivoyage contributors", "link": "https://en.wikivoyage.org/wiki/Wikivoyage:Copyleft",
    "every": 30, "standing": 0.45, "letters": 900,
-   "from": {"wiki": {"host": "en.wikivoyage.org", "views": "en.voyage", "most": 8000, "minutes": 3}}},
+   "from": {"wiki": {"host": "en.wikivoyage.org", "views": "en.voy", "most": 8000, "minutes": 3}}},
   {"id": "pictures", "name": "Pictures from Wikimedia Commons", "licence": "each picture's own", "credit": "Each picture's author, by Wikimedia Commons", "link": "https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia",
    "every": 30, "standing": 0.4, "letters": 200,
    "from": {"commons": {"of": ["wikipedia-ar", "wikipedia-en", "wikivoyage"], "deeper": 4000, "minutes": 5}}},

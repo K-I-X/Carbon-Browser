@@ -11,6 +11,7 @@ use serde_json::Value;
 use std::{
     collections::{HashMap, HashSet},
     path::PathBuf,
+    sync::atomic::{AtomicUsize, Ordering::Relaxed},
     time::{Duration, Instant},
 };
 use vanta_core::api::{
@@ -23,7 +24,7 @@ use vanta_search::index::Document;
 pub struct Wiki {
     /// `en.wikipedia.org`
     pub host: String,
-    /// The wiki's name in the page views: `en`, `ar`, `en.voyage`.
+    /// The wiki's name in the page views: `en`, `ar`, `en.voy`.
     views: String,
     /// How many of the most read ones.
     most: usize,
@@ -38,7 +39,7 @@ pub struct Wiki {
 }
 
 /// Every wiki whose page views are kept when the lists are read, so they are read once for all.
-const VIEWS: [&str; 3] = ["en", "ar", "en.voyage"];
+const VIEWS: [&str; 3] = ["en", "ar", "en.voy"];
 /// Hours of the last month that stand for all of it, as day and hour: every weekday and every part of the day.
 const HOURS: [(i8, i8); 10] = [(2, 1), (5, 18), (8, 11), (11, 5), (14, 20), (17, 8), (20, 15), (23, 22), (25, 13), (27, 17)];
 /// After every answer of Wikimedia's. Twenty articles take them about two seconds, so this makes some 25 requests a minute of the 200
@@ -78,8 +79,10 @@ pub fn collect(recipe: &Recipe, wiki: &Wiki, old: Vec<Document>, work: &Work) ->
     }
     let mut due: Vec<&(String, f64)> =
         wanted.iter().filter(|(t, _)| !nothing.titles.contains(t) && pages.get(t).is_none_or(|p| work.now - p.seen > AGAIN * 86_400_000.0)).collect();
-    // New ones first, in the order they are read; then the ones read longest ago.
-    due.sort_by(|a, b| pages.get(&a.0).map_or(0.0, |p| p.seen).total_cmp(&pages.get(&b.0).map_or(0.0, |p| p.seen)));
+    // New ones first, Kuwait's before the others, in the order they are read; then the ones read longest ago.
+    let seen = |title: &String| pages.get(title).map_or(0.0, |p| p.seen);
+    due.sort_by(|(a, _), (b, _)| seen(a).total_cmp(&seen(b)).then(about.contains_key(b).cmp(&about.contains_key(a))));
+    let before = ASKED.load(Relaxed);
     let mut asked = 0;
     let mut trouble = None;
     for some in due.chunks(AT_ONCE) {
@@ -107,7 +110,7 @@ pub fn collect(recipe: &Recipe, wiki: &Wiki, old: Vec<Document>, work: &Work) ->
     }
     std::fs::write(&memory, serde_json::to_vec(&nothing).map_err(|e| e.to_string())?).map_err(|e| format!("{}: {e}", memory.display()))?;
     let left = due.len() - asked;
-    println!("  {} wanted, {asked} asked now, {} led to nothing of their own", wanted.len(), nothing.titles.len());
+    println!("  {} wanted, {asked} asked now in {} requests, {} led to nothing of their own", wanted.len(), ASKED.load(Relaxed) - before, nothing.titles.len());
     let wanted: HashMap<String, f64> = wanted.into_iter().collect();
     let mut documents: Vec<Document> = pages
         .into_iter()
@@ -171,7 +174,7 @@ fn count(hour: &[u8], views: &mut HashMap<&str, HashMap<String, f64>>) {
         let mut parts = line.split(|b| *b == b' ');
         let (Some(wiki), Some(title), Some(number)) = (parts.next(), parts.next(), parts.next()) else { continue };
         let Ok(wiki) = std::str::from_utf8(wiki) else { continue };
-        // `en.m` is the same wiki on a phone, `en.m.voyage` too.
+        // `en.m` is the same wiki on a phone, `en.m.voy` too.
         let wiki = match wiki.split_once(".m") {
             Some((language, rest)) if rest.is_empty() || rest.starts_with('.') => format!("{language}{rest}"),
             _ => wiki.to_string(),
@@ -191,13 +194,17 @@ fn is_article(title: &str) -> bool {
     !space && !title.contains(['#', '<', '>', '[', ']', '|', '{', '}']) && title.len() < 250 && !matches!(title, "-" | "Main_Page" | "الصفحة_الرئيسية" | "undefined" | "index.php")
 }
 
+/// Requests so far, for the log.
+static ASKED: AtomicUsize = AtomicUsize::new(0);
+
 /// Asks an API of Wikimedia's. It says when it is too busy; then it gets time, and after the third time we stop for today.
 pub fn api(host: &str, query: &str) -> Result<Value, String> {
     let url = format!("https://{host}/w/api.php?action=query&format=json&formatversion=2&maxlag=5&{query}");
     for wait in [10, 30, 0] {
+        ASKED.fetch_add(1, Relaxed);
         let answer: Value = serde_json::from_slice(&fetch::content(&url, fetch::USUAL, &[])?).map_err(|e| format!("{host}: {e}"))?;
         let Some(code) = answer["error"]["code"].as_str() else { return Ok(answer) };
-        if !matches!(code, "maxlag" | "ratelimited" | "readonly") || wait == 0 {
+        if !matches!(code, "maxlag" | "ratelimited" | "readonly" | "cirrussearch-too-busy-error") || wait == 0 {
             return Err(format!("{host}: {code}"));
         }
         std::thread::sleep(Duration::from_secs(wait));
@@ -345,10 +352,10 @@ mod tests {
     #[test]
     fn page_views_are_added_up_over_phones_and_without_what_is_no_article() {
         let mut views: HashMap<&str, HashMap<String, f64>> = VIEWS.iter().map(|w| (*w, HashMap::new())).collect();
-        count("en Kuwait_City 100 0\nen.m Kuwait_City 25 0\nen Talk:Kuwait 900 0\nen Avatar:_Fire_and_Ash 4 0\nar.m الكويت 9 0\nen.m.voyage Kuwait 16 0\nde Kuwait 5 0\nen Main_Page 9 0\nen \n\nar خاص:بحث 9 0".as_bytes(), &mut views);
+        count("en Kuwait_City 100 0\nen.m Kuwait_City 25 0\nen Talk:Kuwait 900 0\nen Avatar:_Fire_and_Ash 4 0\nar.m الكويت 9 0\nen.m.voy Kuwait 16 0\nde Kuwait 5 0\nen Main_Page 9 0\nen \n\nar خاص:بحث 9 0".as_bytes(), &mut views);
         assert_eq!(views["en"], HashMap::from([("Kuwait City".to_string(), 15.0), ("Avatar: Fire and Ash".into(), 2.0)]));
         assert_eq!(views["ar"], HashMap::from([("الكويت".to_string(), 3.0)]));
-        assert_eq!(views["en.voyage"], HashMap::from([("Kuwait".to_string(), 4.0)]));
+        assert_eq!(views["en.voy"], HashMap::from([("Kuwait".to_string(), 4.0)]));
         assert!(standing(0, 50_000) > 0.89 && standing(49_999, 50_000) > 0.4 && standing(10, 50_000) > standing(11, 50_000));
     }
 

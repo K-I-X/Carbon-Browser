@@ -41,10 +41,15 @@ const AT_ONCE: usize = 50;
 const ABOUT: &str = "prop=imageinfo&iiprop=url%7Csize%7Cmime%7Cextmetadata%7Ctimestamp&iiurlwidth=330&iiextmetadatalanguage=en\
     &iiextmetadatafilter=LicenseShortName%7CArtist%7CImageDescription%7CObjectName%7CDateTimeOriginal%7CRestrictions";
 
+/// Files and the small versions of them. Nothing else is shown as a picture of Commons'.
+const SERVERS: [&str; 2] = ["https://upload.wikimedia.org/", "https://thumb.wikimedia.org/"];
+
 /// Which articles a picture belongs to, and files that were asked for in vain.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Memory {
+    /// The rules `nothing` was judged by. With others it's judged anew.
+    rules: i64,
     /// File, and the addresses of its articles.
     files: BTreeMap<String, Vec<String>>,
     nothing: HashSet<String>,
@@ -67,6 +72,10 @@ pub fn collect(recipe: &Recipe, commons: &Commons, old: Vec<Document>, articles:
     }
     let file = work.folder.join(format!("{}.json", recipe.id));
     let mut memory: Memory = std::fs::read(&file).ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
+    let rules = crate::build::vanta_hash(include_str!("commons.rs"));
+    if memory.rules != rules {
+        (memory.rules, memory.nothing) = (rules, HashSet::new());
+    }
     let known: HashMap<&str, Article> = articles
         .iter()
         .map(|a| (a.url.as_str(), Article { title: a.title.clone(), names: a.names.clone(), region: a.region.clone(), standing: a.standing }))
@@ -198,8 +207,9 @@ fn read(recipe: &Recipe, page: &Value, now: Millis) -> Option<(String, Document)
         return None;
     }
     let (width, height) = (info["width"].as_u64()? as u32, info["height"].as_u64()? as u32);
-    let small = info["thumburl"].as_str().filter(|u| u.starts_with("https://upload.wikimedia.org/"))?;
-    let full = info["url"].as_str().filter(|u| u.starts_with("https://upload.wikimedia.org/"))?;
+    // Behind a `?` stands only who asked for the address.
+    let address = |field: &str| info[field].as_str().and_then(|u| u.split('?').next()).filter(|u| SERVERS.iter().any(|s| u.starts_with(s)));
+    let (small, full) = (address("thumburl")?, address("url")?);
     let video = info["mime"].as_str().unwrap_or_default().starts_with("video/") || info["duration"].as_f64().is_some_and(|d| d > 0.0) && full.ends_with(".webm") | full.ends_with(".ogv");
     if width.max(height) < 300 {
         return None;
@@ -268,11 +278,12 @@ mod tests {
     fn a_picture_needs_author_licence_and_size_and_gets_its_articles_names() {
         let recipe = crate::list::read().unwrap().into_iter().find(|r| r.id == "pictures").unwrap();
         let page = json!({"title": "File:Kuwait Towers.jpg", "imageinfo": [{"width": 3000, "height": 2000, "mime": "image/jpeg", "timestamp": "2026-12-01T00:00:00Z",
-            "thumburl": "https://upload.wikimedia.org/a/330px-K.jpg", "url": "https://upload.wikimedia.org/a/K.jpg", "descriptionurl": "https://commons.wikimedia.org/wiki/File:Kuwait_Towers.jpg",
+            "thumburl": "https://thumb.wikimedia.org/a/330px-K.jpg?utm_source=x", "url": "https://upload.wikimedia.org/a/K.jpg", "descriptionurl": "https://commons.wikimedia.org/wiki/File:Kuwait_Towers.jpg",
             "extmetadata": {"LicenseShortName": {"value": "CC BY-SA 4.0"}, "Artist": {"value": "<a href=\"//x\">Some &amp; One</a>"}, "ImageDescription": {"value": "<p>The towers\nat night</p>"}}}]});
         let (name, mut found) = read(&recipe, &page, 1.0).unwrap();
         let picture = found.picture.clone().unwrap();
         assert_eq!((name.as_str(), picture.author.as_str(), picture.licence.as_str(), picture.width), ("Kuwait Towers.jpg", "Some & One", "CC BY-SA 4.0", 3000));
+        assert_eq!(picture.small, "https://thumb.wikimedia.org/a/330px-K.jpg");
         assert_eq!((found.kind, found.title.as_str(), found.text.as_str()), (SearchKind::Images, "Kuwait Towers", "The towers at night"));
         let article = |title: &str, name: &str, standing| Article { title: title.into(), names: vec![name.into()], region: Some("KW".into()), standing };
         name_after(&mut found, vec![&article("Kuwait", "الكويت", 0.7), &article("Kuwait Towers", "أبراج الكويت", 0.5)]);

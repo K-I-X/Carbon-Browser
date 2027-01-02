@@ -1,7 +1,7 @@
 //! What stays out of the index, each by a rule one can read: private, adult, unsafe and worthless pages, and what somebody
 //! asked to have removed.
 use std::{collections::HashSet, sync::LazyLock};
-use vanta_core::address::page_key;
+use vanta_core::{address::page_key, api::search::SearchKind};
 use vanta_search::{
     index::Document,
     words::{self, Word},
@@ -11,10 +11,11 @@ use vanta_search::{
 /// every run applies it.
 pub const REMOVED: &str = include_str!("../removed.txt");
 
-/// A word in the site's name, title or description that makes the whole site one for adults only.
+/// A word in the site's name, title or description that makes the whole site one for adults only. An encyclopedia's article about
+/// it is only marked. `نيك` isn't here: it's also how the name Nick is written.
 const ADULT: &[&str] = &[
     "porn", "porno", "porns", "pornhub", "pornography", "xxx", "xvideos", "xnxx", "xhamster", "redtube", "youporn", "hentai", "milf", "camgirl", "camgirls", "chaturbate", "onlyfans", "brazzers", "rule34", "nhentai",
-    "stripchat", "escort", "escorts", "fetish", "bdsm", "nudes", "erotica", "سكس", "اباحي", "إباحي", "إباحية", "اباحية", "نيك", "xnx",
+    "stripchat", "escort", "escorts", "fetish", "bdsm", "nudes", "erotica", "سكس", "اباحي", "إباحي", "إباحية", "اباحية", "xnx",
 ];
 /// A word that only says that the page isn't for everyone. Kept out when SafeSearch is on, judged by the engine.
 const GROWN_UP: &[&str] = &["sex", "sexual", "sexuality", "nude", "nudity", "erotic", "orgasm", "masturbation", "penis", "vagina", "prostitution", "جنسي", "جنسية", "عري", "دعارة"];
@@ -85,7 +86,8 @@ pub fn refuse(document: &mut Document) -> Option<&'static str> {
         named.extend(words::split(name));
     }
     named.extend(words::split(&document.short));
-    if has(&named, &ADULT_WORDS) {
+    let adult = has(&named, &ADULT_WORDS);
+    if adult && (document.official || document.kind != SearchKind::Web) {
         return Some("adult");
     }
     if document.official {
@@ -103,7 +105,7 @@ pub fn refuse(document: &mut Document) -> Option<&'static str> {
             return Some("there is nothing on it");
         }
     }
-    if has(&named, &GROWN_UP_WORDS) {
+    if adult || has(&named, &GROWN_UP_WORDS) {
         document.adult = Some(true);
     }
     None
@@ -148,8 +150,15 @@ mod tests {
             assert_eq!(page.text, text, "{url}");
         }
         // An article about it is an article, but not for everyone.
-        let mut article = Document { title: "Human sexuality".into(), url: "https://en.wikipedia.org/wiki/Human_sexuality".into(), adult: Some(false), ..Default::default() };
-        assert_eq!((refuse(&mut article), article.adult), (None, Some(true)));
+        for (title, kind, why, adult) in [
+            ("Human sexuality", SearchKind::Web, None, true),
+            ("Pornography", SearchKind::Web, None, true),
+            ("Porn star on stage", SearchKind::Images, Some("adult"), false),
+            ("نيك جوناس", SearchKind::Web, None, false),
+        ] {
+            let mut article = Document { title: title.into(), kind, url: "https://en.wikipedia.org/wiki/X".into(), adult: Some(false), ..Default::default() };
+            assert_eq!((refuse(&mut article), article.adult), (why, Some(adult)), "{title}");
+        }
     }
 
     #[test]
