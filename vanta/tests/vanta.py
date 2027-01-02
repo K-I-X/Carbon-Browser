@@ -205,7 +205,7 @@ class Vanta:
         found = self.ui(
             f"(() => {{ const e = document.querySelector({json.dumps(selector)}); if (!e) return null;"
             "const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })()",
-            self.window(at)["id"],
+            self.window(at)["state"]["id"],
         )
         if not found:
             raise Failed(f"the interface has no {selector}")

@@ -1,6 +1,7 @@
 //! One web view in a window, without a window of its own: drawn through the compositor, given its mouse by hand.
 use crate::{com::*, exec, scene::{Edges, Layer}, wait};
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
+use serde_json::json;
 use std::cell::Cell;
 use webview2_com::{CoreWebView2EnvironmentOptions, Microsoft::Web::WebView2::Win32::*};
 use windows::Win32::Foundation::{HWND, POINT, RECT};
@@ -140,6 +141,12 @@ impl View {
         Ok(())
     }
 
+    /// The pointer is somewhere else now.
+    pub fn mouse_left(&self) -> Result<()> {
+        let none = COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS_NONE;
+        Ok(unsafe { self.composition.SendMouseInput(COREWEBVIEW2_MOUSE_EVENT_KIND_LEAVE, none, 0, POINT::default()) }?)
+    }
+
     pub fn focus(&self, reason: COREWEBVIEW2_MOVE_FOCUS_REASON) -> Result<()> {
         Ok(unsafe { self.controller.MoveFocus(reason) }?)
     }
@@ -153,12 +160,24 @@ impl View {
         text(|t| unsafe { self.core.Source(t) })
     }
 
-    /// Runs a script in the page and returns what it came to.
-    pub async fn eval(&self, script: &str) -> Result<serde_json::Value> {
-        let script = wide(script);
-        let core = self.core.clone();
-        let json = wait!(ExecuteScriptCompletedHandler, |done| core.ExecuteScript(script.ptr(), &done))?;
+    /// A command of the DevTools protocol.
+    pub async fn devtools(&self, method: &str, args: serde_json::Value) -> Result<serde_json::Value> {
+        let (core, method, args) = (self.core.clone(), wide(method), wide(args.to_string()));
+        let json = wait!(CallDevToolsProtocolMethodCompletedHandler, |done| {
+            core.CallDevToolsProtocolMethod(method.ptr(), args.ptr(), &done)
+        })?;
         Ok(serde_json::from_str(&json)?)
+    }
+
+    /// Runs a script in the page and returns what it came to. `ExecuteScript` would count as the person's own click and
+    /// let the page open pop-ups and play sound.
+    pub async fn eval(&self, script: &str) -> Result<serde_json::Value> {
+        let args = json!({ "expression": script, "returnByValue": true, "awaitPromise": true, "userGesture": false });
+        let mut answer = self.devtools("Runtime.evaluate", args).await?;
+        if let Some(error) = answer.get("exceptionDetails") {
+            bail!("the script failed: {}", error["exception"]["description"].as_str().unwrap_or("no reason given"));
+        }
+        Ok(answer["result"]["value"].take())
     }
 
     pub fn post(&self, json: &str) -> Result<()> {

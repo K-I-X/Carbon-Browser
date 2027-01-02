@@ -101,6 +101,10 @@ async fn handle(request: &Value) -> Result<Value> {
             let page = app().page(text("tab")).context("That tab has no page")?;
             page.view.eval(text("script")).await
         }
+        "devtools" => {
+            let page = app().page(text("tab")).context("That tab has no page")?;
+            page.view.devtools(text("method"), request["args"].clone()).await
+        }
         // The same commands the interface sends.
         "call" => {
             let window = window.context("No such window")?;

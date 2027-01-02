@@ -115,7 +115,7 @@ impl Input {
         }
         let before = self.hover.replace(target);
         if let Some(view) = before.and_then(|t| self.view(window, &t)) {
-            view.mouse(WM_MOUSELEAVE, 0, 0, AWAY)?;
+            view.mouse_left()?;
         }
         Ok(())
     }
@@ -172,7 +172,7 @@ impl Input {
             WM_CAPTURECHANGED => {
                 // Something else took the mouse in the middle of a press: a drag, or another window.
                 if let Some(view) = self.capture.take().and_then(|t| self.view(window, &t)) {
-                    view.mouse(WM_MOUSELEAVE, 0, 0, AWAY)?;
+                    view.mouse_left()?;
                 }
                 Ok(DONE)
             }

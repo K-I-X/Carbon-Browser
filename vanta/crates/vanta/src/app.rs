@@ -47,7 +47,7 @@ pub fn main() -> ExitCode {
 }
 
 impl App {
-    fn note(&self, text: String) { self.log.borrow_mut().push(text) }
+    pub fn note(&self, text: String) { self.log.borrow_mut().push(text) }
     pub fn engine(&self) -> Option<Engine> { self.engine.borrow().clone() }
     pub fn page(&self, tab: &str) -> Option<Rc<Page>> { self.page.borrow().clone().filter(|p| p.tab == tab) }
     pub fn active_page(&self, _: &Window) -> Option<Rc<Page>> { self.page.borrow().clone() }

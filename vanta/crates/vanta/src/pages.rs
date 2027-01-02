@@ -16,6 +16,7 @@ pub async fn open(tab: &str, window: &Rc<window::Window>, url: &str) -> Result<R
     view.scale(window.scale())?;
     let handle = window.handle;
     input::follow(&view, Target::Page(tab.into()), move || window::find(handle))?;
+    crate::on!(view.events, view.core, add_WindowCloseRequested, remove_WindowCloseRequested, WindowCloseRequestedEventHandler, |_| app().note("close requested".into()));
     view.navigate(url)?;
     Ok(Rc::new(Page { tab: tab.into(), view }))
 }
