@@ -351,6 +351,9 @@ fn hidden_sites_weights_and_lenses() {
     assert_eq!(moves.len(), last.items.len());
     assert!(moves[0].url.contains("good.example") && moves[0].to == Some(1) && moves[0].from > 1, "{moves:?}");
     assert_eq!(moves.iter().find(|m| m.url.contains("wiki")).unwrap().to, None);
+    let strong = Lens::read("! name: Strong\nhigher bad.example 10").unwrap();
+    let (told, _running) = run(&engine, asked("otters"), You { rules: Rules::new(&[], &hidden, Some(strong)), ..Default::default() });
+    assert!(!urls(told.last().unwrap()).iter().any(|u| u.contains("bad.")), "the person's never wins over every lens");
     let you = You { rules: Rules::new(&[], &[], Some(lens)), ..Default::default() };
     let (told, running) = run(&engine, Search { lens: Some("mine".into()), ..asked("otters") }, you);
     let last = told.last().unwrap();

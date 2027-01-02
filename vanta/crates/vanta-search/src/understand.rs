@@ -561,7 +561,7 @@ const CUES: &[(Want, &str)] = &[
     (Want::Fact, "~who is|~who was|~who|~when|~when is|~when did|~where is|~how many|~how much|~how old|~how tall|~how far|capital of|population|~من هو|~من هي|~متي|~كم|~اين|~وين|عاصمه|عدد سكان"),
     (Want::Near, "~near me|~nearby|~close to me|~around me|~near|~closest|~nearest|~قريب مني|~قريبه مني|~بالقرب مني|~القريبه|~اقرب|~جنبي|~حولي الان|restaurants in|hotels in|cafes in|open now|مفتوح الان|مطاعم|صيدليه مناوبه"),
     (Want::News, "news|breaking|headlines|اخبار|خبر عاجل|عاجل"),
-    (Want::Fresh, "~latest|~today|~now|~this week|~this month|~this year|~newest|~recent|~currently|~tonight|~tomorrow|release date|score|live|نتيجه|~اليوم|~الان|~احدث|~اخر|~جديد|~الليله|~غدا|~باجر"),
+    (Want::Fresh, "~latest|~today|~now|~this week|~this month|~this year|~newest|~recent|~currently|~tonight|~tomorrow|release date|score|live|election|elections|standings|fixtures|نتيجه|نتائج|انتخابات|الانتخابات|~اليوم|~الان|~احدث|~اخر|~جديد|~الليله|~غدا|~باجر"),
     (Want::Pictures, "~images of|~pictures of|~photos of|~pics of|images|photos|wallpaper|wallpapers|logo|~صور|خلفيات|شعار"),
     (Want::Videos, "video|videos|trailer|watch|فيديو|فيديوهات|مقطع|اعلان فيلم"),
     (Want::Buy, "~buy|price|prices|cheap|cheapest|deal|deals|discount|for sale|~شراء|سعر|اسعار|ارخص|عروض|للبيع|خصم"),

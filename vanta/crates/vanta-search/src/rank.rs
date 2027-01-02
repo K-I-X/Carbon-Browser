@@ -537,12 +537,13 @@ mod tests {
     fn new_things_come_first_only_when_they_are_wanted() {
         let now = 1_767_225_600_000.0;
         let dated = |url: &'static str, days: f64, standing: f64| {
-            let (entry, text) = entry(&(url, "Election results", "The election results.", standing));
+            let (entry, text) = entry(&(url, "Election results and photosynthesis", "The election results. Photosynthesis.", standing));
             (Entry { date: Some(now - days * 86_400_000.0), ..entry }, text)
         };
         let pages = || vec![dated("https://old.example/x", 900.0, 0.6), dated("https://new.example/x", 1.0, 0.3)];
-        assert_eq!(with("latest election results", pages(), &Rules::default())[0], "https://new.example/x");
-        assert_eq!(with("election results", pages(), &Rules::default())[0], "https://old.example/x");
+        for (asked, first) in [("election results", "new"), ("latest photosynthesis", "new"), ("نتائج election", "new"), ("photosynthesis", "old")] {
+            assert!(with(asked, pages(), &Rules::default())[0].contains(first), "{asked}");
+        }
     }
 
     #[test]
