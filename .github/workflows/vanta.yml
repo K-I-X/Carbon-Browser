@@ -136,3 +136,44 @@ jobs:
       - run: python -m pip install --quiet pillow uiautomation
         timeout-minutes: 3
       - run: python tests/measure.py programs/qa/VANTA.exe programs/built/VANTA.exe
+  # Searches with the newest index that "VANTA Search" built. It tells what came and doesn't judge the order.
+  real-search:
+    name: Real searches
+    needs: program
+    if: ${{ !cancelled() && needs.program.result == 'success' }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: programs
+          path: vanta/programs
+      - name: The newest index
+        id: newest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/vanta-search.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
+          [ -z "$run" ] || there=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.name == "vanta-index" and (.expired | not)) | .id')
+          [ -z "$there" ] || echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.newest.outputs.run
+        with:
+          name: vanta-index
+          path: vanta/index
+          run-id: ${{ steps.newest.outputs.run }}
+          github-token: ${{ github.token }}
+      - run: python -m pip install --quiet pillow uiautomation
+        timeout-minutes: 3
+      - run: python tests/real_search.py programs/qa/VANTA.exe index
+      - name: Pictures
+        if: always()
+        timeout-minutes: 3
+        run: python tests/pictures.py
