@@ -680,10 +680,16 @@ impl Work {
     /// Puts what waited below what is there, in order.
     fn settle(&mut self, engine: &Engine) {
         let size = page_size(self.search.kind);
-        let most = if self.settled { size + LATE } else { size };
         let held = std::mem::take(&mut self.held);
-        let rest = self.place(held, most);
-        self.held = rest;
+        self.held = self.place(held, size);
+        if self.settled && self.shown.len() < size + LATE {
+            // The page was full before a source came. What it has is added below when it is as good as what is there.
+            let least = self.shown.iter().map(|i| i.score).fold(f64::INFINITY, f64::min);
+            let (late, held) = std::mem::take(&mut self.held).into_iter().partition(|i| i.score >= least && i.sources.iter().any(|s| s.1.is_some()));
+            self.held = held;
+            let rest = self.place(late, size + LATE);
+            self.held.extend(rest);
+        }
         self.settled = true;
         self.write();
         let page = self.search.page.max(1);
@@ -872,3 +878,6 @@ fn origin_of(reader: &Reader, query: &Query, search: &Search) -> Option<(f64, f6
         })
     })
 }
+
+#[cfg(test)]
+mod tests;

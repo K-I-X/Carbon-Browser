@@ -156,4 +156,4 @@ pub(crate) fn site_and_path(url: &str) -> (String, String) {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

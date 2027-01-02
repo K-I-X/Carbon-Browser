@@ -46,7 +46,7 @@ pub struct Item {
     pub score: f64,
     /// What a lens says about it.
     pub ruled: Option<Ruled>,
-    /// How much of what was asked it has, 0 to 1.
+    /// How much it has of the words that matter, 0 to 1.
     pub covers: f64,
 }
 
@@ -124,8 +124,9 @@ impl Item {
             // The index found it, so the words are there; only how well isn't known yet.
             there.iter_mut().for_each(|b| *b = b.max(0.75));
         }
-        self.covers = share(&there);
-        self.part(Factor::Words, self.covers * self.covers);
+        let strong: f64 = sought.strong().map(|(_, c)| c.weight).sum();
+        self.covers = if strong > 0.0 { sought.strong().map(|(n, c)| there[n] * c.weight).sum::<f64>() / strong } else { share(&there) };
+        self.part(Factor::Words, share(&there).powi(2));
         self.part(Factor::Title, named);
 
         let exact_name = self.names.iter().zip(&names).chain([(&self.title, &title)]).map(|(words, hits)| sameness(words, hits, sought)).fold(0.0, f64::max);
