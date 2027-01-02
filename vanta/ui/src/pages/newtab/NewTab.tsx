@@ -13,6 +13,7 @@ import { activeTab, settings, shown } from "../../state/store";
 import { glass, onWallpaper, Wallpaper } from "../../wallpaper";
 import { Board } from "./Board";
 import { places } from "./places";
+import { Stars, stars } from "./Stars";
 import { changing } from "./Change";
 import { optionsOf } from "./options";
 import "./newtab.css";
@@ -67,6 +68,7 @@ export function NewTab({ tab }: { tab: Tab }) {
     return () => seen.disconnect();
   }, []);
   const place = places(width, height, productive), front = activeTab.value?.id === tab.id;
+  const starred = stars().length, below = clock ? place.board : Math.round(height * 0.12) + 82;
   return (
     <div class="n-page" ref={box} data-changing={(front && changing.value) || undefined}>
       {width > 0 && <>
@@ -77,7 +79,8 @@ export function NewTab({ tab }: { tab: Tab }) {
           <div class="n-time" style={{ top: `${place.time}px`, "--figures": `300 ${place.figures}px/${place.figures}px var(--f)` }}><DialTime /></div>
         </>}
         <Glass top={clock ? place.field : Math.round(height * (productive ? 0.12 : 0.36))} width={place.wide} front={front} />
-        {productive && <Board top={clock ? place.board : Math.round(height * 0.12) + 82} />}
+        {productive && starred > 0 && <Stars top={below} />}
+        {productive && <Board top={below + (starred ? 82 : 0)} />}
         {!changing.value && <Key look="quiet" icon="edit" class="n-change" onClick={() => (changing.value = true)}>Change this page</Key>}
       </>}
     </div>

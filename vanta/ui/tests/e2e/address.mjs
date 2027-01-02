@@ -147,9 +147,14 @@ await page.close();
   await until("taken away", () => star.count());
   await page.getByRole("button", { name: "Undo" }).click();
   await until("and back", () => gone.count());
-  await page.evaluate(async () => (await import("/src/bridge.ts")).call("settings", { cmd: "set", key: "appearance.widgets", value: ["favourites tall"] }));
   await page.keyboard.press("Control+t");
-  await until("it stands on the new tab page", () => page.locator(".n-widget .n-row", { hasText: "Ten days" }).count());
+  const kept = page.getByRole("navigation", { name: "Favourites" }).getByRole("button", { name: /^Ten days/ });
+  await until("it stands on the new tab page", () => kept.count());
+  await kept.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Take the star away" }).click();
+  await until("and goes from there", async () => !(await kept.count()));
+  await page.getByRole("navigation", { name: "Favourites" }).getByRole("button", { name: /^OpenStreetMap/ }).click();
+  await until("a click goes there", () => page.evaluate(async () => (await import("/src/state/store.ts")).activeTab.value.url.includes("openstreetmap")));
   await page.close();
 }
 

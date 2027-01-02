@@ -102,7 +102,7 @@ export const layouts = (): Look[] => {
 const Dial = ({ y = 22 }: { y?: number }) => <path class="line" d={`M5 ${y + 12}Q42 ${y - 12} 79 ${y + 12}`} />;
 export const arrangements = (): Look[] => [
   { id: "minimal", name: "Minimal", about: "The clock, the search field and the wallpaper", values: { "appearance.newTab": "minimal" }, picture: <Mini><path class="tab" d="M34 9h16v4H34z" /><Dial y={24} /><path class="tab" d="M24 31h36v6H24z" /></Mini> },
-  { id: "productive", name: "Productive", about: "Smaller clock, with your widgets below", values: { "appearance.newTab": "productive" }, picture: <Mini><Dial y={14} /><path class="tab" d="M24 19h36v5H24zM14 29h17v14H14zM33 29h17v14H33zM52 29h17v14H52z" /></Mini> },
+  { id: "productive", name: "Productive", about: "Smaller clock, with your favourites and widgets below", values: { "appearance.newTab": "productive" }, picture: <Mini><Dial y={14} /><path class="tab" d="M24 19h36v5H24zM14 29h17v14H14zM33 29h17v14H33zM52 29h17v14H52z" /></Mini> },
 ];
 export const lives: readonly Look[] = ([["full", "Full", "Light follows the pointer, things have weight"], ["calm", "Calm", "It answers, without extras"], ["off", "Off", "Everything changes at once"]] as const)
   .map(([id, name, about]) => ({ id, name, about, values: { "appearance.life": id }, picture: null }));

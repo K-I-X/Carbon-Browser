@@ -30,9 +30,11 @@ on("bookmarks.changed", () => void read());
 const starOf = (tab?: Tab) => bookmarks.value.find((b) => b.url === tab?.url);
 /** A website, in a window that may leave something behind. */
 const can = (tab?: Tab): tab is Tab => !!tab && /^(https?|file):/.test(tab.url) && !win.value?.ghost;
-async function star(tab: Tab) {
+function star(tab: Tab) {
   const old = starOf(tab);
-  if (!old) return call("bookmarks", { cmd: "save", bookmark: { id: "", parent: "bar", title: tab.title || tab.url, url: tab.url, icon: tab.icon, tags: [], space: null, added: 0 } });
+  return old ? unstar(old) : call("bookmarks", { cmd: "save", bookmark: { id: "", parent: "bar", title: tab.title || tab.url, url: tab.url, icon: tab.icon, tags: [], space: null, added: 0 } });
+}
+export async function unstar(old: Bookmark) {
   const removed = await call<string, "bookmarks">("bookmarks", { cmd: "remove", ids: [old.id] });
   toast({ text: "Bookmark taken away", note: old.title, icon: "star", name: "star", action: { label: "Undo", run: () => tell(call("bookmarks", { cmd: "putBack", removed })) } });
 }

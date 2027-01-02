@@ -5,7 +5,6 @@ import type { ComponentChildren, FunctionComponent } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { ClosedItem } from "../../api/gen/ClosedItem";
 import { call } from "../../bridge";
-import { bookmarks, go } from "../../address";
 import { Icon, isIcon, SiteIcon, tell, type IconName } from "../../controls";
 import { spaces, tabs } from "../../state/store";
 import type { Size } from "./options.ts";
@@ -21,8 +20,8 @@ export interface Widget {
 export const widgets = signal<Widget[]>([]);
 export const addWidget = (widget: Widget) => void (widgets.value = [...widgets.value.filter((w) => w.id !== widget.id), widget]);
 
-const Row = ({ icon, words, note, onClick }: { icon: ComponentChildren; words: string; note?: string; onClick: (e: MouseEvent) => void }) => (
-  <button type="button" class="n-row" onClick={onClick} onAuxClick={(e) => e.button === 1 && onClick(e)}>{icon}<span class="cut" dir="auto">{words}</span>{note && <small>{note}</small>}</button>
+const Row = ({ icon, words, note, onClick }: { icon: ComponentChildren; words: string; note?: string; onClick: () => void }) => (
+  <button type="button" class="n-row" onClick={onClick}>{icon}<span class="cut" dir="auto">{words}</span>{note && <small>{note}</small>}</button>
 );
 
 const ago = new Intl.RelativeTimeFormat(undefined, { style: "narrow" });
@@ -48,11 +47,3 @@ function Spaces({ size }: { size: Size }) {
   })}</>;
 }
 addWidget({ id: "spaces", name: "Spaces", about: "Go to another Space", icon: "space", sizes: ["small", "tall"], body: Spaces });
-
-// shortcut: the pages in the bookmarks bar, without its folders; they come with the Browser Tools
-function Favourites({ size }: { size: Size }) {
-  const list = bookmarks.value.filter((b) => b.parent === "bar" && b.url);
-  if (!list.length) return <p class="n-none">Press the star in the address bar, and the page stands here.</p>;
-  return <>{list.slice(0, size === "tall" || size === "large" ? 9 : 4).map((b) => <Row key={b.id} icon={<SiteIcon src={b.icon} />} words={b.title || b.url!} onClick={(e) => void go(b.url!, e.ctrlKey || e.button === 1 ? "background" : "here")} />)}</>;
-}
-addWidget({ id: "favourites", name: "Favourites", about: "The pages you gave a star", icon: "star", sizes: ["small", "wide", "tall", "large"], body: Favourites });
