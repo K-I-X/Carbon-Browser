@@ -17,6 +17,12 @@ width: number, height: number,
  */
 panes: Array<Pane>, 
 /**
+ * Live previews, over the panes and under the interface: a tab's page keeps its own size and is drawn scaled down to
+ * the width of `rect`, cut at the bottom. The mouse there is always the interface's. Listing a tab here makes its page
+ * run, but never loads one that is unloaded: that shows its last picture, `https://vanta.ui/thumb/<tab>`.
+ */
+previews?: Array<Pane>, 
+/**
  * Parts of the interface lying over a page right now (a toast, a find bar, a hover card). The mouse goes to the
  * interface there and to the page everywhere else in a pane.
  */

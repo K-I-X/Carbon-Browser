@@ -33,6 +33,11 @@ pub struct LayoutReport {
     pub height: f64,
     /// Web pages, back to front. A tab that isn't listed is hidden.
     pub panes: Vec<Pane>,
+    /// Live previews, over the panes and under the interface: a tab's page keeps its own size and is drawn scaled down to
+    /// the width of `rect`, cut at the bottom. The mouse there is always the interface's. Listing a tab here makes its page
+    /// run, but never loads one that is unloaded: that shows its last picture, `https://vanta.ui/thumb/<tab>`.
+    #[ts(as = "Option<Vec<Pane>>", optional)]
+    pub previews: Vec<Pane>,
     /// Parts of the interface lying over a page right now (a toast, a find bar, a hover card). The mouse goes to the
     /// interface there and to the page everywhere else in a pane.
     pub over: Vec<Rect>,
