@@ -36,7 +36,8 @@ const WELL_KNOWN: f64 = 60.0;
 const ASK: &str = "https://qlever.cs.uni-freiburg.de/api/wikidata?query=";
 const PREFIXES: &str = "PREFIX wd: <http://www.wikidata.org/entity/> PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX wikibase: <http://wikiba.se/ontology#> \
     PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> PREFIX schema: <http://schema.org/> PREFIX skos: <http://www.w3.org/2004/02/skos/core#> ";
-const WORDS: &str = "OPTIONAL { ?item rdfs:label ?en FILTER(LANG(?en) = \"en\") } OPTIONAL { ?item rdfs:label ?ar FILTER(LANG(?ar) = \"ar\") } \
+/// A name that is the same in every language, like `YouTube`, often stands there only once, as `mul`.
+const WORDS: &str = "OPTIONAL { ?item rdfs:label ?own FILTER(LANG(?own) = \"en\") } OPTIONAL { ?item rdfs:label ?all FILTER(LANG(?all) = \"mul\") } BIND(COALESCE(?own, ?all) AS ?en) OPTIONAL { ?item rdfs:label ?ar FILTER(LANG(?ar) = \"ar\") } \
     OPTIONAL { ?item schema:description ?enText FILTER(LANG(?enText) = \"en\") } OPTIONAL { ?item schema:description ?arText FILTER(LANG(?arText) = \"ar\") }";
 
 pub const CODE: &str = include_str!("wikidata.rs");
@@ -53,7 +54,7 @@ pub fn collect(recipe: &Recipe, wikidata: &Wikidata, work: &Work) -> Result<Coll
         let fields = "?item ?site ?links ?code ?en ?ar ?enText ?arText";
         let many = format!("?item wdt:P856 ?site ; wikibase:sitelinks ?links . FILTER(?links >= {least})");
         let kuwait = "?item wdt:P17 wd:Q817 ; wdt:P856 ?site ; wikibase:sitelinks ?links .";
-        let other = |which: &str| format!("SELECT ?item ?name WHERE {{ {which} ?item skos:altLabel ?name . FILTER(LANG(?name) = \"en\" || LANG(?name) = \"ar\") }}");
+        let other = |which: &str| format!("SELECT ?item ?name WHERE {{ {which} ?item skos:altLabel ?name . FILTER(LANG(?name) = \"en\" || LANG(?name) = \"ar\" || LANG(?name) = \"mul\") }}");
         let mut rows = vec![];
         let mut names = vec![];
         for which in [kuwait, &many] {
@@ -105,8 +106,8 @@ fn standing(links: &str) -> f64 {
 }
 
 /// Pages on somebody else's site, which is never the thing's own front page.
-const HOSTS_OF_OTHERS: [&str; 14] = [
-    "facebook.com", "twitter.com", "x.com", "instagram.com", "youtube.com", "linkedin.com", "t.me", "tiktok.com", "web.archive.org", "archive.org", "sites.google.com", "play.google.com", "itunes.apple.com", "wikipedia.org",
+const HOSTS_OF_OTHERS: [&str; 15] = [
+    "facebook.com", "twitter.com", "x.com", "instagram.com", "youtube.com", "linkedin.com", "t.me", "tiktok.com", "web.archive.org", "archive.org", "wikipedia.com", "sites.google.com", "play.google.com", "itunes.apple.com", "wikipedia.org",
 ];
 
 fn sites(recipe: &Recipe, rows: &[Vec<String>], others: &[Vec<String>], ranks: &HashMap<String, u32>, now: f64) -> Vec<Document> {
@@ -154,8 +155,9 @@ fn sites(recipe: &Recipe, rows: &[Vec<String>], others: &[Vec<String>], ranks: &
             seen: now,
             collection: recipe.id.clone(),
             official: true,
-            // How much a site is visited says something about its front page, nothing about a page deep inside.
-            standing: rank.filter(|_| !key.contains('/')).map_or(known, |r| known.max(visited::standing(r))),
+            // How much a site is visited says something about its front page, nothing about a page deep inside. That is less often what
+            // somebody wants who types a name.
+            standing: if key.contains('/') { known - 0.1 } else { rank.map_or(known, |r| known.max(visited::standing(r))) },
             url,
             ..Default::default()
         };

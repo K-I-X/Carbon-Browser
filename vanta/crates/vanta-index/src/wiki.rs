@@ -60,9 +60,21 @@ pub fn collect(recipe: &Recipe, wiki: &Wiki, old: Vec<Document>, work: &Work) ->
         wanted.push((title.clone(), standing(n, wiki.most)));
     }
     let place: HashMap<&String, usize> = read.iter().enumerate().map(|(n, t)| (t, n)).collect();
+    // Titles that led to nothing, or to an article that is there under another title, aren't asked again until the next month.
+    let memory = work.folder.join(format!("{}.json", recipe.id));
+    let mut nothing: Nothing = std::fs::read(&memory).ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
+    if nothing.month != month {
+        nothing = Nothing { month: month.clone(), titles: HashSet::new(), about: nothing.about };
+    }
+    let mut trouble = None;
     let mut about: HashMap<String, &String> = HashMap::new();
     for (country, search) in &wiki.also {
-        for title in titles_of(wiki, search)? {
+        // Their search is often too busy. Then the titles it found the last time do.
+        match titles_of(wiki, search) {
+            Ok(titles) => _ = nothing.about.insert(country.clone(), titles),
+            Err(e) => trouble = Some(e),
+        }
+        for title in nothing.about.get(country).into_iter().flatten().cloned() {
             about.insert(title.clone(), country);
             if had.insert(title.clone()) {
                 let n = place.get(&title).copied().unwrap_or(read.len());
@@ -71,12 +83,6 @@ pub fn collect(recipe: &Recipe, wiki: &Wiki, old: Vec<Document>, work: &Work) ->
         }
     }
     let mut pages: HashMap<String, Document> = old.into_iter().filter_map(|d| Some((title_of(&d.url)?, d))).collect();
-    // Titles that led to nothing, or to an article that is there under another title, aren't asked again until the next month.
-    let memory = work.folder.join(format!("{}.json", recipe.id));
-    let mut nothing: Nothing = std::fs::read(&memory).ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
-    if nothing.month != month {
-        nothing = Nothing { month: month.clone(), titles: HashSet::new() };
-    }
     let mut due: Vec<&(String, f64)> =
         wanted.iter().filter(|(t, _)| !nothing.titles.contains(t) && pages.get(t).is_none_or(|p| work.now - p.seen > AGAIN * 86_400_000.0)).collect();
     // New ones first, Kuwait's before the others, in the order they are read; then the ones read longest ago.
@@ -84,7 +90,6 @@ pub fn collect(recipe: &Recipe, wiki: &Wiki, old: Vec<Document>, work: &Work) ->
     due.sort_by(|(a, _), (b, _)| seen(a).total_cmp(&seen(b)).then(about.contains_key(b).cmp(&about.contains_key(a))));
     let before = ASKED.load(Relaxed);
     let mut asked = 0;
-    let mut trouble = None;
     for some in due.chunks(AT_ONCE) {
         if Instant::now() >= until {
             break;
@@ -132,6 +137,9 @@ pub fn collect(recipe: &Recipe, wiki: &Wiki, old: Vec<Document>, work: &Work) ->
 struct Nothing {
     month: String,
     titles: HashSet<String>,
+    /// What the search for a country found the last time.
+    #[serde(default)]
+    about: HashMap<String, Vec<String>>,
 }
 
 /// By the place among the most read: the first ones are far better known than the rest, and the last ones still known.
@@ -204,7 +212,7 @@ pub fn api(host: &str, query: &str) -> Result<Value, String> {
         ASKED.fetch_add(1, Relaxed);
         let answer: Value = serde_json::from_slice(&fetch::content(&url, fetch::USUAL, &[])?).map_err(|e| format!("{host}: {e}"))?;
         let Some(code) = answer["error"]["code"].as_str() else { return Ok(answer) };
-        if !matches!(code, "maxlag" | "ratelimited" | "readonly" | "cirrussearch-too-busy-error") || wait == 0 {
+        if !matches!(code, "maxlag" | "ratelimited" | "readonly" | "cirrussearch-too-busy-error" | "cirrussearch-backend-error") || wait == 0 {
             return Err(format!("{host}: {code}"));
         }
         std::thread::sleep(Duration::from_secs(wait));

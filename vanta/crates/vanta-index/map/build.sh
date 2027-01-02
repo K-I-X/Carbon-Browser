@@ -50,4 +50,9 @@ size=$(stat -c %s joined.pmtiles)
 echo "world $(stat -c %s world.pmtiles), kuwait $(stat -c %s kuwait.pmtiles), together $size bytes"
 [ "$size" -le "$most" ] || { echo "The map is larger than 40 MB" >&2; exit 1; }
 mv joined.pmtiles "$out"
+# What is in it, for eyes that can't see the file: pieces of each layer in the tiles of Kuwait nearest to the ground, and how many have names.
+tippecanoe-decode -c -Z14 -z14 "$out" | awk '
+  { split($0, part, "\"layer\": \""); split(part[2], layer, "\""); l = layer[1]; all[l]++; ar[l] += /"name:ar": "/; en[l] += /"name:en": "/; high[l] += /"render_height": / }
+  END { for (l in all) printf "  %s: %d pieces, %d with an Arabic name, %d with an English one, %d with a height\n", l, all[l], ar[l], en[l], high[l] }' | sort
+echo "  The middle of Kuwait City: $(tippecanoe-decode -c "$out" 14 10375 6792 | grep -o '"name\(:en\)\?": "[^"]*"' | cut -d'"' -f4 | sort -u | head -25 | paste -sd'|')"
 rm -rf tmp world.pmtiles kuwait.pmtiles

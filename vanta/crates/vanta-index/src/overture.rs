@@ -40,6 +40,13 @@ const KINDS: &[(&str, &str, &str, f64)] = &[
     ("supermarket", "supermarket", "سوبرماركت", 0.47), ("grocery_store", "supermarket", "سوبرماركت", 0.45), ("convenience_store", "grocery", "بقالة", 0.41), ("shopping_mall", "shopping centre", "مجمع تجاري", 0.58), ("department_store", "department store", "متجر متعدد الأقسام", 0.46), ("clothing_store", "clothes shop", "محل ملابس", 0.4), ("fashion_and_apparel_store", "clothes shop", "محل ملابس", 0.4), ("shoe_store", "shoe shop", "محل أحذية", 0.4), ("jewelry_store", "jeweller", "محل مجوهرات", 0.41), ("electronics_store", "electronics shop", "محل إلكترونيات", 0.43), ("mobile_phone_store", "mobile phone shop", "محل هواتف", 0.41), ("computer_store", "computer shop", "محل كمبيوتر", 0.41), ("furniture_store", "furniture shop", "محل أثاث", 0.41), ("bookstore", "bookshop", "مكتبة", 0.43), ("hardware_store", "hardware shop", "محل أدوات", 0.4), ("cosmetics_store", "cosmetics shop", "محل مستحضرات تجميل", 0.4), ("perfume_store", "perfume shop", "محل عطور", 0.41), ("toy_store", "toy shop", "محل ألعاب", 0.4), ("sporting_goods_store", "sports shop", "محل رياضة", 0.4), ("flower_shop", "florist", "محل زهور", 0.41), ("florist", "florist", "محل زهور", 0.41), ("gift_shop", "gift shop", "محل هدايا", 0.4), ("pet_store", "pet shop", "محل حيوانات أليفة", 0.41), ("butcher_shop", "butcher", "ملحمة", 0.4),
     ("gym", "gym", "نادي رياضي", 0.44), ("fitness_center", "gym", "نادي رياضي", 0.44), ("sports_club", "sports club", "نادي رياضي", 0.43), ("beauty_salon", "beauty salon", "صالون تجميل", 0.4), ("hair_salon", "hairdresser", "صالون حلاقة", 0.4), ("barber", "hairdresser", "صالون حلاقة", 0.4), ("spa", "spa", "سبا", 0.41), ("laundry", "laundry", "مغسلة", 0.38), ("dry_cleaner", "laundry", "مغسلة", 0.38), ("tailor", "tailor", "خياط", 0.39),
     ("school", "school", "مدرسة", 0.46), ("elementary_school", "school", "مدرسة", 0.46), ("high_school", "school", "مدرسة", 0.46), ("preschool", "kindergarten", "روضة أطفال", 0.41), ("college_university", "university", "جامعة", 0.52), ("library", "library", "مكتبة عامة", 0.46), ("mosque", "mosque", "مسجد", 0.43), ("church", "church", "كنيسة", 0.43), ("embassy", "embassy", "سفارة", 0.54), ("government_office", "government office", "جهة حكومية", 0.5), ("police_station", "police station", "مخفر شرطة", 0.48), ("fire_station", "fire station", "مركز إطفاء", 0.46), ("post_office", "post office", "مكتب بريد", 0.46), ("airport", "airport", "مطار", 0.6), ("travel_agency", "travel agency", "مكتب سفريات", 0.41),
+    // Overture's wider words, which it uses when it knows no more.
+    ("bank_or_credit_union", "bank", "بنك", 0.47), ("financial_service", "financial services", "خدمات مالية", 0.39), ("pharmacy_and_drug_store", "pharmacy", "صيدلية", 0.48), ("outpatient_care_facility", "clinic", "عيادة", 0.45), ("health_care", "clinic", "عيادة", 0.44), ("diagnostics_imaging_or_lab_service", "medical laboratory", "مختبر طبي", 0.44), ("wellness_service", "wellness centre", "مركز صحة وعافية", 0.39),
+    ("food_and_beverage_store", "food shop", "محل مواد غذائية", 0.41), ("smoothie_juice_bar", "juice shop", "محل عصائر", 0.42), ("food_and_drink", "restaurant", "مطعم", 0.42), ("lounge", "lounge", "لاونج", 0.41), ("lodging", "place to stay", "مكان إقامة", 0.46), ("private_lodging", "holiday flats", "شقق فندقية", 0.41), ("arcade", "games arcade", "صالة ألعاب", 0.42), ("arts_and_entertainment", "entertainment", "ترفيه", 0.4), ("event_venue", "event hall", "قاعة مناسبات", 0.41), ("event_or_party_service", "event service", "خدمات مناسبات", 0.39),
+    ("automotive_service", "car service", "خدمة سيارات", 0.41), ("auto_dealer", "car dealer", "معرض سيارات", 0.43), ("vehicle_parts_store", "car parts shop", "قطع غيار سيارات", 0.4), ("shopping", "shop", "محل", 0.38), ("specialty_store", "shop", "محل", 0.38), ("hardware_home_and_garden_store", "home and hardware shop", "محل أدوات ومستلزمات منزلية", 0.41), ("personal_care_and_beauty_store", "cosmetics shop", "محل مستحضرات تجميل", 0.4), ("flowers_and_gifts_store", "flower and gift shop", "محل زهور وهدايا", 0.41), ("books_music_and_video_store", "bookshop", "مكتبة", 0.42), ("arts_crafts_and_hobby_store", "craft and hobby shop", "محل هوايات", 0.4),
+    ("personal_or_beauty_service", "beauty and care", "عناية وتجميل", 0.39), ("animal_or_pet_service", "pet service", "خدمات حيوانات أليفة", 0.4), ("home_service", "home service", "خدمات منزلية", 0.39), ("printing_service", "print shop", "مطبعة", 0.4), ("rental_service", "rental", "تأجير", 0.38), ("real_estate_service", "estate agent", "مكتب عقارات", 0.39), ("travel_service", "travel agency", "مكتب سفريات", 0.41), ("telecommunications_service", "telephone company", "شركة اتصالات", 0.42), ("attorney_or_law_firm", "lawyer", "مكتب محاماة", 0.41),
+    ("sport_or_fitness_facility", "sports centre", "مركز رياضي", 0.43), ("sport_league", "sports club", "نادي رياضي", 0.41), ("place_of_learning", "training centre", "مركز تعليمي", 0.41), ("specialty_school", "training centre", "مركز تعليمي", 0.41), ("education", "training centre", "مركز تعليمي", 0.4), ("campus_building", "university building", "مبنى جامعي", 0.38), ("muslim_place_of_worship", "mosque", "مسجد", 0.43), ("christian_place_of_worship", "church", "كنيسة", 0.43), ("social_or_community_service", "organisation", "جمعية", 0.4), ("community_and_government", "government office", "جهة حكومية", 0.42),
+    ("corporate_or_business_office", "office", "مكتب", 0.37), ("professional_service", "office", "مكتب", 0.37), ("b2b_service", "office", "مكتب", 0.37), ("building_or_construction_service", "building company", "شركة مقاولات", 0.38),
 ];
 
 /// Where a record comes from, and its licence, as docs.overturemaps.org/attribution says.
@@ -68,6 +75,7 @@ fn read(recipe: &Recipe, overture: &Overture, things: &[Value], areas: &Areas, k
     known.iter().for_each(|d| near.add(d));
     let mut why: BTreeMap<&str, usize> = BTreeMap::new();
     let mut strange: BTreeMap<String, usize> = BTreeMap::new();
+    let mut unknown: BTreeMap<&str, usize> = BTreeMap::new();
     let mut things: Vec<&Value> = things.iter().collect();
     things.sort_by(|a, b| b["properties"]["confidence"].as_f64().unwrap_or(0.0).total_cmp(&a["properties"]["confidence"].as_f64().unwrap_or(0.0)));
     for thing in things {
@@ -81,13 +89,18 @@ fn read(recipe: &Recipe, overture: &Overture, things: &[Value], areas: &Areas, k
                 if reason == "another kind" {
                     *strange.entry(thing["properties"]["basic_category"].as_str().unwrap_or("?").to_string()).or_default() += 1;
                 }
+                if reason == "a source we don't know" {
+                    *unknown.entry(thing["properties"]["sources"][0]["dataset"].as_str().unwrap_or("?")).or_default() += 1;
+                }
                 *why.entry(reason).or_default() += 1;
             }
         }
     }
     let mut strange: Vec<(String, usize)> = strange.into_iter().collect();
     strange.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
-    println!("  left out: {why:?}\n  kinds left out: {:?}", strange.iter().take(60).collect::<Vec<_>>());
+    let with = |has: fn(&Spot) -> bool| out.iter().filter(|d| d.place.as_ref().is_some_and(has)).count();
+    println!("  left out: {why:?}; sources: {unknown:?}\n  kinds left out: {:?}", strange.iter().take(40).collect::<Vec<_>>());
+    println!("  of {} places {} have a phone, {} a website", out.len(), with(|p| !p.phone.is_empty()), out.iter().filter(|d| !d.website.is_empty()).count());
     out.sort_by(|a, b| a.url.cmp(&b.url));
     out
 }

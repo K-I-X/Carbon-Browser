@@ -97,6 +97,15 @@ pub fn collect(recipe: &Recipe, osm: &Osm, mark: &str, work: &Work) -> Result<Op
     if documents.len() < 1000 {
         return Err(format!("Only {} places came out of {} things, so something is wrong", documents.len(), things.len()));
     }
+    // What has a name but no kind here, to see what is missing in `KINDS`.
+    let mut strange: BTreeMap<String, usize> = BTreeMap::new();
+    for thing in things.iter().filter(|t| kind(t).is_none()) {
+        let name = ["amenity", "shop", "tourism", "leisure", "office", "healthcare", "craft", "place", "boundary", "highway", "landuse", "natural", "man_made", "building"].iter().find(|n| !tag(thing, n).is_empty());
+        *strange.entry(name.map_or("?".into(), |n| format!("{n}={}", tag(thing, n)))).or_default() += 1;
+    }
+    let mut strange: Vec<(String, usize)> = strange.into_iter().collect();
+    strange.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+    println!("  kinds left out: {:?}", strange.iter().take(40).collect::<Vec<_>>());
     let with = |has: fn(&Document) -> bool| documents.iter().filter(|d| has(d)).count();
     println!(
         "  {} things; of {} places {} have an area, {} a phone, {} hours, {} a website, {} both languages",

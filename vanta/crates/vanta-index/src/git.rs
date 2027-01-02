@@ -113,6 +113,8 @@ fn document(recipe: &Recipe, git: &Git, path: &str, source: &str, now: Millis) -
     let name = bare.rsplit('/').next().unwrap_or(bare);
     let said = |name: &str| head.get(name).map(|t| t.replace('`', "").replace("\\_", "_")).filter(|t| !t.trim().is_empty());
     let title = said("title").or(Some(title).filter(|t| !t.is_empty())).unwrap_or_else(|| name.to_string());
+    // Pages written by a program start with this. `kubeadm_certs/_index` is about `kubeadm certs`.
+    let title = if title == "Synopsis" { bare.trim_end_matches("/_index").rsplit('/').next().unwrap_or(name).replace('_', " ") } else { title };
     let about = head.get("description").map(|d| d.trim()).filter(|d| !text.starts_with(*d)).unwrap_or_default();
     let text = if about.is_empty() { text } else { format!("{about}\n{text}") };
     // A page with hardly a sentence is a list of links or a stub.
@@ -215,6 +217,8 @@ mod tests {
     fn a_page_keeps_its_codes_other_names_date_and_language() {
         let code = page("rust-errors", "compiler/rustc_error_codes/src/error_codes/E0382.md", TEXT).unwrap();
         assert_eq!((code.title.as_str(), code.names.as_slice(), code.language.as_deref()), ("Rust error E0382", &["E0382".to_string()][..], Some("en")));
+        let written = page("kubernetes", "content/en/docs/reference/kubeadm_certs/_index.md", &format!("## Synopsis\n\n{TEXT}\n")).unwrap();
+        assert!(written.title.starts_with("kubeadm certs"), "{}", written.title);
         let list = page("powershell", "reference/7.5/M/Get-ChildItem.md", &format!("---\ntitle: Get-ChildItem\naliases:\n  - dir\n  - ls\nms.date: 01/02/2026\n---\n{TEXT}")).unwrap();
         assert_eq!((list.names, list.date), (vec!["dir".to_string(), "ls".into()], Some(1_767_312_000_000.0)));
         assert_eq!(page("tldr", "pages.ar/common/tar.md", &format!("# tar\n\n{TEXT}")).unwrap().language.as_deref(), Some("ar"));

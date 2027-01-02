@@ -399,7 +399,8 @@ fn telling(title: &str) -> String {
         }
         (from, between) = (found.1, found.2);
     }
-    out
+    // A shop's page for Kuwait that calls itself only `Kuwait` isn't Kuwait.
+    if ["kuwait", "kw", "الكويت", "uae", "global", "english", "العربية"].contains(&out.to_lowercase().as_str()) { String::new() } else { out }
 }
 
 /// The part of a host that is its name: `kfh` of `kfh.com`, `moi` of `moi.gov.kw`.
@@ -468,6 +469,8 @@ mod tests {
             ("وزارة التربية - الرئيسية", "وزارة التربية"),
             ("Your browser is deprecated. Please upgrade.", ""),
             ("Home", ""),
+            ("Home | Kuwait", ""),
+            ("Deliveroo | Kuwait", "Deliveroo | Kuwait"),
             ("X-cite: Shop online", "X-cite: Shop online"),
         ] {
             assert_eq!((telling(title).as_str(), telling(telling_).as_str()), (telling_, telling_));
