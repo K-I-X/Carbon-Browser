@@ -1,6 +1,7 @@
 //! `vanta-index serve --page` shows the results page on this computer. Without `--page` it is the service that keeps the keys of
 //! the providers. How to run both: `docs/SEARCH.md`.
 mod http;
+pub mod live;
 mod page;
 mod service;
 

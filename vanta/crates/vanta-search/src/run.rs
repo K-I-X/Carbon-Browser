@@ -345,7 +345,7 @@ struct Asked {
 }
 
 /// Asks one source, in as many rounds as it needs.
-fn converse(source: &dyn Source, fetch: &dyn Fetch, ask: &Ask, id: &Id, first: Vec<crate::source::Request>, stop: &AtomicBool) -> Result<Reply, String> {
+pub fn converse(source: &dyn Source, fetch: &dyn Fetch, ask: &Ask, id: &Id, first: Vec<crate::source::Request>, stop: &AtomicBool) -> Result<Reply, String> {
     let (mut next, mut had) = (first, vec![]);
     for _ in 0..ROUNDS {
         for request in next {

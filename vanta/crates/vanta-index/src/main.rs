@@ -28,7 +28,8 @@ const HELP: &str = "vanta-index build [--work <folder>] [--out <file>] [--only <
 vanta-index about <file>             what is in an index
 vanta-index ask <file> <words>       what an index answers; `-` reads one question from each line of the input
 vanta-index remove <address>         keeps an address out from the next build on, with everything below it
-vanta-index serve                    the results page on this computer, or the service that keeps the keys";
+vanta-index serve                    the results page on this computer, or the service that keeps the keys
+vanta-index live                     asks the outside sources a few real questions, and fails when one has changed";
 
 fn main() -> ExitCode {
     let all: Vec<String> = std::env::args().skip(1).collect();
@@ -50,6 +51,7 @@ fn main() -> ExitCode {
         ["ask", file, ref question @ ..] if !question.is_empty() => ask(file, &question.join(" ")),
         ["remove", address] => remove(address),
         ["serve", ..] => serve::run(all.iter().skip(1).cloned()),
+        ["live"] => serve::live::run(),
         _ => Err(HELP.into()),
     };
     match done {

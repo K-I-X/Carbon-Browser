@@ -44,6 +44,11 @@ jobs:
       - name: Clippy
         if: success() || failure()
         run: cargo clippy -p vanta-search -p vanta-index --all-targets -- -D warnings
+      # A source that is down is a warning. One that answers in a new form is a failure.
+      - name: The outside sources, asked a few real questions
+        if: success() || failure()
+        timeout-minutes: 5
+        run: cargo run -q -p vanta-index -- live
 
   index:
     runs-on: ubuntu-latest
