@@ -2,6 +2,7 @@ use super::{schema::STEPS, *};
 use crate::{
     api::{
         bookmarks::Bookmark,
+        downloads::{Download, DownloadState},
         tabs::{Tab, TabsCmd},
     },
     settings::{Settings, tabs as setting},
@@ -456,4 +457,18 @@ fn icons_are_kept_once_and_as_long_as_something_uses_them() {
     assert_eq!(favicons::sweep(&db).unwrap(), 1);
     assert_eq!(favicons::get(&mut db, &names[4]).unwrap(), None);
     assert!(names[..4].iter().all(|n| favicons::get(&mut db, n).unwrap().is_some()));
+}
+
+#[test]
+fn what_was_downloaded_is_kept_and_what_was_cut_off_says_so() {
+    let mut db = empty();
+    let one = |id: &str, started, state| Download { id: id.into(), started, state, speed: 9.0, can_resume: true, ..Default::default() };
+    downloads::save(&mut db, &one("done", 1.0, DownloadState::Going)).unwrap();
+    downloads::save(&mut db, &one("done", 1.0, DownloadState::Done)).unwrap();
+    downloads::save(&mut db, &one("cut", 2.0, DownloadState::Paused)).unwrap();
+    let all = downloads::all(&mut db).unwrap();
+    let states: Vec<_> = all.iter().map(|d| (d.id.as_str(), d.state, d.problem.is_some(), d.can_resume)).collect();
+    assert_eq!(states, [("cut", DownloadState::Failed, true, false), ("done", DownloadState::Done, false, false)]);
+    downloads::remove(&mut db, &["cut".into()]).unwrap();
+    assert_eq!(downloads::all(&mut db).unwrap().len(), 1);
 }

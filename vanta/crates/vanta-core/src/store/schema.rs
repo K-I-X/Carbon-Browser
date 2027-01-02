@@ -52,6 +52,8 @@ pub(super) const STEPS: &[&str] = &["
     INSERT INTO bookmarks (id, position, title, tags, added) VALUES ('bar', 0, 'Bookmarks bar', '[]', 0), ('other', 1, 'Other bookmarks', '[]', 0);
 
     CREATE TABLE favicons (hash TEXT PRIMARY KEY, data BLOB NOT NULL);
+", "
+    CREATE TABLE downloads (id TEXT PRIMARY KEY, started REAL NOT NULL, data TEXT NOT NULL);
 "];
 
 /// Opens the file and brings it up to date. The caller deals with a damaged or a newer one.

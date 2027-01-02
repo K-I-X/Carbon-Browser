@@ -9,6 +9,8 @@ use ts_rs::TS;
 
 pub mod address;
 pub mod bookmarks;
+pub mod downloads;
+pub mod find;
 pub mod history;
 pub mod keys;
 pub mod search;

@@ -1,6 +1,7 @@
 //! Everything VANTA keeps, in one SQLite file. The file is opened once and lives on a thread of its own, so slow disks
 //! never hold up a window.
 pub mod bookmarks;
+pub mod downloads;
 mod error;
 pub mod favicons;
 pub mod history;

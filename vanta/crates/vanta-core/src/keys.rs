@@ -77,7 +77,7 @@ const COMMANDS: &[Known] = &[
     page("page.reader", "Page", "Reader mode", &["F9"]),
     page("page.pictureInPicture", "Page", "Picture in picture", &[]),
     vanta("page.devtools", "Page", "Developer tools", &["F12", "Ctrl+Shift+I", "Ctrl+Shift+J"]),
-    page("bookmarks.add", "Library", "Bookmark this page", &["Ctrl+D"]),
+    page("page.star", "Page", "Bookmark this page", &["Ctrl+D"]),
     page("bookmarks.addAll", "Library", "Bookmark all tabs", &["Ctrl+Shift+D"]),
     page("bookmarks.bar", "Library", "Show or hide the bookmarks bar", &["Ctrl+Shift+B"]),
     page("bookmarks.open", "Library", "Bookmarks", &["Ctrl+Shift+O"]),
@@ -372,7 +372,7 @@ mod tests {
             ("Ctrl+Shift+N", "window.ghost"),
             ("Ctrl+Tab", "tabs.next"),
             ("Ctrl+Shift+Tab", "tabs.previous"),
-            ("Ctrl+D", "bookmarks.add"),
+            ("Ctrl+D", "page.star"),
             ("Ctrl+H", "history.open"),
             ("Ctrl+J", "downloads.open"),
             ("Ctrl+F", "page.find"),
@@ -418,13 +418,13 @@ mod tests {
         let change = set(&mut s, "tabs.new", &["ctrl+d", "Ctrl+T"], true).unwrap();
         assert_eq!(change.values["keyboard.shortcuts"], json!({"tabs.new": ["Ctrl+D", "Ctrl+T"]}));
         assert_eq!(press(&Keymap::from(&s), "Ctrl+D"), Some("tabs.new"));
-        assert!(keys(&s, "bookmarks.add").is_empty(), "and the list shows that it is gone there");
+        assert!(keys(&s, "page.star").is_empty(), "and the list shows that it is gone there");
         // Taking it from the person's own.
         set(&mut s, "history.open", &["Ctrl+D"], true).unwrap();
         assert_eq!(keys(&s, "tabs.new"), ["Ctrl+T"]);
         assert_eq!(press(&Keymap::from(&s), "Ctrl+H"), None, "its old shortcut is gone");
         apply(&KeysCmd::Reset { command: Some("history.open".into()) }, &mut s).unwrap();
-        assert_eq!(press(&Keymap::from(&s), "Ctrl+D"), Some("bookmarks.add"), "the default is free again");
+        assert_eq!(press(&Keymap::from(&s), "Ctrl+D"), Some("page.star"), "the default is free again");
         assert_eq!(press(&Keymap::from(&s), "Ctrl+H"), Some("history.open"));
         apply(&KeysCmd::Reset { command: None }, &mut s).unwrap();
         assert!(list(&s).iter().all(|c| !c.changed));
