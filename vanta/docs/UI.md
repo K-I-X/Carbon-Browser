@@ -140,3 +140,27 @@ Everything a feature can add, and where. Nothing of it needs a change in the win
   In the console `stand.window({ maximized: true })` and `stand.tell("tabs.tab", tab)` say what only Windows or a page would.
 - **Test it**: `node tests/e2e/window.mjs`, and `tabs`, `menus`, `keys`, `looks`, `layout`. `tests/e2e/kit.mjs` has what they share. `SHOTS=<folder>` keeps pictures,
   `URL_UI=` another server. `crowd.mjs` measures 200 tabs; run it alone.
+
+## The address bar, Ctrl+K, VANTA's own pages: `ui/src/address/`, `command/`, `pages/`, `settings/`
+
+One way to search and to go somewhere, for every field and for selected text: `import { Finder, go, from, pick } from "../address"`.
+
+- `go("anything typed", "here" | "tab" | "background" | "window")`. The program decides whether it is an address or words; `go(`? ${text}`)` always searches, which is what selected
+  text wants. Never put a search address together yourself: the person chooses the engine.
+- A field of your own is a `Finder` with `<Line>` and `<Suggestions>`, as in `pages/newtab/NewTab.tsx`. Typing, completing, input methods, paste, Enter with Alt, Ctrl and Shift, and the two
+  steps of Escape come with it. `from(suggestion)` says in words where a suggestion comes from.
+
+| To add | |
+|---|---|
+| A command that needs to know something | `ask: () => ({ title, hint, items(text) })` instead of `run`: Ctrl+K asks. What only the program can do: `call("keys", { cmd: "run", command: id })` |
+| A source for Ctrl+K | `addSource({ id, name, sign, entries, first })`: `name` stands in the left column, `sign` typed first searches only there. Entries are found by title, `note` and hidden `words`; `more` are other things to do with one |
+| Something at the end of the address bar | `addPageAction({ id, draw })`: an `IconKey` while it applies to the tab, otherwise `null` |
+| A widget of the new tab page | `addWidget({ id, name, about, icon, sizes, body })` from `pages/newtab/widgets`. Only what can be filled with something true |
+| A step of the first start | `addStep({ id, order, title, about, body })` from `pages/first`. Its body saves at once. `known: true` leaves it out for people who come from Carbon and have chosen it there |
+
+- **Settings draw themselves** from the program's list (`settings` `list`): a new one in Rust needs no interface. `OWN` in `settings/Row.tsx` is for the few with a control of their own, `HIDDEN` for those
+  that are set somewhere else. `vanta://settings/tabs/sleepAfter` leads to one of them.
+- Change one with `set`, `put` or `keep` from `settings`, never with a message of your own: then Undo and Ctrl+Z know it. `attempt(values)` shows them on the whole window without saving, `attempt(null)` puts
+  back. `<Pick looks />` does that for a list to choose from.
+- The stand-in's lists of settings, commands and engines are the program's own: after a change in Rust, run `cargo run -p vanta-core --example stand_in`.
+- Tests: `npm test`, and with the dev server running `node tests/e2e/address.mjs`, `command.mjs` and `pages.mjs`. They fail on any error in the console.
