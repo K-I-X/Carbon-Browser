@@ -4,7 +4,8 @@ import type { SearchKind } from "./SearchKind";
 
 export type Search = { 
 /**
- * As typed, with its operators: `"exact words"`, `-without`, `site:`, `filetype:`, `intitle:`, `before:`, `after:`, `OR`.
+ * As typed, with its operators: `"exact words"`, `-without`, `site:`, `filetype:`, `ext:`, `intitle:`,
+ * `inbody:`, `inpage:`, `lang:`, `loc:`, `before:`, `after:`, `+must`, `AND`, `OR`, `NOT`.
  */
 text: string, kind: SearchKind, 
 /**
@@ -18,4 +19,12 @@ language: string | null,
 /**
  * ISO 3166, like `KW`: what is near comes first. Everywhere when missing.
  */
-region: string | null, from: number | null, to: number | null, safe: Safe, page: number, };
+region: string | null, from: number | null, to: number | null, safe: Safe, 
+/**
+ * A town, when the person gave one: `near me` means there.
+ */
+near: string | null, 
+/**
+ * The ranking rules chosen for this search.
+ */
+lens: string | null, page: number, };

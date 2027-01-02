@@ -13,7 +13,11 @@ date: number | null, language: string | null,
 /**
  * The id of every `Source` that found it, VANTA's own index first.
  */
-sources: Array<string>, visited: boolean, picture: Picture | null, 
+sources: Array<string>, visited: boolean, 
+/**
+ * A rule of the person's, or of the lens in use, moved it.
+ */
+moved: boolean, picture: Picture | null, 
 /**
  * In seconds.
  */

@@ -2,4 +2,4 @@
 import type { Search } from "./Search";
 import type { SearchKind } from "./SearchKind";
 
-export type SearchCmd = { "cmd": "run", search: Search, } | { "cmd": "suggest", text: string, kind: SearchKind, } | { "cmd": "stop" } | { "cmd": "sources" } | { "cmd": "hide", domain: string, hide: boolean, } | { "cmd": "hidden" } | { "cmd": "save", search: Search, space: string, } | { "cmd": "unsave", id: string, } | { "cmd": "saved" } | { "cmd": "compare", urls: Array<string>, keepResults: boolean, };
+export type SearchCmd = { "cmd": "run", search: Search, } | { "cmd": "suggest", text: string, kind: SearchKind, } | { "cmd": "stop" } | { "cmd": "sources" } | { "cmd": "hide", domain: string, hide: boolean, } | { "cmd": "hidden" } | { "cmd": "weigh", domain: string, weight: number, } | { "cmd": "weighed" } | { "cmd": "why", url: string, } | { "cmd": "judge", search: Search, url: string, good: boolean, note: string, } | { "cmd": "save", search: Search, space: string, } | { "cmd": "unsave", id: string, } | { "cmd": "saved" } | { "cmd": "compare", urls: Array<string>, keepResults: boolean, };

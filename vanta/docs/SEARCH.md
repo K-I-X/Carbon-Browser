@@ -1,7 +1,7 @@
 # VANTA Search
 
-VANTA's own search engine: its own index, its own ranking, its own results page. It is compared with Google Search and Bing from
-the first letter typed to the answer found. It is never a redirect to them, never reads their pages, and never shows a result it
+VANTA's own search engine: its own index, its own ranking, its own results page. It is compared with Google Search, Bing and
+Brave Search from the first letter typed to the answer found; feature by feature in [SEARCH-AUDIT.md](SEARCH-AUDIT.md). It is never a redirect to them, never reads their pages, and never shows a result it
 didn't get from a source it may use. The messages are in `crates/vanta-core/src/api/search.rs`.
 
 ## One pipeline
@@ -60,6 +60,15 @@ nearness to the person's region; then one site may not fill the page.
 2. No source buys a place, and VANTA's own index gets none it didn't earn.
 3. Every factor is in one file with its weight and the reason. A change is kept only if the fixed set of questions gets better.
 
+## The person's own rules
+
+- **Weights**: a site higher, lower or never. Undo after each, and a reset for all.
+- **Lenses**: named sets of ranking rules, the person's own or someone else's. A lens is a text of plain rules (a site or part of an
+  address, what to do with it, how strongly), read as data with limits on size and count, never run. A lens can be tried on the
+  results on the screen before it is kept, and each search can use one.
+- Every result can say why it stands where it does, and which rule moved it.
+- **`!` shortcuts** go straight to another site's own search (`!w otters`). They are addresses with a place for the words, https only.
+
 ## Answers, questions, related searches
 
 A direct answer is worked out on this computer or taken word for word from a page that is named and linked. Questions and related
@@ -70,5 +79,5 @@ what it used, and never holds up the results.
 
 `search-tests/` holds the fixed questions: English and Arabic, each common, navigational, technical and local. For every question it
 says what solves it. `vanta-index check` gives how often one of the first three solves it, time to the first useful result, and
-duplicates, for each kind and language. Google and Bing may not be read by a program, so they are compared by people: the same
+duplicates, for each kind and language. Google, Bing and Brave may not be read by a program, so they are compared by people: the same
 questions, the same sheet, blind where possible. What hasn't been compared is written down as not compared.

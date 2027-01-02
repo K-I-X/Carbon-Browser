@@ -22,6 +22,14 @@ pub enum SearchCmd {
     Hide { domain: String, hide: bool },
     /// Replies with every hidden domain.
     Hidden,
+    /// Shows a site's results higher or lower from now on: -2 to 2, 0 is as they come. Hiding is `Hide`.
+    Weigh { domain: String, weight: i8 },
+    /// Replies with every `Weighed` site.
+    Weighed,
+    /// Why this result of the last search stands where it does: replies with `Vec<Reason>`, strongest first.
+    Why { url: String },
+    /// What the person thinks of a result. Kept on this computer; it goes nowhere else unless they switched that on.
+    Judge { search: Search, url: String, good: bool, note: String },
     /// Keeps the search in a Space. Replies with its id.
     Save { search: Search, space: Id },
     Unsave { id: Id },
@@ -35,7 +43,8 @@ pub enum SearchCmd {
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct Search {
-    /// As typed, with its operators: `"exact words"`, `-without`, `site:`, `filetype:`, `intitle:`, `before:`, `after:`, `OR`.
+    /// As typed, with its operators: `"exact words"`, `-without`, `site:`, `filetype:`, `ext:`, `intitle:`,
+    /// `inbody:`, `inpage:`, `lang:`, `loc:`, `before:`, `after:`, `+must`, `AND`, `OR`, `NOT`.
     pub text: String,
     pub kind: SearchKind,
     /// Use the words as they are, without the corrected spelling.
@@ -47,6 +56,10 @@ pub struct Search {
     pub from: Option<Millis>,
     pub to: Option<Millis>,
     pub safe: Safe,
+    /// A town, when the person gave one: `near me` means there.
+    pub near: Option<String>,
+    /// The ranking rules chosen for this search.
+    pub lens: Option<Id>,
     pub page: u32,
 }
 
@@ -61,6 +74,27 @@ pub enum SearchKind {
     News,
     Maps,
     Shopping,
+    Discussions,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Weighed {
+    pub domain: String,
+    pub weight: i8,
+}
+
+/// One thing that moved a result, in words a person understands.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Reason {
+    pub text: String,
+    /// How much of the score it is, from -1 to 1.
+    pub share: f64,
+    /// The lens whose rule did it, or `you` for a site the person weighed.
+    pub by: Option<Id>,
 }
 
 /// Strict also drops what can't be judged.
@@ -85,6 +119,8 @@ pub struct Results {
     pub corrected: bool,
     /// What answers the question directly, best first. Nothing here is written by an AI.
     pub answers: Vec<Answer>,
+    /// Live facts: weather, a currency, a match, a word's meaning.
+    pub cards: Vec<Card>,
     /// What the search is about, when it is clearly one thing.
     pub about: Option<About>,
     pub items: Vec<Found>,
@@ -117,6 +153,8 @@ pub struct Found {
     /// The id of every `Source` that found it, VANTA's own index first.
     pub sources: Vec<Id>,
     pub visited: bool,
+    /// A rule of the person's, or of the lens in use, moved it.
+    pub moved: bool,
     pub picture: Option<Picture>,
     /// In seconds.
     pub length: Option<u32>,
@@ -141,6 +179,24 @@ pub struct Answer {
     pub title: String,
     pub source: Id,
     pub date: Option<Millis>,
+}
+
+/// Live facts from a source, with the time they were true.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Card {
+    /// `weather`, `sun`, `currency`, `crypto`, `stock`, `definition`, `translation`, `sport`, `event`, `recipe` and so on.
+    pub kind: String,
+    pub title: String,
+    /// What this kind shows. Its shape is described next to the code that makes it, and checked there.
+    #[ts(type = "unknown")]
+    pub data: serde_json::Value,
+    pub source: Id,
+    pub url: String,
+    pub at: Option<Millis>,
+    /// What is missing and why, when something is.
+    pub gap: Option<String>,
 }
 
 /// A card about a person, place, work or thing.

@@ -478,7 +478,51 @@ States here: `[x]` works and has a test, `[~]` in part, `[ ]` missing, `[!]` the
 - [ ] No key in the program; external sources labelled
 - [ ] Without a key it still searches, says what it covers and offers another engine
 - [ ] Measured with fixed English and Arabic questions
-- [ ] Compared with Google and Bing by people, blind
+- [ ] Compared with Google, Bing and Brave by people, blind
+
+Every feature of the three, one by one, with its expected behaviour, state, test and limits: [SEARCH-AUDIT.md](SEARCH-AUDIT.md).
+
+### Discovery and power tools
+
+- [ ] Discussions and forum threads; top stories
+- [ ] Pages of results, how links open, units, languages of the page and of the results, managed limits for SafeSearch
+- [ ] Say what you think of a result
+- [ ] `!` shortcuts with a directory one can search, and one's own
+- [ ] All operators: `"…"` `+` `-` `AND` `OR` `NOT` `site:` `ext:` `filetype:` `intitle:` `inbody:` `inpage:` `lang:` `loc:`
+- [ ] Sites shown higher, lower or never, with undo and reset
+- [ ] Lenses: ranking rules one can find, follow, make, change, try, import, export and pick for a search
+- [ ] Why a result moved
+
+### Ask and Boards
+
+- [ ] A short answer with its sources, when wanted
+- [ ] Ask: a conversation with sources, pictures, news, videos, places and products
+- [ ] Deep research
+- [ ] Questions about a picture
+- [ ] Delete a conversation; share one only on purpose
+- [ ] Boards beside the conversation: sections, tables, checklists, place cards, pins on a map
+- [ ] Changes the AI suggests wait for a yes; versions, undo and redo
+- [ ] Copies, and encrypted read-only sharing
+- [ ] Ordinary search works the same with AI off or away
+
+### Near and now
+
+- [ ] Places with their town when names repeat; one's own place only when allowed, or a town by hand
+- [ ] Hours and details of businesses
+- [ ] Buildings in 3D, terrain, transit, signs and street photos where a licence allows it
+- [ ] Weather, sun times, definitions, translation, units, sums
+- [ ] Currencies, stocks, crypto
+- [ ] Sports, elections, events, recipes
+- [ ] Every card names its source and its time, and says what is missing
+
+### Privacy and the index
+
+- [ ] No profile, no account, no search words in referrers
+- [ ] Feedback and counts only when switched on
+- [ ] No ads; if ever, labelled, by the search alone, and apart from ranking
+- [ ] How fresh the index is; asking for a correction or a removal
+- [ ] A second provider only when switched on and allowed
+- [ ] Never claims to cover the whole web before it does
 
 ## Browser Tools
 
