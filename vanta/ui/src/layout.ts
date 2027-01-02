@@ -24,7 +24,7 @@ function rectOf(element: Element): Rect {
 }
 
 export function measure(): LayoutReport {
-  const report: LayoutReport = { panes: [], over: [], modal: modals > 0, drag: [], noDrag: [], maximize: null };
+  const report: LayoutReport = { width: innerWidth, height: innerHeight, panes: [], over: [], modal: modals > 0, drag: [], noDrag: [], maximize: null };
   for (const [element, { role, tab }] of marks) {
     const rect = rectOf(element);
     if (rect.w < 1 || rect.h < 1) continue;

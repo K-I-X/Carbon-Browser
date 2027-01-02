@@ -27,6 +27,10 @@ pub enum WindowCmd {
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct LayoutReport {
+    /// The window's inner size when this was measured. While a window is being resized the program stretches the last
+    /// report from this size to the new one, so pages keep up with the edge.
+    pub width: f64,
+    pub height: f64,
     /// Web pages, back to front. A tab that isn't listed is hidden.
     pub panes: Vec<Pane>,
     /// Parts of the interface lying over a page right now (a toast, a find bar, a hover card). The mouse goes to the

@@ -8,6 +8,11 @@ import type { Rect } from "./Rect";
  */
 export type LayoutReport = { 
 /**
+ * The window's inner size when this was measured. While a window is being resized the program stretches the last
+ * report from this size to the new one, so pages keep up with the edge.
+ */
+width: number, height: number, 
+/**
  * Web pages, back to front. A tab that isn't listed is hidden.
  */
 panes: Array<Pane>, 
