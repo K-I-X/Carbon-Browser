@@ -135,6 +135,9 @@ class Vanta:
             except (Failed, OSError):
                 self.last = f"VANTA doesn't answer; it ended with {self.process.poll()}"
         self.stop()
+        if kind:
+            # Whatever is open on the desktop, the Start menu for example, must not take the next test's keys.
+            press("esc")
         self.log = self.errors()
         if not self.keep:
             shutil.rmtree(self.folder, ignore_errors=True)
@@ -350,14 +353,20 @@ class Vanta:
         return next((p["rect"] for p in self.window(at)["panes"] if p["tab"] == tab), None)
 
     def in_page(self, selector, tab=None, at=0):
-        """The middle of something in a page, in the interface's pixels."""
+        """The middle of something in a page, in the interface's pixels, where a person would see it: scrolled to, and standing still."""
         tab = tab or self.active(at)
         pane = until("the page is on screen", lambda: self.pane(tab, at))
         x, y = until(f"the page has {selector}", lambda: self.page(
-            f"(() => {{ const e = document.querySelector({json.dumps(selector)}); if (!e) return null;"
-            "const r = e.getBoundingClientRect(); return [(r.x + r.width / 2) * devicePixelRatio, (r.y + r.height / 2) * devicePixelRatio] })()", tab))
+            f"(async () => {{ const e = document.querySelector({json.dumps(selector)}); if (!e) return null;"
+            "const middle = () => { const r = e.getBoundingClientRect(); return [(r.x + r.width / 2) * devicePixelRatio, (r.y + r.height / 2) * devicePixelRatio] };"
+            "e.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); const before = middle(); await new Promise(done => setTimeout(done, 60));"
+            "return String(before) === String(middle()) && before })()", tab))
         scale = self.window(at)["scale"]
-        return pane["x"] + x / scale, pane["y"] + y / scale
+        x, y = x / scale, y / scale
+        if not (0 <= x < pane["w"] and 0 <= y < pane["h"]):
+            # A click there would go to the taskbar or another program, and Windows would keep the keyboard for all tests after this one.
+            raise Failed(f"{selector} can't be scrolled to: it is at {x:.0f}, {y:.0f} of a page of {pane['w']:.0f} by {pane['h']:.0f}")
+        return pane["x"] + x, pane["y"] + y
 
     def click_page(self, selector, tab=None, at=0, **more):
         self.click(*self.in_page(selector, tab, at), at, **more)
