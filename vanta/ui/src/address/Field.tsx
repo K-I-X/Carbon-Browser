@@ -81,9 +81,9 @@ export function Line({ of, list, rest = "", real = rest, placeholder, done, fiel
         input.blur();
         tell(call("window", { cmd: "focusPage" }));
       }
-    } else if (e.key === "Delete" && e.shiftKey === false && of.rest.value && input.selectionStart === of.text.value.length) {
-      // Only the completion goes, as the eye expects.
-      of.rest.value = "";
+    } else if (e.key === "Delete" && !e.shiftKey && of.open.value && input.value === of.text.value + of.rest.value && input.selectionStart === of.text.value.length) {
+      // Only the completion goes, and Enter means what is left. One that is still on its way mustn't come back either.
+      void of.type(of.text.value, false);
     } else return;
     e.preventDefault();
     e.stopPropagation();

@@ -78,6 +78,8 @@ export class Finder {
   readonly open = signal(false);
   /** The items belong to what stands there now. */
   private fresh = false;
+  /** Counts the questions: an answer that comes after the next one was asked is too late. */
+  private asked = 0;
   private stop: () => void;
 
   constructor() {
@@ -97,8 +99,9 @@ export class Finder {
     this.rest.value = (complete && carry(was, text)) || "";
     this.fresh = false;
     this.open.value = true;
+    const turn = ++this.asked;
     return call<Suggestions, "address">("address", { cmd: "suggest", text, complete }).then((found) => {
-      if (found.text !== this.text.peek() || !this.open.peek()) return;
+      if (turn !== this.asked || !this.open.peek()) return;
       this.fresh = true;
       this.items.value = [...keywords(text), ...found.items].slice(0, 10);
       this.rest.value = (complete && found.inline) || "";
