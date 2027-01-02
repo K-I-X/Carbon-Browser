@@ -4,11 +4,13 @@ use crate::{
     fetch::{self, run},
     list::{Collected, Recipe, Work},
 };
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
     collections::{BTreeMap, HashMap},
     path::Path,
+    sync::LazyLock,
 };
 use vanta_core::api::{
     Millis,
@@ -70,6 +72,9 @@ pub struct Areas {
     /// English and Arabic name, the border, and its size.
     borders: Vec<(Named, Border, f64)>,
     governorates: Vec<(Named, Border, f64)>,
+    /// Areas are divided into numbered blocks, which people write into addresses.
+    #[serde(default)]
+    blocks: Vec<(String, Border)>,
     points: Vec<(Named, [f64; 2])>,
 }
 
@@ -214,6 +219,19 @@ fn border(thing: &Value) -> Option<(Border, f64)> {
     Some((rings, size))
 }
 
+/// `Salmiya - Block 2` is block 2 of Salmiya, `Block 2` one of whatever lies around it.
+fn apart((english, arabic): Named) -> (Named, Option<String>) {
+    static BLOCK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(.*?)[\s,،–-]*\b(?:block|قطعة|قطعه|ق)\s*\(?(\d+\s?[a-zأ-ي]?)\)?$").expect("a rule of our own"));
+    let cut = |name: &str| BLOCK.captures(name).map(|c| (c[1].trim().to_string(), c[2].to_string()));
+    match (cut(&english), cut(&arabic)) {
+        (None, None) => ((english, arabic), None),
+        (one, two) => {
+            let number = one.as_ref().or(two.as_ref()).map(|c| c.1.clone());
+            ((one.map_or(english, |c| c.0), two.map_or(arabic, |c| c.0)), number)
+        }
+    }
+}
+
 /// One spelling for an area: the one the engine knows, when it knows it.
 fn known((english, arabic): Named) -> Named {
     match places::find(&english).or_else(|| places::find(&arabic)).filter(|p| p.country == "KW" && p.size == places::Size::Area) {
@@ -237,15 +255,26 @@ impl Areas {
             if !is_place && !(4..=10).contains(&level) || names(thing) == Named::default() {
                 continue;
             }
+            let (name, block) = apart(names(thing));
             match border(thing) {
                 Some((border, size)) if level == 4 => areas.governorates.push((names(thing), border, size)),
-                Some((border, size)) => areas.borders.push((known(names(thing)), border, size)),
-                None if is_place && tag(thing, "place") != "city" => areas.points.extend(middle(thing).map(|m| (known(names(thing)), m))),
+                Some((border, size)) => {
+                    areas.blocks.extend(block.map(|b| (b, border.clone())));
+                    if name != Named::default() {
+                        areas.borders.push((known(name), border, size));
+                    }
+                }
+                None if is_place && tag(thing, "place") != "city" && name != Named::default() => areas.points.extend(middle(thing).map(|m| (known(name), m))),
                 None => {}
             }
         }
         areas.borders.sort_by(|a, b| a.2.total_cmp(&b.2));
         areas
+    }
+
+    /// The number of the block a point lies in.
+    pub fn block(&self, at: [f64; 2]) -> &str {
+        self.blocks.iter().find(|(_, border)| inside(border, at)).map_or("", |(number, _)| number)
     }
 
     /// The area a point lies in and its governorate, each in both languages, as far as known.
@@ -328,7 +357,7 @@ fn place(recipe: &Recipe, country: &str, thing: &Value, areas: &Areas, now: Mill
     let about = first(thing, &["description:en", "description", "description:ar"]);
     lines.push(crate::marks::sentence(about, 300).to_string());
     lines.retain(|l| !l.is_empty());
-    let block = tag(thing, "addr:block");
+    let block = Some(tag(thing, "addr:block")).filter(|b| !b.is_empty()).unwrap_or_else(|| areas.block(at));
     let street = first(thing, &["addr:street:en", "addr:street"]);
     let place_address = list(
         &[&area.0, &if block.is_empty() { String::new() } else { format!("Block {block}") }, street, &if tag(thing, "addr:housenumber").is_empty() { String::new() } else { format!("No. {}", tag(thing, "addr:housenumber")) }],
@@ -435,6 +464,8 @@ mod tests {
         let things = [
             square("a3", [47.9, 29.2], 0.3, json!({"admin_level": "4", "boundary": "administrative", "name": "محافظة حولي", "name:en": "Hawalli Governorate"})),
             square("a12", [48.05, 29.32], 0.04, json!({"place": "suburb", "name": "السالمية", "name:en": "As Sālimīyah"})),
+            square("a16", [48.065, 29.325], 0.01, json!({"admin_level": "10", "name:en": "Salmiya - Block 2", "name:ar": "السالمية - قطعة 2"})),
+            square("a18", [48.065, 29.325], 0.008, json!({"admin_level": "10", "name": "قطعة 3"})),
             point("n7", [48.07, 29.33], json!({"amenity": "pharmacy", "name": "صيدلية الدواء - Dawa Pharmacy", "phone": "+965 1", "opening_hours": "24/7", "website": "dawa.example", "addr:block": "4", "@timestamp": 1_700_000_000})),
             square("a14", [48.0700, 29.3300], 0.0001, json!({"amenity": "pharmacy", "name:en": "Dawa Pharmacy"})),
             point("n8", [48.07, 29.33], json!({"amenity": "place_of_worship", "religion": "muslim", "name": "مسجد"})),
@@ -453,7 +484,9 @@ mod tests {
         let spot = pharmacy.place.clone().unwrap();
         assert_eq!((spot.address.as_str(), spot.phone.as_str(), spot.hours.as_str(), spot.kind.as_str()), ("Salmiya, Block 4", "+965 1", "24/7", "pharmacy"));
         assert_eq!((pharmacy.website.as_str(), pharmacy.date), ("https://dawa.example", Some(1_700_000_000_000.0)));
-        assert_eq!(at("node/8").place.as_ref().unwrap().kind, "mosque");
+        let mosque = at("node/8").place.clone().unwrap();
+        // A block alone is no area: the one around it counts.
+        assert_eq!((mosque.kind.as_str(), mosque.address.as_str()), ("mosque", "Salmiya, Block 3"));
         let area = at("way/6");
         assert_eq!((area.title.as_str(), area.names.as_slice()), ("Salmiya", &["السالمية".to_string(), "As Sālimīyah".into()][..]));
         assert!(found.iter().any(|d| d.title == "Salem Al Mubarak Street" && d.short == "street in Salmiya"));

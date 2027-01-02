@@ -138,6 +138,8 @@ fn place(recipe: &Recipe, overture: &Overture, thing: &Value, areas: &Areas, now
     let first = |field: &str| about[field][0].as_str().unwrap_or_default().trim().to_string();
     let website = Some(first("websites")).filter(|w| (w.starts_with("https://") || w.starts_with("http://")) && !w.contains(char::is_whitespace)).unwrap_or_default();
     let (latitude, longitude) = ((latitude * 1e6).round() / 1e6, (longitude * 1e6).round() / 1e6);
+    let block = areas.block([longitude, latitude]);
+    let address = if block.is_empty() || area.is_empty() { area.clone() } else { format!("{area}, Block {block}") };
     Ok(Document {
         // Overture has no page for a place, so the address is the spot on OpenStreetMap's map.
         url: format!("https://www.openstreetmap.org/?mlat={latitude}&mlon={longitude}"),
@@ -155,7 +157,7 @@ fn place(recipe: &Recipe, overture: &Overture, thing: &Value, areas: &Areas, now
         standing: standing + if website.is_empty() { 0.0 } else { 0.03 },
         adult: Some(false),
         website,
-        place: Some(Spot { latitude, longitude, address: area, kind: kind.to_string(), phone: first("phones"), ..Default::default() }),
+        place: Some(Spot { latitude, longitude, address, kind: kind.to_string(), phone: first("phones"), ..Default::default() }),
         ..Default::default()
     })
 }
@@ -230,7 +232,7 @@ mod tests {
             with("/properties/operating_status", json!("permanently_closed")),
             with("/properties/addresses/0/country", json!("IQ")),
             with("/properties/sources/0/dataset", json!("somebody")),
-            with("/properties/basic_category", json!("home_service")),
+            with("/properties/basic_category", json!("bridge")),
         ];
         let known = Document { title: "Known Roasters Coffee".into(), place: Some(Spot { latitude: 29.3302, longitude: 48.0801, kind: "café".into(), ..Default::default() }), ..Default::default() };
         let found = read(&recipe, overture, &things, &Areas::default(), &[known], 1.0);
