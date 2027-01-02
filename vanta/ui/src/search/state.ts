@@ -26,6 +26,17 @@ const text = (key: string) => {
 export const flag = (key: string, otherwise: boolean) => (typeof kept.value[key] === "boolean" ? (kept.value[key] as boolean) : otherwise);
 export const fixed = (key: string) => boot.value.fixed.includes(key);
 
+/** Changes a setting of this page. It is there at once, and back as it was when the program can't keep it. */
+export function set(key: string, value: string | boolean | string[]) {
+  const before = kept.value[key] ?? null;
+  kept.value = { ...kept.value, [key]: value };
+  return call("search", { cmd: "set", key, value }).catch((error: Error) => {
+    kept.value = { ...kept.value, [key]: before };
+    throw error;
+  });
+}
+export const setting = (key: string) => kept.value[key];
+
 /** What the settings say about every search. */
 export const wished = computed((): Usual => ({
   language: text("search.language"), region: text("search.region"), near: text("search.near"),
@@ -92,6 +103,7 @@ function seen() {
 export function take(next: Results, order = false) {
   // A late answer to another question.
   if (next.search.text !== search.peek().text || next.search.kind !== search.peek().kind) return;
+  if (!flag("search.discussions", true)) next = { ...next, groups: next.groups.filter((g) => g.kind !== "discussions") };
   const wanted = blocks(next, wide.peek()), before = main.peek(), count = order ? 0 : seen();
   batch(() => {
     results.value = next;
@@ -222,7 +234,9 @@ export async function start() {
     document.title = search.value.text ? `${search.value.text} - VANTA Search` : "VANTA Search";
   });
 }
+/** The source that is the map: VANTA's own, with details for Kuwait only. */
+export const MAP = "vanta-map";
 export const sourceName = (id: string) => {
   const source = sources.value.find((s) => s.id === id);
-  return source?.own ? say.value.own : (source?.name ?? id);
+  return id === MAP ? say.value.map : source?.own ? say.value.own : (source?.name ?? id);
 };

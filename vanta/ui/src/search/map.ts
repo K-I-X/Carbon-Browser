@@ -1,12 +1,14 @@
-// The map: vector tiles in the OpenMapTiles shape, drawn in the colours of the theme. Loaded only when places are shown, and no
-// address is asked before that.
+// The map: VANTA's own file of vector tiles, drawn in the colours of the theme. Loaded only when places are shown, read in pieces
+// from where the page is from, and nobody else is asked.
 import { effect } from "@preact/signals";
-import { Map as Chart, Marker, setWorkerUrl, type LngLatBoundsLike, type StyleSpecification } from "maplibre-gl";
+import { addProtocol, Map as Chart, Marker, setWorkerUrl, type LngLatBoundsLike, type StyleSpecification } from "maplibre-gl";
 import worker from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import { Protocol } from "pmtiles";
 import { calm, worn } from "../look/look";
 
 setWorkerUrl(worker);
-const TILES = "https://tiles.openfreemap.org/planet/latest";
+addProtocol("pmtiles", new Protocol().tile);
+const TILES = `pmtiles://${new URL("vanta-map.pmtiles", location.href)}`;
 
 type Rgb = [number, number, number];
 const token = (name: string): Rgb => {

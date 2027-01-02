@@ -1,7 +1,8 @@
 // The results page against its stand-in. Needs `npm run dev` and Playwright.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { browser, done, errors, until, URL_UI } from "./kit.mjs";
-import { serveTiles } from "./tiles.mjs";
+import { MAP, serveTiles } from "./tiles.mjs";
 
 const PAGE = `${URL_UI}search.html`;
 async function open(query, { width = 1440, height = 900, ...more } = {}) {
@@ -255,14 +256,14 @@ const asked = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("s
 }
 { // Places: the same numbers in the list and on the map, which is asked for only here, and the list alone when it can't be had.
   const page = await open("?q=coffee"), asked = [];
-  page.on("request", (r) => r.url().includes("openfreemap") && asked.push(r.url()));
+  page.on("request", (r) => r.url().endsWith(".pmtiles") && asked.push(r.url()));
   await page.waitForTimeout(300);
   assert.deepEqual(asked, [], "no map is fetched for other kinds");
   await serveTiles(page.context());
   await page.goto(`${PAGE}?q=coffee&kind=maps`);
   const marks = page.locator(".s-mark-on");
   await until("every place has its mark", async () => (await marks.count()) === 5, 10_000);
-  await until("the map has streets", () => asked.some((url) => url.endsWith(".pbf")), 10_000);
+  await until("the map has streets", () => asked.length > 4, 10_000);
   await page.keyboard.press("j");
   await page.keyboard.press("j");
   await until("its mark is lit", async () => (await page.locator(".s-mark-on[data-on]").innerText()) === "2");
@@ -287,12 +288,12 @@ const asked = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("s
   await page.getByText("Windows knows it to about 40 m").waitFor();
   await page.waitForURL(/near=29\.38(,|%2C)47\.98/);
 
-  await page.context().unroute("https://tiles.openfreemap.org/**");
-  await page.context().route("https://tiles.openfreemap.org/**", (route) => route.abort());
+  await page.context().unroute(MAP);
+  await page.context().route(MAP, (route) => route.abort());
   await page.goto(`${PAGE}?q=coffee&kind=maps`);
   await page.getByText("The map couldn't be loaded.").waitFor({ timeout: 10_000 });
   assert.equal(await page.locator(".s-place").count(), 5);
-  await page.evaluate(() => sessionStorage.setItem("stand-in", JSON.stringify({ settings: { "search.sourcesOff": ["openfreemap"] } })));
+  await page.evaluate(() => sessionStorage.setItem("stand-in", JSON.stringify({ settings: { "search.sourcesOff": ["vanta-map"] } })));
   await page.reload();
   await page.getByText("The map itself is switched off").waitFor();
   assert.equal(await page.locator(".s-map").count(), 0);
@@ -300,6 +301,103 @@ const asked = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("s
   await page.goto(`${PAGE}?q=towers&kind=shopping`);
   assert.match(await page.locator(".s-offer").first().innerText(), /KWD\s12\.500[^]*Price seen yesterday/);
   assert.match(await page.locator(".s-offer").last().innerText(), /doesn't say when it saw/);
+  await page.context().close();
+}
+{ // Settings count at once, and the results are asked for anew when the dialog closes.
+  const page = await open("?q=kuwait+towers"), all = await titles(page), dialog = page.locator(".v-sheet"), part = (name) => dialog.getByRole("tab", { name }).click();
+  const settings = async (name) => (await page.locator(".s-tools").getByRole("button", { name: "Search settings" }).click(), name && (await part(name)));
+  const done = async () => (await Promise.all([page.waitForEvent("load"), dialog.getByRole("button", { name: "Done" }).click()]), await page.locator(".s-found").first().waitFor());
+  await settings();
+  await dialog.getByRole("radio", { name: "العربية" }).click();
+  await until("the page turns", () => page.evaluate(() => document.documentElement.dir === "rtl" && document.documentElement.lang === "ar"));
+  await dialog.getByRole("radio", { name: "English" }).click();
+  await dialog.getByRole("switch", { name: "Open results in a new tab" }).click();
+  // Arrow keys go through the sections.
+  await dialog.getByRole("tab", { name: "Results" }).focus();
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await dialog.getByRole("tab", { selected: true }).innerText(), "Your sites");
+
+  const add = dialog.getByRole("textbox", { name: "Add a site" });
+  await add.fill("no site");
+  await page.keyboard.press("Enter");
+  await dialog.getByText("Write a site, like example.org.").waitFor();
+  await add.fill("https://www.architecture.example/archive?x=1");
+  await page.keyboard.press("Enter");
+  await dialog.getByRole("combobox", { name: "architecture.example" }).click();
+  await page.getByRole("option", { name: "Hidden" }).click();
+  await done();
+  assert.equal(await page.locator(".s-found").first().locator("h2 a").getAttribute("target"), "_blank");
+  assert.ok(all.some((t) => t.startsWith("A water tower")) && !(await titles(page)).some((t) => t.startsWith("A water tower")));
+  await page.getByText("1 result from a site you hid was left out.").waitFor();
+  await settings("Your sites");
+  await dialog.getByRole("button", { name: "Forget all" }).click();
+  await dialog.getByText("No site stands higher").waitFor();
+  await page.locator(".v-toast").getByRole("button", { name: "Undo" }).click();
+  assert.equal(await dialog.getByRole("combobox", { name: "architecture.example" }).innerText(), "Hidden");
+  await dialog.getByRole("button", { name: "Forget all" }).click();
+
+  // A lens: wrong lines are named, its real effect is shown before it is kept, and it does just that.
+  await part("Lenses");
+  await dialog.getByRole("button", { name: "New lens" }).click();
+  const text = dialog.getByRole("textbox", { name: "Rules, one in a line" });
+  await text.fill("! name: Old pictures\nhigher old-photos.example 9\nnever architecture.example\nhigher");
+  await dialog.getByRole("button", { name: "Line 4" }).click();
+  assert.equal(await text.evaluate((e) => e.value.slice(e.selectionStart, e.selectionEnd)), "higher");
+  assert.equal(await dialog.getByRole("button", { name: "Keep this lens" }).isDisabled(), true);
+  await text.fill("! name: Old pictures\nhigher old-photos.example 9\nnever architecture.example\n");
+  const moves = dialog.locator(".s-moves > ol").last().locator("li");
+  await until("the effect is there", async () => /higher old-photos/.test(await moves.first().innerText()));
+  assert.match(await moves.last().innerText(), /water-tower[^]*Left out/);
+  const shown = (await moves.locator("b").allInnerTexts()).slice(0, -1);
+  // Closing by accident loses nothing.
+  await Promise.all([page.waitForEvent("load"), page.keyboard.press("Escape")]);
+  await page.locator(".s-found").first().waitFor();
+  await settings("Lenses");
+  assert.match(await text.inputValue(), /higher old-photos/);
+  await dialog.getByRole("button", { name: "Keep this lens" }).click();
+  await page.locator(".v-toast", { hasText: "Old pictures is kept" }).getByRole("button", { name: "Use now" }).click();
+  await page.waitForURL(/lens=/);
+  await page.locator(".s-found").first().waitFor();
+  assert.deepEqual((await titles(page)).slice(0, shown.length), shown);
+
+  // In and out again gives the same bytes.
+  await settings("Lenses");
+  const given = "! name: From a file\r\n! author: Somebody\n$boost=2,site=old-photos.example\n";
+  await dialog.locator("input[type=file]").setInputFiles({ name: "x.goggle", mimeType: "text/plain", buffer: Buffer.from(given) });
+  await dialog.getByRole("button", { name: "Keep this lens" }).click();
+  const [file] = await Promise.all([page.waitForEvent("download"), (async () => {
+    await dialog.getByRole("button", { name: "More: From a file" }).click();
+    await page.getByRole("menuitem", { name: "Save it as a file" }).click();
+  })()]);
+  assert.equal(file.suggestedFilename(), "From a file.goggle");
+  assert.equal(await readFile(await file.path(), "utf8"), given);
+
+  // Shortcuts: found by name or site, and one's own.
+  await part("Shortcuts");
+  await dialog.getByPlaceholder("Find a shortcut or a site").fill("wikipedia");
+  await until("only that one", async () => (await dialog.locator(".s-bangs > li").count()) === 1);
+  await dialog.getByPlaceholder("Find a shortcut or a site").fill("");
+  await dialog.getByRole("button", { name: "A shortcut of your own" }).click();
+  await dialog.getByRole("textbox", { name: "Name" }).fill("!lib");
+  await dialog.getByRole("textbox", { name: "Address" }).fill("http://library.example/?q=%s");
+  assert.equal(await dialog.getByRole("button", { name: "Keep this shortcut" }).isDisabled(), true);
+  await dialog.getByRole("textbox", { name: "Address" }).fill("https://library.example/?q=%s");
+  await dialog.getByRole("button", { name: "Keep this shortcut" }).click();
+  await until("it stands first", async () => /^!lib\s+library\.example/.test(await dialog.locator(".s-bangs > li").first().innerText()));
+  await dialog.getByRole("button", { name: "Remove: !lib" }).click();
+  await page.locator(".v-toast", { hasText: "!lib is removed" }).getByRole("button", { name: "Undo" }).click();
+  await until("it is back", async () => (await dialog.getByText("!lib", { exact: true }).count()) === 1);
+
+  // Sources: what each gets to see, and its switch.
+  await part("Sources");
+  assert.match(await dialog.locator(".s-one").first().innerText(), /VANTA's index[^]*Nothing leaves this computer[^]*Always on/);
+  assert.equal(await dialog.getByRole("switch", { name: "A web search service" }).isDisabled(), true);
+  await dialog.getByRole("switch", { name: "Sample Atlas" }).click();
+  await done();
+  assert.ok(!(await page.locator(".s-heard").innerText()).includes("Sample Atlas"));
+  await page.goto(`${PAGE}?q=towers&state=managed`);
+  await settings();
+  assert.ok(await dialog.getByText("Set by whoever manages this computer").count());
   await page.context().close();
 }
 { // Arabic: the whole page turns, each piece of text keeps its own direction, and nothing sticks out at any width.

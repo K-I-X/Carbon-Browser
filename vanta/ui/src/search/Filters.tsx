@@ -5,7 +5,8 @@ import { Field, Key, menuProps, openPopover, toast, type Items } from "../contro
 import { Icon } from "../icons/Icon";
 import { day, FILTERS, KINDS, turned } from "./address";
 import { ago, boot, fixed, go, say, search, sources, to, wished, writing } from "./state";
-import { LANGUAGES, REGIONS } from "./places";
+import { LANGUAGES, REGIONS } from "./regions";
+import { openSettings } from "./settings";
 import { roughly } from "./Places";
 import { apart, ltr } from "./words";
 
@@ -130,9 +131,10 @@ export function Filters() {
       {can("region") && <Filter name={words.region} shown={s.region ? w.name("region", s.region) : words.everywhere} on={s.region !== wished.value.region} items={() => [
         { label: words.everywhere, on: !s.region, run: () => go({ region: null }) }, "-", ...list(REGIONS, "region").map(({ code, label }) => ({ label, on: s.region === code, run: () => go({ region: code }) })),
       ]} />}
-      {boot.value.lenses.length > 0 && <Filter name={words.lens} shown={lens ? lens.name : words.lens} on={!!lens} items={() => [
+      <Filter name={words.lens} shown={lens ? lens.name : words.lens} on={!!lens} items={() => [
         { label: words.any, on: !lens, run: () => go({ lens: null }) }, "-", ...boot.value.lenses.map((l) => ({ label: l.name, on: l.id === s.lens, run: () => go({ lens: l.id, plain: false }) })),
-      ]} />}
+        "-", { label: words.makeLens, run: () => openSettings("lenses") },
+      ]} />
       <Filter name={words.safe} shown={`${words.safe}: ${words.safeValue[s.safe].toLowerCase()}`} on={s.safe !== wished.value.safe} locked={fixed("search.safe")} items={() => (["strict", "moderate", "off"] as const).map((safe) => ({ label: words.safeValue[safe], note: words.safeAbout[safe], on: s.safe === safe, run: () => go({ safe }) }))} />
       {filtered() && <a class="s-reset" href={to(unfiltered())}>{words.reset}</a>}
     </div>

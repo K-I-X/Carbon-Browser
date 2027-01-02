@@ -25,12 +25,13 @@ const lenses = () => [...kept.lenses, ...LENSES.map((l) => ({ ...l, followed: ke
 const SHORTCUTS: Shortcut[] = ([["w", "Wikipedia", "en.wikipedia.org", "https://en.wikipedia.org/wiki/Special:Search?search=%s"], ["r", "Reddit", "www.reddit.com", "https://www.reddit.com/search?q=%s"], ["yt", "YouTube", "www.youtube.com", "https://www.youtube.com/results?search_query=%s"], ["gh", "GitHub", "github.com", "https://github.com/search?q=%s"], ["mdn", "MDN Web Docs", "developer.mozilla.org", "https://developer.mozilla.org/search?q=%s"], ["osm", "OpenStreetMap", "www.openstreetmap.org", "https://www.openstreetmap.org/search?query=%s"]] as const).map(([name, title, site, url]) => ({ name, title, site, url, own: false }));
 
 function check(text: string) {
-  const faults: [number, string][] = [], lines = text.split("\n");
+  const faults: [number, string][] = [], lines = text.split(/\r?\n/);
   let rules = 0;
   const head = (name: string) => lines.map((l) => new RegExp(`^!\\s*${name}:\\s*(.+)$`, "i").exec(l)?.[1]).find(Boolean) ?? "";
   lines.forEach((line, i) => {
     if (!line.trim() || line.startsWith("!")) return;
     rules++;
+    if (/^(higher|lower|never)(\s|$)/.test(line)) return void (/^(higher|lower) \S+\.\S+( ([1-9]|10))?$|^never \S+\.\S+$/.test(line.trim()) || faults.push([i + 1, "After “higher”, “lower” or “never” comes a site, like “higher example.org 3”."]));
     const options = line.includes("$") ? line.slice(line.lastIndexOf("$") + 1).split(",") : [];
     for (const o of options) if (!/^(discard|(boost|downrank)(=([1-9]|10))?|site=[\w.-]+|inurl|intitle|indescription|incontent)$/.test(o)) faults.push([i + 1, `“${o}” isn't an option. There are boost, downrank, discard, site=, inurl, intitle, indescription and incontent.`]);
   });
@@ -40,8 +41,15 @@ function check(text: string) {
 /** How strongly the first fitting rule of a lens moves an address, and the rule. */
 function rule(text: string, url: string): [number, string] | null {
   let out: [number, string] | null = null;
-  for (const line of text.split("\n")) {
+  for (const line of text.split(/\r?\n/)) {
     if (!line.trim() || line.startsWith("!")) continue;
+    const own = /^(higher|lower|never) (\S+?)(\/\S*)?(?: (\d+))?$/.exec(line.trim());
+    if (own) {
+      const { host, pathname } = new URL(url), fits = (host === own[2] || host.endsWith(`.${own[2]}`)) && pathname.startsWith(own[3] ?? "/");
+      const force = own[1] === "never" ? -99 : (own[1] === "higher" ? 1 : -1) * +(own[4] ?? 1);
+      if (fits && (!out || Math.abs(force) > Math.abs(out[0]))) out = [force, line];
+      continue;
+    }
     const at = line.lastIndexOf("$"), pattern = line.slice(0, at < 0 ? undefined : at).replace(/\|/g, ""), options = at < 0 ? [] : line.slice(at + 1).split(",");
     const site = options.find((o) => o.startsWith("site="))?.slice(5), by = options.find((o) => /^(boost|downrank|discard)/.test(o)) ?? "boost";
     const host = new URL(url).host;
@@ -53,8 +61,12 @@ function rule(text: string, url: string): [number, string] | null {
 }
 const lensed = (items: Results["items"], text: string) => items.map((f, i) => ({ f, i, by: rule(text, f.url) })).filter((x) => x.by?.[0] !== -99).sort((a, b) => a.i - (a.by?.[0] ?? 0) * 1.5 - (b.i - (b.by?.[0] ?? 0) * 1.5));
 
+const off = () => (kept.settings["search.sourcesOff"] as string[] | undefined) ?? [];
 function answer(search: Search): Results {
-  const all = found_for(search, state === "cards"), before = all.items.length;
+  const all = found_for(search, state === "cards"), on = (id: string) => !off().includes(id);
+  all.items = all.items.filter((f) => f.sources.some(on));
+  all.sources = all.sources.filter((s) => on(s.source));
+  const before = all.items.length;
   const gone = (host: string) => kept.hidden.some((h: string) => host === h || host.endsWith(`.${h}`));
   if (!search.plain) {
     all.items = all.items.filter((f) => !gone(f.shown.host));
@@ -108,7 +120,7 @@ const handlers: { [C in SearchCmd["cmd"]]?: (args: Extract<SearchCmd, { cmd: C }
     if (words.length > 1 && !words.startsWith("!")) setTimeout(() => hear({ ev: "address.suggestions", data: { text, inline: null, items: ["towers", "towers height", "weather", "airport"].map((w) => ({ kind: "search", title: `${words} ${w}`, url: `?q=${encodeURIComponent(`${words} ${w}`)}`, shown: "", icon: null, tab: null })) } }), 120);
     return { text, inline: null, items: suggest(text) };
   },
-  sources: () => SOURCES.map((s) => ({ ...s, on: s.on && !((kept.settings["search.sourcesOff"] as string[] | undefined) ?? []).includes(s.id) })),
+  sources: () => SOURCES.map((s) => ({ ...s, on: s.on && !off().includes(s.id) })),
   hide: ({ domain, hide }) => {
     const before = kept.weights[domain] ?? 0;
     kept.hidden = [...kept.hidden.filter((h: string) => h !== domain), ...(hide ? [domain] : [])];
@@ -134,6 +146,11 @@ const handlers: { [C in SearchCmd["cmd"]]?: (args: Extract<SearchCmd, { cmd: C }
     const { name, about, rules } = check(text), lens: Lens = { id: id ?? `own${Date.now()}`, name, about, author: "", licence: "", url: "", text, rules, own: true, followed: true };
     kept.lenses = [...kept.lenses.filter((l: Lens) => l.id !== lens.id), lens];
     return lens;
+  },
+  fetchLens: ({ url }) => {
+    const text = `! name: Fetched sample\n! description: As if it came from ${new URL(url).host}\n! author: Sample Author\n! license: CC0-1.0\nhigher architecture.example 4\n`;
+    kept.lenses = [...kept.lenses, { ...LENSES[1]!, id: url, name: "Fetched sample", about: `As if it came from ${new URL(url).host}`, url, text, rules: 1, followed: true }];
+    return kept.lenses.at(-1);
   },
   followLens: ({ id, follow }) => ((kept.settings[`follow.${id}`] = follow), null),
   removeLens: ({ id }) => ((kept.lenses = kept.lenses.filter((l: Lens) => l.id !== id)), null),

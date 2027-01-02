@@ -46,7 +46,7 @@ export function Notes({ late = false }: { late?: boolean }) {
       ) : <p class="s-note s-spelling"><a class="link" href={to({ text: r.spelling, asTyped: false })}>{words.meant(apart(r.spelling))}</a></p>)}
       {r.notes.map((n) => here(noteKey(n)) && <p key={noteKey(n)} class="s-note">{words.note[n.kind]?.(apart(named(n.kind, n.what)), n.count)}</p>)}
       {s.plain ? !late && <p class="s-note">{words.rulesOff} <a class="link" href={to({ plain: false })}>{words.withRules}</a></p>
-        : ruled(r) && here("rules") && <p class="s-note">{words.rulesOn} <a class="link" href={to({ plain: true })}>{words.without}</a></p>}
+        : ruled(r) && here("rules") && <p class="s-note">{words.rulesOn} <a class="link" href={to({ plain: true })}>{words.without}</a> <button type="button" class="link" onClick={() => openSettings("sites")}>{words.yourSites}</button></p>}
     </>
   );
 }

@@ -1,6 +1,7 @@
 // A made-up city by a made-up sea, as vector tiles, so that the map can be tested without a map server.
 import { fromGeojsonVt } from "@maplibre/vt-pbf";
 import { GeoJSONVT } from "@maplibre/geojson-vt";
+import { zxyToTileId } from "pmtiles";
 
 const MIDDLE = [47.99, 29.365];
 const at = (x, y) => [MIDDLE[0] + x / 100, MIDDLE[1] + y / 110];
@@ -28,11 +29,35 @@ const LAYERS = {
   poi: [spot(0.9, -2.6, { class: "railway", "name:en": "Sample Station", "name:ar": "محطة المثال" })],
 };
 const made = Object.fromEntries(Object.entries(LAYERS).map(([name, features]) => [name, new GeoJSONVT({ type: "FeatureCollection", features }, { maxZoom: 14, indexMaxZoom: 6, indexMaxPoints: 0, buffer: 64 })]));
+// PMTiles version 3, uncompressed: a head of 127 bytes, one list of tiles, a few words about it, and the tiles.
+const whole = (n) => (n < 128 ? [n] : [(n % 128) | 128, ...whole(Math.floor(n / 128))]);
+function archive() {
+  const tiles = [], [long, lat] = MIDDLE, reach = 0.17;
+  for (let z = 0; z <= 14; z++) {
+    const x = (at) => Math.floor(((at + 180) / 360) * 2 ** z), y = (at) => Math.floor(((1 - Math.asinh(Math.tan((at * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z);
+    for (let a = x(long - reach); a <= x(long + reach); a++) for (let b = y(lat + reach); b <= y(lat - reach); b++) {
+      const layers = Object.fromEntries(Object.entries(made).flatMap(([name, index]) => ((tile) => (tile ? [[name, tile]] : []))(index.getTile(z, a, b))));
+      if (Object.keys(layers).length) tiles.push({ id: zxyToTileId(z, a, b), body: Buffer.from(fromGeojsonVt(layers, { version: 2 })) });
+    }
+  }
+  tiles.sort((a, b) => a.id - b.id);
+  const list = Buffer.from([...whole(tiles.length), ...tiles.flatMap((t, i) => whole(t.id - (tiles[i - 1]?.id ?? 0))), ...tiles.flatMap(() => [1]), ...tiles.flatMap((t) => whole(t.body.length)), ...tiles.flatMap((_, i) => (i ? [0] : [1]))]);
+  const about = Buffer.from(JSON.stringify({ name: "A made-up city" })), body = Buffer.concat(tiles.map((t) => t.body)), head = Buffer.alloc(127);
+  head.write("PMTiles");
+  head[7] = 3;
+  [127, list.length, 127 + list.length, about.length, 0, 0, 127 + list.length + about.length, body.length, tiles.length, tiles.length, tiles.length].forEach((n, i) => head.writeBigUInt64LE(BigInt(n), 8 + i * 8));
+  // In order; nothing is packed; vector tiles; zoom 0 to 14.
+  [1, 1, 1, 1, 0, 14].forEach((n, i) => (head[96 + i] = n));
+  [-180, -85, 180, 85].forEach((n, i) => head.writeInt32LE(n * 1e7, 102 + i * 4));
+  return Buffer.concat([head, list, about, body]);
+}
+let file;
+export const MAP = "**/vanta-map.pmtiles";
+/** Answers for the map's file as the program does: in pieces. */
 export async function serveTiles(context) {
-  await context.route("https://tiles.openfreemap.org/**", (route) => {
-    const [, z, x, y] = /\/(\d+)\/(\d+)\/(\d+)\.pbf/.exec(route.request().url()) ?? [], headers = { "Access-Control-Allow-Origin": "*" };
-    if (!z) return route.fulfill({ headers, contentType: "application/json", body: JSON.stringify({ tilejson: "3.0.0", tiles: ["https://tiles.openfreemap.org/sample/{z}/{x}/{y}.pbf"], minzoom: 0, maxzoom: 14 }) });
-    const layers = Object.fromEntries(Object.entries(made).flatMap(([name, index]) => ((tile) => (tile ? [[name, tile]] : []))(index.getTile(+z, +x, +y))));
-    return route.fulfill({ headers, contentType: "application/x-protobuf", body: Buffer.from(fromGeojsonVt(layers, { version: 2 })) });
+  file ??= archive();
+  await context.route(MAP, (route) => {
+    const [, from, to] = /bytes=(\d+)-(\d+)/.exec(route.request().headers().range ?? "") ?? [], part = file.subarray(+from, +to + 1);
+    return from === undefined ? route.fulfill({ status: 416 }) : route.fulfill({ status: 206, headers: { "Content-Range": `bytes ${from}-${+from + part.length - 1}/${file.length}` }, contentType: "application/octet-stream", body: part });
   });
 }
