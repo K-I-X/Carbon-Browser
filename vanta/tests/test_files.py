@@ -181,7 +181,8 @@ def test_asking_where_to_save(v):
     time.sleep(1)
     press("esc")
     until("nothing is left of it", lambda: len(listed(v)) == 1)
-    check([f.name for f in folder.iterdir()], ["another.txt"])
+    # The engine takes its half of the file away a moment later.
+    until("not in the folder either", lambda: [f.name for f in folder.iterdir()] == ["another.txt"])
 
 
 def test_before_the_interface_shows_downloads(v):
@@ -311,7 +312,11 @@ def test_a_picture_and_a_video_of_ones_own(v):
     check(v.ui("fetch('/wallpaper/..%5Cvanta.db').then(r => r.status)"), 404)
 
     choose("Your video", video)
-    until("the video plays", lambda: v.ui("document.querySelector('.n-page video')?.currentTime > 2"), 20)
+    try:
+        until("the video plays", lambda: v.ui("document.querySelector('.n-page video')?.currentTime > 2"), 20)
+    finally:
+        state = v.ui("[...document.querySelectorAll('video')].map(v => [v.parentElement.className, v.currentTime, v.paused, v.readyState, v.networkState, String(v.duration), v.error?.message, v.buffered.length && v.buffered.end(0), v.src])")
+        print("      the video:", state, v.ui("[document.hasFocus(), matchMedia('(prefers-reduced-motion)').matches]"), flush=True)
     v.shot("own-video")
     until("the picture from before is deleted", lambda: len(list(copy.parent.iterdir())) == 1)
     check(v.ui(f"fetch('{address}').then(r => r.status)"), 404)

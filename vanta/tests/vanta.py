@@ -130,7 +130,8 @@ class Vanta:
             self.shot("BAD-" + self.name)
             try:
                 state = self.state()
-                self.last = f"phases: {state['phases']}\n" + "\n".join(f"{w['focus']} {w['layout']}" for w in state["windows"])
+                self.last = f"phases: {state['phases']}\n" + "\n".join(
+                    f"{w['focus']} {w['state']} {[(t['url'], t['title'], t['loading'], t.get('stage'), t['life']) for t in w['tabs']['tabs']]}\n{w['layout']}" for w in state["windows"])
             except (Failed, OSError):
                 self.last = f"VANTA doesn't answer; it ended with {self.process.poll()}"
         self.stop()
