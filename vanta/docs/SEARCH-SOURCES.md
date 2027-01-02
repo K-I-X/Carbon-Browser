@@ -100,7 +100,7 @@ There is no free source of the whole web that a program on many people's compute
 |---|---|
 | `q` | the words; operators go in here: `"exact"`, `-word`, `a OR b`, `site:`, `-site:`, `filetype:`, `lang:` |
 | `count`, `offset` | up to 20 results; page 0 to 9, so 200 at most |
-| `country`, `search_lang`, `ui_lang` | `ALL` for Kuwait, or `SA`; `ar`; `en-US`, for Arabic no country of the Gulf is offered. `search_lang` prefers, `lang:` restricts |
+| `country`, `search_lang`, `ui_lang` | `ALL` for Kuwait, or `SA`; `ar`; `en-US` (it only affects their own labels; there is no Arabic one). `search_lang` prefers, `lang:` restricts |
 | header `x-loc-country` | `KW`, where the person is |
 | `safesearch` | `off`, `moderate`, `strict` |
 | `freshness` | `pd`, `pw`, `pm`, `py`, or `2026-01-01to2026-06-30` |
