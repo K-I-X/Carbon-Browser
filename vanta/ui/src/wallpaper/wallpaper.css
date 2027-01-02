@@ -40,6 +40,7 @@
 
   @media (forced-colors: active) {
     [data-glass] { background: Canvas; backdrop-filter: none; border: 1px solid CanvasText; }
+    [data-glass][data-selected] { outline: 2px solid Highlight; outline-offset: 1px; }
     [data-glass]::after, .w-rim { display: none; }
     .w-wall { visibility: hidden; }
   }

@@ -58,7 +58,7 @@ void main() {
   lit = (.07 + .42 * room * (.25 + .75 * exp(-sq((at.y / size.y - .55) / .5)))) * (.5 + chance(n + 8.)) * (.4 + 1.5 * shine) + hand_ * (.5 + .8 * chance(n + 4.)) + jump * .8;
   // They are swept aside where there are words.
   float swept = texture(words, at / size).r;
-  lit *= 1. - .84 * swept;
+  lit *= 1. - .92 * swept;
   faint = swept * .6;
   half_.y *= 1. - .5 * swept * day;
   gl_Position = vec4(to / size * vec2(2., -2.) + vec2(-1., 1.), 0., 1.);

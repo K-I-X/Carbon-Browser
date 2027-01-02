@@ -3,10 +3,14 @@
 import { contrast, mix } from "../look/theme.ts";
 import type { Ground, Stage, Words } from "./stage.ts";
 
-/** The first part of `shade` over the brightest or darkest spots that lets `ink` be read at `ratio`. */
+/** The least part of `shade` over these spots that lets `ink` be read on all of them at `ratio`. */
 export function shadeFor(spots: readonly string[], ink: string, shade: string, ratio: number): number {
-  const hardest = spots.reduce((a, b) => (contrast(ink, a) < contrast(ink, b) ? a : b), shade);
-  for (let share = 0; share < 1; share += 0.04) if (contrast(ink, mix(hardest, shade, share)) >= ratio) return share;
+  // Between the brightest and the darkest lie all the others, if both end up on the same side of the ink.
+  const light = (c: string) => contrast(c, "#000000"), ends = [spots.reduce((a, b) => (light(a) > light(b) ? a : b), shade), spots.reduce((a, b) => (light(a) < light(b) ? a : b), shade)];
+  for (let share = 0; share < 1; share += 0.04) {
+    const [high, low] = ends.map((c) => mix(c, shade, share)) as [string, string];
+    if (contrast(ink, high) >= ratio && contrast(ink, low) >= ratio && light(high) < light(ink) === light(low) < light(ink)) return share;
+  }
   return 1;
 }
 
@@ -38,6 +42,8 @@ export function limitFor(ink: string, ratio: number): { limit: number; light: bo
 /** A picture that the browser won't let us look at: it may be white or black anywhere. */
 export const ANY = "any";
 let ground: Ground | typeof ANY | null = null, place: HTMLElement | null = null, stage: Stage | null = null;
+/** In glass, with something to spare for the light on its own surface. */
+const IN_GLASS = 5.2;
 const texts = new Set<HTMLElement>();
 /** Large figures need less, as in WCAG. */
 const wanted = (style: CSSStyleDeclaration) => (parseFloat(style.fontSize) >= 24 ? 3.2 : 4.7);
@@ -50,7 +56,7 @@ const inks = (element: HTMLElement) =>
 
 /** Half of what is behind glass is the glass itself, so behind it there may be more light. */
 function through(style: CSSStyleDeclaration) {
-  const own = hexOf(style.getPropertyValue("--ink2").trim()) ?? "#97979f", well = hexOf(style.getPropertyValue("--well").trim()) ?? "#060608", { limit, light } = limitFor(own, 4.7);
+  const own = hexOf(style.getPropertyValue("--ink2").trim()) ?? "#97979f", well = hexOf(style.getPropertyValue("--well").trim()) ?? "#060608", { limit, light } = limitFor(own, IN_GLASS);
   const seen = 2 * limit ** (1 / 2.2) - ((contrast(well, "#000000") - 1) * 0.05) ** (1 / 2.2);
   return { light, limit: Math.max(0.004, Math.min(0.97, seen)) ** 2.2 };
 }
@@ -72,30 +78,38 @@ function tell() {
   });
 }
 /** Glass and pictures can't hold back: there a shade is laid between, as much as the measured ground asks for. */
-function judge(element: HTMLElement) {
+function shade(element: HTMLElement, all: DOMRect, own: DOMRect): number {
   const glass = element.dataset.glass !== undefined;
-  if (!ground || !place || (stage && !glass)) return element.style.setProperty("--shade", "0");
-  const own = element.getBoundingClientRect(), all = place.getBoundingClientRect(), style = getComputedStyle(element);
-  if (!own.width || !all.width) return;
-  const faint = hexOf(style.getPropertyValue("--ink2").trim()), shade = hexOf(style.getPropertyValue(glass ? "--well" : "--page").trim());
-  if (!faint || !shade) return;
-  const box = { x: (own.left - all.left) / all.width, y: (own.top - all.top) / all.height, w: own.width / all.width, h: own.height / all.height };
-  const seen = ground === ANY ? ["#000000", "#ffffff"] : spots(ground, box);
-  element.style.setProperty("--shade", Math.max(...(glass ? [{ ink: faint, ratio: 4.7 }] : inks(element)).map(({ ink, ratio }) => shadeFor(seen, ink, shade, ratio)), 0).toFixed(2));
+  if (!ground || !own.width || !all.width || (stage && !glass)) return 0;
+  const style = getComputedStyle(element), faint = hexOf(style.getPropertyValue("--ink2").trim()), under = hexOf(style.getPropertyValue(glass ? "--well" : "--page").trim());
+  if (!faint || !under) return 0;
+  const seen = ground === ANY ? ["#000000", "#ffffff"] : spots(ground, { x: (own.left - all.left) / all.width, y: (own.top - all.top) / all.height, w: own.width / all.width, h: own.height / all.height });
+  return Math.max(0, ...(glass ? [{ ink: faint, ratio: IN_GLASS }] : inks(element)).map(({ ink, ratio }) => shadeFor(seen, ink, under, ratio)));
+}
+/** Words in one row get one shade, or a row of labels would look blotched. */
+function judge() {
+  if (!place) return;
+  const all = place.getBoundingClientRect(), rows = new Map<number, number>();
+  const each = [...texts].map((element) => {
+    const own = element.getBoundingClientRect(), row = element.dataset.glass === undefined ? Math.round(own.top) : -1 - rows.size, much = shade(element, all, own);
+    rows.set(row, Math.max(rows.get(row) ?? 0, much));
+    return [element, row] as const;
+  });
+  for (const [element, row] of each) element.style.setProperty("--shade", rows.get(row)!.toFixed(2));
 }
 /** What the wallpaper looks like now, and the stage when it is a scene. */
 export function behind(now: Ground | typeof ANY | null, where: HTMLElement, by: Stage | null = null) {
   const other = by !== stage || where !== place;
   [ground, place, stage] = [now, where, by];
-  texts.forEach(judge);
+  judge();
   if (other) tell();
 }
 /** The theme changed, and with it the ink, or words have moved without changing their own size. */
-export const again = () => (texts.forEach(judge), tell());
+export const again = () => (judge(), tell());
 /** A ref for anything with text that lies directly on the wallpaper, and for glass. Put `data-ground` on the text too. */
 export function onWallpaper(element: HTMLElement) {
   texts.add(element);
-  const size = new ResizeObserver(() => (judge(element), tell()));
+  const size = new ResizeObserver(again);
   size.observe(element);
   return () => (size.disconnect(), texts.delete(element), tell());
 }

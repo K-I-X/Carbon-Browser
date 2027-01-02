@@ -12,6 +12,8 @@ test("the shade is enough for the worst spot, and no more than that", () => {
   const share = shadeFor(["#0b0b0d", "#c8ccd8"], ink, ground, 4.7);
   assert.ok(contrast(ink, mix("#c8ccd8", ground, share)) >= 4.7);
   assert.ok(contrast(ink, mix("#c8ccd8", ground, share - 0.05)) < 4.7);
+  // A middle grey is nearest to other greys, but once shaded the bright spot is the hard one.
+  assert.ok(contrast("#9e9e9e", mix("#f5eedc", "#000000", shadeFor(["#f5eedc", "#808080", "#101010"], "#9e9e9e", "#000000", 4.7))) >= 4.7);
   assert.ok(shadeFor(["#000000"], "#12202b", "#e9eff4", 4.7) > 0.5, "dark spots under dark words, in a light theme");
 });
 test("only what lies behind the words is looked at, and never past the picture's edge", () => {

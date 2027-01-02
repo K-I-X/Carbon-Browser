@@ -76,6 +76,7 @@ vec3 scene(vec2 p) {
     // The same colour as `hue` above.
     const most = Math.max(...look.tint), own = (most - Math.min(...look.tint)) / most > 0.2, green = (own ? look.tint.map((c) => c / most) : [0.3, 0.92, 0.62]) as unknown as RGB;
     const glow = (x: number) => css(look.bg, green, x * (look.day ? 0.7 : 1));
-    return `linear-gradient(transparent 69.5%, ${css(look.bg, [0, 0, 0], look.day ? 0.1 : 0.45)} 70%, transparent 74%), radial-gradient(38% 26% at 34% 34%, ${glow(0.5)}, transparent), radial-gradient(44% 20% at 70% 27%, ${glow(0.35)}, transparent), radial-gradient(40% 18% at 36% 88%, ${glow(0.2)}, transparent), ${css(look.bg)}`;
+    const night = css(look.bg).replace(")", " / "), hem = (at: string, x: number) => `radial-gradient(${at}, transparent 69.8%, ${glow(x)} 70.3%, ${glow(x * 0.55)} 76%, ${glow(x * 0.2)} 88%, transparent 106%)`;
+    return `linear-gradient(transparent 69.8%, ${css(look.bg, [0, 0, 0], look.day ? 0.12 : 0.5)} 70%, ${css(look.bg, green, 0.05)} 72%, ${css(look.bg, green, 0.12)} 86%, ${css(look.bg)}), repeating-linear-gradient(90deg, transparent 0, ${night}.5) 9px, transparent 17px, ${night}.3) 31px, transparent 38px, ${night}.62) 57px, transparent 73px), ${hem("46% 62% at 22% 92%", 0.62)}, ${hem("58% 74% at 74% 92%", 0.4)}, ${css(look.bg)}`;
   },
 };
