@@ -488,8 +488,11 @@ Every feature of the three, one by one, with its expected behaviour, state, test
 - [ ] Pages of results, how links open, units, languages of the page and of the results, managed limits for SafeSearch
 - [ ] Say what you think of a result
 - [ ] `!` shortcuts with a directory one can search, and one's own
+- [ ] A `!` shows where it goes before it goes there; words reach another site only that way
+- [ ] Says which operators it didn't understand
 - [ ] All operators: `"…"` `+` `-` `AND` `OR` `NOT` `site:` `ext:` `filetype:` `intitle:` `inbody:` `inpage:` `lang:` `loc:`
-- [ ] Sites shown higher, lower or never, with undo and reset
+- [ ] Sites shown higher, lower or never, with undo and reset, and left out of account for one search
+- [ ] One click back to the results without any of one's own rules
 - [ ] Lenses: ranking rules one can find, follow, make, change, try, import, export and pick for a search
 - [ ] Why a result moved
 
@@ -498,7 +501,8 @@ Every feature of the three, one by one, with its expected behaviour, state, test
 - [ ] A short answer with its sources, when wanted
 - [ ] Ask: a conversation with sources, pictures, news, videos, places and products
 - [ ] Deep research
-- [ ] Questions about a picture
+- [ ] Questions about a picture, with a clear step before it is sent
+- [ ] How long conversations are kept is the person's choice
 - [ ] Delete a conversation; share one only on purpose
 - [ ] Boards beside the conversation: sections, tables, checklists, place cards, pins on a map
 - [ ] Changes the AI suggests wait for a yes; versions, undo and redo
@@ -507,7 +511,9 @@ Every feature of the three, one by one, with its expected behaviour, state, test
 
 ### Near and now
 
-- [ ] Places with their town when names repeat; one's own place only when allowed, or a town by hand
+- [ ] Places with their town when names repeat
+- [ ] Location off, a town by hand, or by permission, saying how exact it is and who gets it
+- [ ] Products with real offers
 - [ ] Hours and details of businesses
 - [ ] Buildings in 3D, terrain, transit, signs and street photos where a licence allows it
 - [ ] Weather, sun times, definitions, translation, units, sums
@@ -524,11 +530,26 @@ Every feature of the three, one by one, with its expected behaviour, state, test
 - [ ] A second provider only when switched on and allowed
 - [ ] Never claims to cover the whole web before it does
 
+### Proof, in the built Windows program
+
+Live results and samples are told apart. What a service prevents is written with its exact reason.
+
+- [ ] An exact phrase with a site
+- [ ] A `!` shortcut
+- [ ] A hidden site, still hidden after a restart
+- [ ] A lens, on and off again
+- [ ] Back from a place on the map
+- [ ] An AI answer checked against what it cites
+- [ ] A Board, changed
+- [ ] A whole search with AI and location off
+- [ ] The network away; a key missing
+- [ ] The same English and Arabic questions in Google, Bing and Brave, by people
+
 ## Browser Tools
 
 One place for the everyday tools: in the menu with search, on the toolbar when pinned, and in the sidebar.
 
-- [ ] Find, open and pin any tool
+- [ ] Find, open and pin any tool; the essential ones first
 - [ ] History, bookmarks with folders, import and export
 - [ ] Downloads: progress, retry, show in folder
 - [ ] Find in page, zoom and reset, full screen
