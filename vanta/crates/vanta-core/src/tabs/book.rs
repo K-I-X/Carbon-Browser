@@ -62,6 +62,9 @@ pub struct Closed {
     /// Each with its place among its window's tabs.
     pub tabs: Vec<(usize, Tab)>,
     pub active: Option<Id>,
+    /// For a Space: its place among the others, and the windows that showed it.
+    pub space_at: Option<usize>,
+    pub shown_in: Vec<Id>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -768,9 +771,12 @@ impl Book {
         };
         let at = at.ok_or("There is nothing to bring back.")?;
         let closed = (*self.state.closed.remove(at)).clone();
-        let Closed { space, window, folders, splits, tabs, active, .. } = closed;
+        let Closed { space, window, folders, splits, tabs, active, space_at, shown_in, .. } = closed;
+        // Undo puts a Space back as it was, which is in the background when nobody was in it. Picked from the list, it is shown.
+        let undone = space.as_ref().filter(|_| which.is_none() && space_at.is_some()).map(|s| s.id.clone());
         if let Some(space) = space.filter(|s| self.state.spaces.iter().all(|known| known.id != s.id)) {
-            self.state.spaces.push(space);
+            let end = self.state.spaces.len();
+            self.state.spaces.insert(space_at.unwrap_or(end).min(end), space);
         }
         // A window comes back under a new id: the old one was a real window, and that is gone.
         let back = window.map(|w| {
@@ -805,7 +811,17 @@ impl Book {
             self.insert(tab, before);
         }
         self.state.splits.extend(splits);
-        if let Some(tab) = &shown {
+        if let Some(space) = undone {
+            let home = shown.as_ref().and_then(|t| self.tab(t)).map(|t| t.window.clone());
+            for w in &mut self.state.windows {
+                if let Some(tab) = shown.clone().filter(|_| home.as_ref() == Some(&w.id)) {
+                    w.active.insert(space.clone(), tab);
+                }
+                if shown_in.contains(&w.id) {
+                    w.space = space.clone();
+                }
+            }
+        } else if let Some(tab) = &shown {
             self.show(tab);
         }
         Ok(shown.into())

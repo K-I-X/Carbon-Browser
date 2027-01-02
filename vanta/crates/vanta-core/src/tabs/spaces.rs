@@ -77,7 +77,9 @@ impl Book {
         let at = self.state.spaces.iter().position(|s| s.id == id).unwrap_or_default();
         let tabs: Vec<Id> = self.state.windows.iter().flat_map(|w| &w.tabs).filter(|t| self.tab(t).is_some_and(|t| t.space == id)).cloned().collect();
         let folders = self.state.folders.iter().filter(|f| f.space == id).cloned().collect();
-        let closed = self.remember(&tabs, ClosedKind::Space, ask.now);
+        let active = self.state.windows.iter().find_map(|w| w.active.get(id)).cloned();
+        let shown_in = self.state.windows.iter().filter(|w| w.space == id).map(|w| w.id.clone()).collect();
+        let closed = Closed { active, space_at: Some(at), shown_in, ..self.remember(&tabs, ClosedKind::Space, ask.now) };
         self.remove(&tabs);
         self.state.folders.retain(|f| f.space != id);
         self.state.spaces.remove(at);

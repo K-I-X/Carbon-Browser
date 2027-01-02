@@ -473,6 +473,31 @@ fn a_removed_space_comes_back_with_its_tabs() {
 }
 
 #[test]
+fn undo_puts_a_removed_space_back_where_it_was_and_stays_on_the_page() {
+    let mut d = Desk::new();
+    let home = d.book.spaces()[0].id.clone();
+    let (work, night) = (d.space("Work"), d.space("Night sky"));
+    d.switch(&work);
+    let (w, _) = (d.open("w.com"), d.open("v.com"));
+    d.go(&w);
+    d.switch(&night);
+    let n = d.open("n.com");
+    let remove = |d: &mut Desk, space: &Id| d.with(|b, ask| b.apply_spaces(&SpacesCmd::Remove { space: space.clone() }, ask)).unwrap();
+    let order = |d: &Desk| d.book.spaces().iter().map(|s| s.id.clone()).collect::<Vec<_>>();
+    remove(&mut d, &work);
+    d.run(TabsCmd::Reopen { closed: None });
+    assert_eq!(order(&d), [home.clone(), work.clone(), night.clone()]);
+    assert_eq!(d.active(), Some(n.clone()), "still on the page that was being read");
+    d.switch(&work);
+    assert_eq!(d.active(), Some(w.clone()), "and there the same tab is in front");
+    // Removed while standing in it, the person is taken back into it.
+    remove(&mut d, &work);
+    assert_eq!(d.active(), Some(n));
+    d.run(TabsCmd::Reopen { closed: None });
+    assert_eq!((order(&d), d.active()), (vec![home, work, night], Some(w)));
+}
+
+#[test]
 fn a_space_searches_with_its_own_engine_and_is_checked() {
     let mut d = Desk::new();
     d.open("a.com");
