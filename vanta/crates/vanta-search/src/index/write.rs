@@ -41,7 +41,7 @@ const MOST_HINTS: usize = 200_000;
 /// Documents written between two commits.
 const STEP: u32 = 4000;
 /// Enough documents to answer a question of very common words from.
-const BEST: u32 = 20_000;
+const BEST: u32 = 12_000;
 
 /// What became of a document.
 #[derive(Debug, Clone, PartialEq, Eq)]

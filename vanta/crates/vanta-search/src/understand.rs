@@ -94,6 +94,8 @@ pub struct Query {
     pub only_region: bool,
     /// Operators nobody knows, or with a value that makes no sense. They were taken as words, and the page says so.
     pub odd: Vec<String>,
+    /// The first word that was too much. It and all after it aren't looked for.
+    pub cut: Option<String>,
 }
 
 impl Query {
@@ -130,6 +132,7 @@ impl Query {
 const QUOTES: &[char] = &['"', '“', '”', '„', '‟', '«', '»', '＂', '〝', '〞'];
 
 /// One piece of what was typed.
+#[derive(Default)]
 struct Piece {
     /// Before a colon, in small letters: `site`.
     name: String,
@@ -138,17 +141,26 @@ struct Piece {
     at: usize,
     quoted: bool,
     sign: Option<char>,
+    /// `(` or `)`, and no value.
+    bracket: Option<char>,
 }
 
 fn pieces(text: &str) -> Vec<Piece> {
     let mut out = vec![];
     let mut rest = text.char_indices().peekable();
+    let mut open = 0;
     while let Some(&(start, c)) = rest.peek() {
         if c.is_whitespace() {
             rest.next();
             continue;
         }
-        let mut piece = Piece { name: String::new(), value: String::new(), at: start, quoted: false, sign: None };
+        if c == ')' && open > 0 {
+            rest.next();
+            open -= 1;
+            out.push(Piece { bracket: Some(c), ..Piece::default() });
+            continue;
+        }
+        let mut piece = Piece { at: start, ..Piece::default() };
         let after = text[start + c.len_utf8()..].chars().next().unwrap_or(' ');
         if matches!(c, '-' | '−' | '–' | '+') && !after.is_whitespace() && !matches!(after, '-' | '+') {
             piece.sign = Some(if c == '+' { '+' } else { '-' });
@@ -167,6 +179,12 @@ fn pieces(text: &str) -> Vec<Piece> {
             }
         }
         piece.at = rest.peek().map_or(text.len(), |p| p.0);
+        if rest.next_if(|p| p.1 == '(').is_some() {
+            open += 1;
+            piece.bracket = Some('(');
+            out.push(piece);
+            continue;
+        }
         if let Some(&(at, open)) = rest.peek()
             && QUOTES.contains(&open)
         {
@@ -182,7 +200,7 @@ fn pieces(text: &str) -> Vec<Piece> {
             }
         } else {
             while let Some(&(_, c)) = rest.peek() {
-                if c.is_whitespace() || QUOTES.contains(&c) && !inch(&piece.value, c) {
+                if c.is_whitespace() || QUOTES.contains(&c) && !inch(&piece.value, c) || c == ')' && open > 0 {
                     break;
                 }
                 piece.value.push(c);
@@ -211,6 +229,67 @@ const FOREIGN: &[&str] = &[
     "define", "imagesize",
 ];
 
+/// What is inside one pair of brackets, or all of it.
+#[derive(Default)]
+struct Level {
+    all: Vec<Vec<Part>>,
+    /// Where the last thing begins, which an `OR` after it means. None after a filter.
+    last: Option<usize>,
+    or: bool,
+    /// The next thing may not be there.
+    not: bool,
+    /// Nothing in these brackets may be there.
+    none: bool,
+    /// `intitle:(one two)` is meant for both.
+    name: String,
+}
+
+impl Level {
+    /// Adds a word, a phrase or what was in brackets.
+    fn add(&mut self, unit: Vec<Vec<Part>>) {
+        if unit.is_empty() {
+            return;
+        }
+        let at = self.last.filter(|_| std::mem::take(&mut self.or));
+        let Some(at) = at else {
+            self.last = Some(self.all.len());
+            return self.all.extend(unit);
+        };
+        // (a and b) or (c and d) is the same as (a or c) and (a or d) and (b or c) and (b or d).
+        let before = self.all.split_off(at);
+        let strong = |p: &Part| Part { weak: false, ..p.clone() };
+        let either = |a: &[Part], b: &[Part]| a.iter().chain(b).map(strong).collect::<Vec<Part>>();
+        if before.len() * unit.len() <= 24 {
+            self.all.extend(before.iter().flat_map(|a| unit.iter().map(move |b| either(a, b))));
+        } else {
+            // shortcut: any of all these words is enough, needed only for long lists of long lists
+            self.all.push(either(&before.concat(), &unit.concat()));
+        }
+    }
+}
+
+/// The words of a phrase. A `*` alone in it stands for any one word.
+fn phrase(value: &str) -> Vec<Word> {
+    let mut words: Vec<Word> = vec![];
+    let mut from = 0;
+    let alone = |at: usize| !value[..at].ends_with(|c: char| !c.is_whitespace()) && !value[at + 1..].starts_with(|c: char| !c.is_whitespace());
+    for at in value.match_indices('*').map(|m| m.0).filter(|at| alone(*at)).chain([value.len()]) {
+        let inside = words::split(&value[from..at]);
+        words.extend(inside.into_iter().map(|w| Word { at: w.at.start + from..w.at.end + from, ..w }));
+        if at < value.len() && !words.is_empty() {
+            words.push(Word { exact: ANY.into(), stem: ANY.into(), at: at..at + 1, more: vec![] });
+        }
+        from = (at + 1).min(value.len());
+    }
+    while words.last().is_some_and(|w| w.exact == ANY) {
+        words.pop();
+    }
+    words
+}
+
+/// Any one word inside a phrase.
+pub(crate) const ANY: &str = "*";
+
 pub fn read(search: &Search) -> Query {
     let hidden = |c: &char| !matches!(c, '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}' | '\u{61c}');
     let text: String = crate::index::cut(search.text.trim(), LONGEST).chars().filter(hidden).collect();
@@ -224,26 +303,43 @@ pub fn read(search: &Search) -> Query {
         speaks: if arabic(&text) { "ar" } else { "en" },
         ..Query::default()
     };
-    let (mut or, mut not) = (false, false);
+    let mut levels = vec![Level::default()];
     let mut plain: Vec<String> = vec![];
     let mut count = 0;
-    for piece in pieces(&text) {
-        let bare = piece.name.is_empty() && !piece.quoted && piece.sign.is_none();
+    for mut piece in pieces(&text) {
+        let Some(level) = levels.last_mut() else { break };
+        match piece.bracket {
+            Some('(') => {
+                let none = std::mem::take(&mut level.not) || piece.sign == Some('-');
+                let name = if piece.name.is_empty() { level.name.clone() } else { piece.name };
+                if levels.len() < 20 {
+                    levels.push(Level { none, name, ..Level::default() });
+                }
+                continue;
+            }
+            Some(_) => {
+                close(&mut levels, &mut query);
+                continue;
+            }
+            None if piece.name.is_empty() => piece.name = level.name.clone(),
+            None => {}
+        }
+        let bare = piece.name == level.name && !piece.quoted && piece.sign.is_none();
         if bare {
             match piece.value.as_str() {
                 "OR" | "|" | "||" => {
-                    or = !query.all.is_empty();
+                    level.or = level.last.is_some();
                     continue;
                 }
                 "AND" | "&&" => continue,
                 "NOT" => {
-                    not = true;
+                    level.not = true;
                     continue;
                 }
                 _ => {}
             }
         }
-        let without = std::mem::take(&mut not) || piece.sign == Some('-');
+        let without = std::mem::take(&mut level.not) || piece.sign == Some('-');
         let (mut field, value) = (Field::Any, piece.value.as_str());
         // Filters take their piece away; a value that makes no sense leaves it as words.
         let filter = match piece.name.as_str() {
@@ -291,7 +387,10 @@ pub fn read(search: &Search) -> Query {
             _ => None,
         };
         match filter {
-            Some(true) => continue,
+            Some(true) => {
+                (level.last, level.or) = (None, false);
+                continue;
+            }
             Some(false) => query.odd.push(format!("{}:{value}", piece.name)),
             None => {}
         }
@@ -305,9 +404,12 @@ pub fn read(search: &Search) -> Query {
             "inurl" => field = Field::Address,
             _ => {}
         }
-        let mut words = words::split(value);
+        let mut words = if piece.quoted { phrase(value) } else { words::split(value) };
         words.iter_mut().for_each(|w| w.at = w.at.start + piece.at..w.at.end + piece.at);
-        words.truncate(MOST_WORDS.saturating_sub(count));
+        if count + words.len() > MOST_WORDS {
+            let more = words.split_off(MOST_WORDS.saturating_sub(count));
+            query.cut = query.cut.or(more.into_iter().next().map(|w| w.exact));
+        }
         count += words.len();
         if words.is_empty() {
             continue;
@@ -325,18 +427,13 @@ pub fn read(search: &Search) -> Query {
         } else {
             words.into_iter().map(|w| Part { weak: words::is_small(&w.exact), words: vec![w], exact, field }).collect()
         };
-        for (n, part) in parts.into_iter().enumerate() {
-            if std::mem::take(&mut or)
-                && n == 0
-                && let Some(last) = query.all.last_mut()
-            {
-                last.push(Part { weak: false, ..part });
-                last.iter_mut().for_each(|p| p.weak = false);
-            } else {
-                query.all.push(vec![part]);
-            }
-        }
+        level.add(parts.into_iter().map(|p| vec![p]).collect());
     }
+    // A bracket that is never closed lasts to the end.
+    while levels.len() > 1 {
+        close(&mut levels, &mut query);
+    }
+    query.all = levels.pop().map(|l| l.all).unwrap_or_default();
     query.plain = plain.join(" ");
     query.text = text;
     look_for_place(&mut query);
@@ -346,6 +443,16 @@ pub fn read(search: &Search) -> Query {
         query.all.iter_mut().flatten().for_each(|p| p.weak = false);
     }
     query
+}
+
+/// Ends the innermost bracket. The outermost level stays.
+fn close(levels: &mut Vec<Level>, query: &mut Query) {
+    let Some(inner) = levels.pop() else { return };
+    match levels.last_mut() {
+        Some(_) if inner.none => query.none.extend(inner.all.into_iter().flatten()),
+        Some(outer) => outer.add(inner.all),
+        None => levels.push(inner),
+    }
 }
 
 fn arabic(text: &str) -> bool {
@@ -388,7 +495,9 @@ fn tongue(value: &str) -> Option<String> {
 }
 
 fn look_for_place(query: &mut Query) {
-    if let Some((place, words)) = places::within(&query.exact_words()) {
+    // `kuwait OR bahrain` is about neither alone.
+    let single: Vec<bool> = query.all.iter().flat_map(|c| c.iter().flat_map(|p| p.words.iter().map(|_| c.len() == 1))).collect();
+    if let Some((place, words)) = places::within(&query.exact_words()).filter(|(_, at)| single.get(at.clone()).is_some_and(|s| s.iter().all(|s| *s))) {
         query.place = Some((place, words.clone()));
         // The name of a place weighs as much as any word, also when it has an `al` in it.
         let mut at = 0;
@@ -522,6 +631,17 @@ mod tests {
             ("jaguar -car −cat +speed", "jaguar \"speed\" -car -cat"),
             ("cats OR dogs food", "{cats|dogs} food"),
             ("a1 | b2 | c3", "{a1|b2|c3}"),
+            ("a1 OR (b2 c3)", "{a1|b2} {a1|c3}"),
+            ("(a1 b2) OR c3 d4", "{a1|c3} {b2|c3} d4"),
+            ("x1 (a1 OR \"b2 c3\") -(d4 OR e5)", "x1 {a1|\"b2 c3\"} -d4 -e5"),
+            ("((a1 OR b2) c3", "{a1|b2} c3"),
+            ("foo(bar) :) (2024)", "foo bar 2024"),
+            ("intitle:(red blue)", "title:red title:blue"),
+            ("site:a.com OR b2", "b2"),
+            ("x1 site:a.com OR b2", "x1 b2"),
+            ("inpage:cats OR inpage:\"big dogs\"", "{page:cats|page:\"big dogs\"}"),
+            ("\"the * of kuwait *\"", "\"the * of kuwait\""),
+            ("\"* c* 5*\"", "\"c 5\""),
             ("tea AND milk NOT sugar", "tea milk -sugar"),
             ("OR x", "x"),
             ("intitle:rust inbody:\"the book\" inpage:cargo", "title:rust body:\"the book\" page:cargo"),
@@ -555,6 +675,11 @@ mod tests {
         assert_eq!(ask("loc:salmiya coffee").place.unwrap().0.name, "Salmiya");
         assert!(ask("loc:zzz after:zzz lang:zzzzz site:@ x").sites.is_empty());
         assert_eq!(drawn(&ask("(cats OR dogs) food")), "{cats|dogs} food");
+        assert_eq!(ask("site:(a.com OR b.org) x").sites.len(), 2);
+        assert_eq!(ask("x NOT site:x.com").no_sites, [("x.com".into(), String::new())]);
+        let both = ask("loc:gb AND lang:en x");
+        assert_eq!((both.region.as_deref(), both.language.as_deref(), both.only_region), (Some("GB"), Some("en"), true));
+        assert!(ask("hotels kuwait OR bahrain").place.is_none() && ask("hotels kuwait").place.is_some());
         let from_filters = read(&Search { text: "x".into(), language: Some("ar-KW".into()), region: Some("kw".into()), ..Default::default() });
         assert_eq!((from_filters.language.as_deref(), from_filters.region.as_deref()), (Some("ar"), Some("KW")));
     }
@@ -608,7 +733,7 @@ mod tests {
 
     #[test]
     fn nothing_typed_can_break_it() {
-        let parts = ["\"", "“", "-", "+", "site:", ":", "!", "OR", "NOT", " ", "ال", "a", "\u{200f}", "27\"", "filetype:", "/", "@", "\\", "😀", "()", "before:", "«", "%"];
+        let parts = ["\"", "“", "-", "+", "site:", ":", "!", "OR", "NOT", " ", "ال", "a", "\u{200f}", "27\"", "filetype:", "/", "@", "\\", "😀", "(", ")", "before:", "«", "%", "*"];
         for a in parts {
             for b in parts {
                 for c in parts {
@@ -621,6 +746,9 @@ mod tests {
                 }
             }
         }
-        assert!(ask(&"word ".repeat(5000)).exact_words().len() <= MOST_WORDS);
+        let long = ask(&(0..150).map(|n| format!("w{n} ")).collect::<String>());
+        assert_eq!((long.exact_words().len(), long.cut.as_deref()), (MOST_WORDS, Some("w40")));
+        ask(&"(a1 OR b2 ".repeat(90));
+        ask(&"(a1 b2 c3 d4) OR ".repeat(50));
     }
 }

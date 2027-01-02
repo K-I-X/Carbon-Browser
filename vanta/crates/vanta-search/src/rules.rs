@@ -64,8 +64,8 @@ pub struct Lens {
     pub licence: String,
     pub homepage: String,
     rules: Vec<Rule>,
-    /// `$discard` alone: what no other rule names is left out.
-    only: bool,
+    /// `$discard`, `$boost` or `$downrank` alone: for everything no other rule is about.
+    rest: Option<Rule>,
     by_site: HashMap<String, Vec<usize>>,
     /// Rules for addresses by four letters that have to be in the address, so most of them are never looked at.
     by_part: HashMap<[u8; 4], Vec<usize>>,
@@ -78,7 +78,7 @@ pub struct Ruled {
     /// -10 to 10
     pub strength: i8,
     pub discard: bool,
-    /// The rule as it is written and its line. Empty when no rule named the result and the lens leaves out all such.
+    /// The rule as it is written and its line.
     pub rule: String,
     pub line: u32,
 }
@@ -103,8 +103,9 @@ impl Lens {
                 continue;
             }
             match rule(line, number) {
-                Ok(Some(rule)) => lens.rules.push(rule),
-                Ok(None) => lens.only = true,
+                Ok(rule) if rule.site.is_some() || rule.pattern.is_some() => lens.rules.push(rule),
+                Ok(_) if lens.rest.is_some() => faults.push((number, "Only one rule can be about everything else.".into())),
+                Ok(rule) => lens.rest = Some(rule),
                 Err(fault) => faults.push((number, fault)),
             }
             if lens.rules.len() > MOST_RULES {
@@ -117,7 +118,7 @@ impl Lens {
         if lens.name.is_empty() {
             faults.push((1, "The lens needs a name: a line like “! name: My lens”.".into()));
         }
-        if lens.rules.is_empty() && faults.is_empty() {
+        if lens.rules() == 0 && faults.is_empty() {
             faults.push((1, "There is no rule in it yet.".into()));
         }
         if !faults.is_empty() {
@@ -151,7 +152,7 @@ impl Lens {
     }
 
     pub fn rules(&self) -> u32 {
-        self.rules.len() as u32 + u32::from(self.only)
+        self.rules.len() as u32 + u32::from(self.rest.is_some())
     }
 
     /// The one rule that counts for a result: leaving out comes before lifting, and that before lowering. Of several that lift
@@ -195,17 +196,13 @@ impl Lens {
                 best = Some(rule);
             }
         }
-        match best {
-            Some(rule) => {
-                let strength = match rule.action {
-                    Action::Boost(n) => n as i8,
-                    Action::Down(n) => -(n as i8),
-                    Action::Discard => 0,
-                };
-                Some(Ruled { strength, discard: rule.action == Action::Discard, rule: rule.text.clone(), line: rule.line })
-            }
-            None => self.only.then(|| Ruled { strength: 0, discard: true, rule: String::new(), line: 0 }),
-        }
+        let rule = best.or(self.rest.as_ref())?;
+        let strength = match rule.action {
+            Action::Boost(n) => n as i8,
+            Action::Down(n) => -(n as i8),
+            Action::Discard => 0,
+        };
+        Some(Ruled { strength, discard: rule.action == Action::Discard, rule: rule.text.clone(), line: rule.line })
     }
 }
 
@@ -217,21 +214,25 @@ pub fn check(text: &str) -> Checked {
     }
 }
 
-/// `Ok(None)` is `$discard` alone.
-fn rule(line: &str, number: u32) -> Result<Option<Rule>, String> {
+fn rule(line: &str, number: u32) -> Result<Rule, String> {
     if line.len() > LONGEST_RULE {
         return Err("A rule can have 500 letters at the most.".into());
     }
     if let Some(rule) = simple(line, number)? {
-        return Ok(Some(rule));
+        return Ok(rule);
     }
     let (pattern, options) = match line.rfind('$') {
         Some(at) => (&line[..at], &line[at + 1..]),
         None => (line, ""),
     };
     let (mut action, mut target, mut site) = (None, Target::Address, None);
+    let mut said: Vec<&str> = vec![];
     for option in options.split(',').map(str::trim).filter(|o| !o.is_empty()) {
         let (name, value) = option.split_once('=').map_or((option, None), |(n, v)| (n.trim(), Some(v.trim())));
+        if said.contains(&name) {
+            return Err(format!("“{name}” stands twice in this rule."));
+        }
+        said.push(name);
         let strength = || match value.map_or(Ok(1), str::parse::<u8>) {
             Ok(n) if (1..=10).contains(&n) => Ok(n),
             _ => Err(format!("“{option}” needs a whole number from 1 to 10.")),
@@ -252,7 +253,9 @@ fn rule(line: &str, number: u32) -> Result<Option<Rule>, String> {
                 target = Target::Title;
                 None
             }
-            "indescription" | "incontent" => {
+            // Brave names it in its guide too, but says that it isn't built.
+            "incontent" => return Err("A rule can look at the address, the title or the snippet of a page, not at all of its text.".into()),
+            "indescription" => {
                 target = Target::Text;
                 None
             }
@@ -262,13 +265,13 @@ fn rule(line: &str, number: u32) -> Result<Option<Rule>, String> {
             return Err("A rule can lift, lower or leave out, only one of them.".into());
         }
     }
-    let action = action.flatten().unwrap_or(Action::Boost(1));
     let pattern = pattern.trim();
-    if pattern.is_empty() && site.is_none() {
-        return if action == Action::Discard { Ok(None) } else { Err("The rule doesn't say which pages it is for.".into()) };
+    if pattern.is_empty() && site.is_none() && (action.is_none() || said.len() > 1) {
+        return Err("The rule doesn't say which pages it is for.".into());
     }
+    let action = action.flatten().unwrap_or(Action::Boost(1));
     let pattern = if pattern.is_empty() { None } else { Some(Pattern::read(pattern)?) };
-    Ok(Some(Rule { text: line.into(), line: number, site, pattern, target, action }))
+    Ok(Rule { text: line.into(), line: number, site, pattern, target, action })
 }
 
 /// `higher docs.rs 3`, `lower example.com/blog`, `never example.org`
@@ -471,6 +474,9 @@ mod tests {
             ("/a$boost=10\n/a$discard", "https://x.org/a", Some(-99)),
             ("$discard\n$boost=2,site=good.org", "https://good.org/", Some(2)),
             ("$discard\n$boost=2,site=good.org", "https://bad.org/", Some(-99)),
+            ("$downrank=3\n/x/$boost", "https://a.org/y", Some(-3)),
+            ("$downrank=3\n/x/$boost", "https://a.org/x/", Some(1)),
+            ("$boost=4", "https://a.org/y", Some(4)),
             ("price$10$boost=2", "https://x.org/price$10", Some(2)),
             ("higher docs.rs", "https://docs.rs/serde", Some(2)),
             ("lower example.com/blog 3", "https://example.com/blog/1", Some(-3)),
@@ -479,7 +485,7 @@ mod tests {
         ] {
             assert_eq!(on(rules, url), is, "{rules} on {url}");
         }
-        let both = lens("web3$intitle,downrank=4\nhigher education$intitle,boost=3\nsecret$incontent,discard");
+        let both = lens("web3$intitle,downrank=4\nhigher education$intitle,boost=3\nsecret$indescription,discard");
         assert_eq!(both.judge("https://x.org", "All about Web3", "").unwrap().strength, -4);
         assert_eq!(both.judge("https://x.org", "Higher education", "").unwrap().rule, "higher education$intitle,boost=3");
         assert!(both.judge("https://x.org", "", "a SECRET thing").unwrap().discard);
@@ -496,7 +502,11 @@ mod tests {
             ("/a$boost,discard", "only one"),
             ("*a*b*", "twice"),
             ("^a^b^", "twice"),
-            ("$boost=2", "which pages"),
+            ("$intitle", "which pages"),
+            ("$intitle,boost", "which pages"),
+            ("/a$site=a.org,site=b.org", "twice"),
+            ("/a$incontent", "not at all of its text"),
+            ("$boost\n$discard", "everything else"),
             ("||", "which pages"),
             ("$site=a/b", "name of a site"),
             ("$site=", "name of a site"),
@@ -505,7 +515,7 @@ mod tests {
             (&"x".repeat(501), "500"),
         ] {
             let found = faults(&format!("! name: T\n\n{rule}"));
-            assert!(found.len() == 1 && found[0].0 == 3 && found[0].1.contains(says), "{rule}: {found:?}");
+            assert!(found.len() == 1 && found[0].0 == 2 + rule.lines().count() as u32 && found[0].1.contains(says), "{rule}: {found:?}");
         }
         assert!(faults("/a").iter().any(|f| f.1.contains("name")));
         assert!(faults("! name: T").iter().any(|f| f.1.contains("no rule")));

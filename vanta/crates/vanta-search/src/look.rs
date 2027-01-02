@@ -2,7 +2,7 @@
 use crate::{
     index::{Reader, Trouble},
     names,
-    understand::{Field, Part, Query, Want},
+    understand::{ANY, Field, Part, Query, Want},
     words::{self, Word},
 };
 use std::collections::{HashMap, HashSet};
@@ -64,7 +64,7 @@ impl Sought {
         };
         let clause = |parts: &[Part]| {
             let forms: Vec<Form> = parts.iter().map(|p| form(&p.words, false)).collect();
-            let weight = forms.iter().map(|f| f.words.iter().map(|w| rare(&w.1)).fold(0.0, f64::max)).fold(0.0, f64::max);
+            let weight = forms.iter().map(|f| f.words.iter().filter(|w| w.1 != ANY).map(|w| rare(&w.1)).fold(0.0, f64::max)).fold(0.0, f64::max);
             let weak = parts.iter().all(|p| p.weak);
             let first = parts.first();
             Clause {
@@ -180,8 +180,8 @@ impl Sought {
     fn fits(&self, c: usize, f: usize, words: &[Word], at: usize) -> Option<Hit> {
         let (clause, form) = (self.clause(c), &self.clause(c).forms[f]);
         let here = words.get(at..at + form.words.len())?;
-        let stems = here.iter().zip(&form.words).all(|(w, (_, stem))| w.stem == *stem);
-        let exact = here.iter().zip(&form.words).all(|(w, (exact, _))| w.exact == *exact);
+        let stems = here.iter().zip(&form.words).all(|(w, (_, stem))| w.stem == *stem || stem == ANY);
+        let exact = here.iter().zip(&form.words).all(|(w, (exact, _))| w.exact == *exact || exact == ANY);
         if !stems || clause.exact && !exact {
             return None;
         }
@@ -198,8 +198,11 @@ fn form(words: &[Word], other: bool) -> Form {
     Form { words: words.iter().map(|w| (w.exact.clone(), w.stem.clone())).collect(), other }
 }
 
+/// A phrase with a `*` in it is asked for in pieces; whether they stand one word apart is looked at later.
 fn quoted(words: &[(String, String)]) -> String {
-    format!("\"{}\"", words.iter().map(|w| w.1.replace('"', "")).collect::<Vec<_>>().join(" "))
+    let pieces = words.split(|w| w.1 == ANY).filter(|p| !p.is_empty());
+    let pieces: Vec<String> = pieces.map(|p| format!("\"{}\"", p.iter().map(|w| w.1.replace('"', "")).collect::<Vec<_>>().join(" "))).collect();
+    if let [one] = pieces.as_slice() { one.clone() } else { format!("({})", pieces.join(" AND ")) }
 }
 
 /// The FTS5 text for one clause, in the given columns.
@@ -297,7 +300,7 @@ pub fn find(reader: &Reader, query: &Query, sought: &Sought, search: &Search, ki
     }
     let all = |columns: Option<&str>, clauses: &[&Clause]| clauses.iter().map(|c| question(c, columns)).collect::<Vec<_>>().join(" AND ");
     let docs = |clause: &Clause| -> u32 {
-        clause.forms.iter().map(|f| f.words.iter().map(|w| reader.docs_with(&w.1).unwrap_or(0)).min().unwrap_or(0)).fold(0, u32::saturating_add)
+        clause.forms.iter().map(|f| f.words.iter().filter(|w| w.1 != ANY).map(|w| reader.docs_with(&w.1).unwrap_or(0)).min().unwrap_or(0)).fold(0, u32::saturating_add)
     };
     let fewest = strong.iter().map(|c| docs(c)).min().unwrap_or(0);
 

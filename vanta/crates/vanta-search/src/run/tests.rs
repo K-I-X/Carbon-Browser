@@ -185,6 +185,13 @@ fn names_passages_questions_and_the_other_language() {
 }
 
 #[test]
+fn what_is_in_quotes_is_checked_again_for_sources() {
+    let engine = engine("quotes", vec![sample("ext", 5, &[("https://ext.example/1", "Hands", "They hold the hands"), ("https://ext.example/2", "We HOLD hands", "")])]);
+    let (told, _running) = run(&engine, asked("\"hold hands\""), You::default());
+    assert_eq!(urls(told.last().unwrap()).iter().filter(|u| u.contains("ext.")).collect::<Vec<_>>(), ["https://ext.example/2"]);
+}
+
+#[test]
 fn a_slip_is_corrected_and_the_way_back_is_open() {
     let engine = engine("slip", vec![]);
     let results = at_once(&engine, asked("rivr otters"));
@@ -214,12 +221,15 @@ fn every_filter_holds() {
         ("intitle:returns otter", "otter-returns", ""),
         ("otters -fish", "", "wiki.example/Otter"),
         ("\"hold hands\"", "wiki.example", ""),
+        ("\"eat * and hold\"", "wiki.example", ""),
         ("lang:ar ثعلب", "ar.example", ""),
     ] {
         let found = urls(&at_once(&engine, asked(text)));
         assert!(!found.is_empty() && found.iter().all(|u| u.contains(all_have) && (not.is_empty() || !u.contains(not))), "{text}: {found:?}");
     }
-    assert!(at_once(&engine, asked("\"hands hold\"")).items.is_empty());
+    for nothing in ["\"hands hold\"", "\"eat * hands\""] {
+        assert!(at_once(&engine, asked(nothing)).items.is_empty(), "{nothing}");
+    }
     let strict = at_once(&engine, Search { safe: Safe::Strict, ..asked("otters") });
     assert!(!urls(&strict).iter().any(|u| u.contains("unknown") || u.contains("adult")));
     let off = at_once(&engine, Search { safe: Safe::Off, ..asked("otters") });
@@ -277,7 +287,7 @@ fn what_is_shown_never_moves_and_late_ones_come_below() {
     assert_eq!((heard["fast"], heard["late"], heard["gone"]), ((false, 3), (false, 1), (true, 0)));
     assert!(last.sources.iter().all(|h| h.ms.is_some()));
     assert!(last.answers.iter().any(|a| a.source == "late"));
-    let agreed = |url: &str| running.why(url).iter().any(|r| r.text == "More than one source found it");
+    let agreed = |url: &str| lock(&running.work).as_ref().unwrap().shown.iter().any(|i| i.entry.url == url && i.parts.iter().any(|p| p.0 == Factor::Agreed));
     assert!(agreed("https://unknown.example/otters"));
     assert!(!agreed("https://wiki.example/Otter"), "it stood there before the other source answered");
 }
@@ -320,6 +330,8 @@ fn hidden_sites_weights_and_lenses() {
     let last = told.last().unwrap();
     assert!(!urls(last).iter().any(|u| u.contains("bad.") || u.contains("zoo.")), "{:?}", urls(last));
     assert_eq!(last.notes.iter().find(|n| n.kind == "hidden").unwrap().count, 2);
+    let named = engine.at_once(asked("otters site:zoo.example"), you.clone());
+    assert_eq!((urls(&named).len(), named.notes.iter().any(|n| n.kind == "shown" && n.what == "zoo.example")), (1, true));
     let lifted = last.items.iter().find(|i| i.url.contains("news.example")).unwrap();
     assert!(lifted.moved && running.why(&lifted.url).iter().any(|r| r.by.as_deref() == Some("you")));
     let plain = Search { plain: true, ..asked("otters") };
@@ -336,7 +348,7 @@ fn hidden_sites_weights_and_lenses() {
     let last = told.last().unwrap();
     assert!(!urls(last).iter().any(|u| u.contains("wiki.")));
     assert_eq!(last.notes.iter().find(|n| n.kind == "lens").unwrap().count, 1);
-    assert!(running.why("https://good.example/x").iter().any(|r| r.by.as_deref() == Some("mine") && r.text.contains("good.example")));
+    assert!(running.why("https://good.example/x").iter().any(|r| r.by.as_deref() == Some("mine") && r.text == "Your lens lifts it (“Test”, line 3): higher good.example 10"));
 }
 
 #[test]

@@ -198,9 +198,9 @@ impl Item {
         self.score = self.parts.iter().map(|p| p.1).sum();
     }
 
-    /// Nothing is there that may not be, and everything that was put in quotes is, as far as it can be told: of a source's page only
-    /// its title, address and snippet are known.
-    pub fn allows(&self, sought: &Sought, all_known: bool) -> bool {
+    /// Nothing is there that may not be, and everything that was put in quotes is. Of a source's page only its title, address and
+    /// snippet are known, so there `inbody:` can't be told.
+    pub fn allows(&self, sought: &Sought) -> bool {
         let whole: Vec<(Field, Vec<Hit>)> = [(Field::Title, &self.title), (Field::Body, &self.body), (Field::Address, &self.address)]
             .into_iter()
             .map(|(field, words)| (field, sought.hits(words)))
@@ -217,7 +217,7 @@ impl Item {
             })
         };
         let forbidden = sought.none.iter().enumerate().any(|(n, c)| there(sought.clauses.len() + n, c.field));
-        let missing = sought.clauses.iter().enumerate().any(|(n, c)| (c.exact && all_known || c.field == Field::Title) && !there(n, c.field));
+        let missing = sought.clauses.iter().enumerate().any(|(n, c)| (c.exact || c.field == Field::Title) && !there(n, c.field));
         !forbidden && !missing
     }
 
@@ -416,7 +416,7 @@ mod tests {
 
     /// What is asked, then pages as address, title, text and standing in any order; returns the addresses in VANTA's order.
     fn ordered(asked: &str, pages: &[(&str, &str, &str, f64)]) -> Vec<String> {
-        with(asked, pages.iter().map(|p| entry(p)).collect(), &Rules::default())
+        with(asked, pages.iter().map(entry).collect(), &Rules::default())
     }
 
     fn entry((url, title, text, standing): &(&str, &str, &str, f64)) -> (Entry, String) {

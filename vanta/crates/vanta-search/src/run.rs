@@ -432,6 +432,9 @@ impl Work {
         };
         drop(pages);
         results.notes = query.odd.iter().map(|o| Note { kind: "plain".into(), what: o.clone(), count: 0 }).collect();
+        results.notes.extend(query.cut.iter().map(|w| Note { kind: "cut".into(), what: w.clone(), count: 0 }));
+        let shown = query.sites.iter().filter(|(site, _)| you.rules.hides(site));
+        results.notes.extend(shown.map(|(site, _)| Note { kind: "shown".into(), what: site.clone(), count: 0 }));
         // The sources are asked with the better spelling too.
         let search = asked;
         Work { search, query, sought, you, now, origin, shown: vec![], held: vec![], before, hidden: 0, lens_left_out: 0, undated: 0, unsafe_: 0, settled: false, results }
@@ -564,7 +567,7 @@ impl Work {
             let texts = next.iter().map(|i| reader.text(i.entry.id)).collect::<Result<_, _>>()?;
             read(&mut next, texts, &scene);
             for item in next {
-                match self.out(&item, &rules, true) {
+                match self.out(&item, &rules) {
                     None => _ = rank::merge(&mut out, item),
                     Some(Out::Hidden) => hidden += 1,
                     Some(Out::Undated) => undated += 1,
@@ -595,17 +598,18 @@ impl Work {
     }
 
     /// Checks a result against everything that was demanded. Sources are checked again too: not all do what they were asked.
-    fn out(&self, item: &Item, rules: &Rules, own: bool) -> Option<Out> {
+    fn out(&self, item: &Item, rules: &Rules) -> Option<Out> {
         let (query, entry) = (&self.query, &item.entry);
-        if rules.hides(&entry.host) {
-            return Some(Out::Hidden);
-        }
         let (host, path) = crate::index::site_and_path(&entry.url);
         let on = |(site, start): &(String, String)| {
             (host == *site || host.strip_suffix(site.as_str()).is_some_and(|h| h.ends_with('.'))) && path.to_lowercase().starts_with(&start.to_lowercase())
         };
         if !query.sites.is_empty() && !query.sites.iter().any(on) || query.no_sites.iter().any(on) {
             return Some(Out::Other);
+        }
+        // Who names a hidden site wants to see it this once.
+        if query.sites.is_empty() && rules.hides(&entry.host) {
+            return Some(Out::Hidden);
         }
         let ending = file_type(&path);
         if let Some(ending) = &ending
@@ -624,7 +628,7 @@ impl Work {
                 return Some(Out::Other);
             }
         }
-        if !item.allows(&self.sought, own) || !filtered(item, &self.search) {
+        if !item.allows(&self.sought) || !filtered(item, &self.search) {
             return Some(Out::Other);
         }
         item.ruled.as_ref().is_some_and(|r| r.discard).then_some(Out::Lens)
@@ -652,7 +656,7 @@ impl Work {
                 continue;
             }
             item.judge(&self.scene(&rules), true);
-            match self.out(&item, &rules, false) {
+            match self.out(&item, &rules) {
                 Some(Out::Hidden) => self.hidden += 1,
                 Some(Out::Undated) => self.undated += 1,
                 Some(Out::Lens) => self.lens_left_out += 1,
@@ -812,10 +816,14 @@ impl Work {
                 Factor::Words if item.covers < 0.7 => factor.says(false, arabic).to_string(),
                 _ => factor.says(value > 0.0, arabic).to_string(),
             };
-            let rule = item.ruled.as_ref().map(|r| r.rule.as_str()).unwrap_or_default();
             let (text, by) = match factor {
                 Factor::You => (text, Some("you".to_string())),
-                Factor::Lens => (format!("{text}: {rule}"), self.search.lens.clone()),
+                Factor::Lens => {
+                    let name = self.you.rules.lens.as_ref().map(|l| l.name.as_str()).unwrap_or_default();
+                    let (line, rule) = item.ruled.as_ref().map(|r| (r.line, r.rule.as_str())).unwrap_or_default();
+                    let whose = if arabic { format!("«{name}»، السطر {line}") } else { format!("“{name}”, line {line}") };
+                    (format!("{text} ({whose}): {rule}"), self.search.lens.clone().or(Some("lens".into())))
+                }
                 _ => (text, None),
             };
             // A hundredth of the score is no reason.
@@ -824,6 +832,9 @@ impl Work {
             }
         }
         reasons.sort_by(|a, b| b.share.abs().total_cmp(&a.share.abs()));
+        // Five are read, ten aren't. What the person did themselves is always among them.
+        let mut left = 5;
+        reasons.retain(|r| r.by.is_some() || { left -= 1; left >= 0 });
         reasons
     }
 
