@@ -9,12 +9,20 @@ pub struct List {
     pub trusted: bool,
     /// Only when the person wants notices and pop-overs gone too.
     pub annoyances: bool,
-    /// What it names follows people around; the others name advertising, or repair what the rest breaks.
-    pub trackers: bool,
+    pub names: What,
     pub licence: &'static str,
     pub credit: &'static str,
     /// Tried in this order.
     pub addresses: &'static [&'static str],
+}
+
+/// What was stopped, as far as the list that names it is about one thing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum What {
+    Ad,
+    Tracker,
+    /// Harmful sites, notices, the person's own rules, and where the list isn't known.
+    Other,
 }
 
 const GPL: &str = "GPL-3.0-only";
@@ -34,30 +42,30 @@ macro_rules! from {
 }
 
 const fn ublock(id: &'static str, title: &'static str, addresses: &'static [&'static str]) -> List {
-    List { id, title, trusted: true, annoyances: false, trackers: false, licence: GPL, credit: UBLOCK_AUTHORS, addresses }
+    List { id, title, trusted: true, annoyances: false, names: What::Ad, licence: GPL, credit: UBLOCK_AUTHORS, addresses }
 }
 const fn easylist(id: &'static str, title: &'static str, addresses: &'static [&'static str]) -> List {
-    List { id, title, trusted: false, annoyances: false, trackers: false, licence: EASYLIST, credit: EASYLIST_AUTHORS, addresses }
+    List { id, title, trusted: false, annoyances: false, names: What::Ad, licence: EASYLIST, credit: EASYLIST_AUTHORS, addresses }
 }
 
 pub const LISTS: &[List] = &[
     easylist("easylist", "EasyList", from!("thirdparties/easylist.txt")),
-    List { trackers: true, ..easylist("easyprivacy", "EasyPrivacy", from!("thirdparties/easyprivacy.txt")) },
+    List { names: What::Tracker, ..easylist("easyprivacy", "EasyPrivacy", from!("thirdparties/easyprivacy.txt")) },
     ublock("ublock-filters", "uBlock filters", from!("filters/filters.min.txt")),
-    ublock("ublock-badware", "uBlock filters: harmful sites", from!("filters/badware.min.txt")),
-    List { trackers: true, ..ublock("ublock-privacy", "uBlock filters: privacy", from!("filters/privacy.min.txt")) },
-    ublock("ublock-unbreak", "uBlock filters: repairs", from!("filters/unbreak.min.txt")),
+    List { names: What::Other, ..ublock("ublock-badware", "uBlock filters: harmful sites", from!("filters/badware.min.txt")) },
+    List { names: What::Tracker, ..ublock("ublock-privacy", "uBlock filters: privacy", from!("filters/privacy.min.txt")) },
+    List { names: What::Other, ..ublock("ublock-unbreak", "uBlock filters: repairs", from!("filters/unbreak.min.txt")) },
     ublock(QUICK, "uBlock filters: quick fixes", from!("filters/quick-fixes.min.txt")),
     List {
         licence: "CC BY-SA 3.0",
         credit: "The Liste AR authors, github.com/easylist/listear",
         ..easylist("liste-ar", "Liste AR", &["https://raw.githubusercontent.com/easylist/listear/master/Liste_AR.txt"])
     },
-    List { annoyances: true, ..ublock("ublock-annoyances", "uBlock filters: annoyances", from!("filters/annoyances.min.txt")) },
-    List { annoyances: true, ..ublock("ublock-cookies", "uBlock filters: cookie notices", from!("filters/annoyances-cookies.txt")) },
-    List { annoyances: true, ..easylist("easylist-cookies", "EasyList: cookie notices", from!("thirdparties/easylist-cookies.txt")) },
-    List { annoyances: true, ..easylist("easylist-annoyances", "EasyList: other annoyances", from!("thirdparties/easylist-annoyances.txt")) },
-    List { annoyances: true, ..easylist("easylist-newsletters", "EasyList: newsletter notices", from!("thirdparties/easylist-newsletters.txt")) },
+    List { names: What::Other, annoyances: true, ..ublock("ublock-annoyances", "uBlock filters: annoyances", from!("filters/annoyances.min.txt")) },
+    List { names: What::Other, annoyances: true, ..ublock("ublock-cookies", "uBlock filters: cookie notices", from!("filters/annoyances-cookies.txt")) },
+    List { names: What::Other, annoyances: true, ..easylist("easylist-cookies", "EasyList: cookie notices", from!("thirdparties/easylist-cookies.txt")) },
+    List { names: What::Other, annoyances: true, ..easylist("easylist-annoyances", "EasyList: other annoyances", from!("thirdparties/easylist-annoyances.txt")) },
+    List { names: What::Other, annoyances: true, ..easylist("easylist-newsletters", "EasyList: newsletter notices", from!("thirdparties/easylist-newsletters.txt")) },
 ];
 
 /// The repairs for YouTube and other sites that change from day to day.
@@ -126,16 +134,45 @@ pub(crate) fn meant_for_us(text: &str) -> String {
 }
 
 /// uBlock Origin says some things in a way the engine doesn't know but could do.
-fn in_the_engines_words(line: &str) -> Cow<'_, str> {
-    if line.starts_with('!') || !line.contains(['=']) {
+pub(crate) fn in_the_engines_words(line: &str) -> Cow<'_, str> {
+    if line.starts_with('!') {
         return line.into();
     }
     // Why a page is blocked, for people. Always the last option.
-    let line = line.split_once(",reason=").map_or(line, |(rule, _)| rule);
+    let mut line = Cow::from(line.split_once(",reason=").or(line.split_once("$reason=")).map_or(line, |(rule, _)| rule));
     // Everywhere but there.
-    let Some((rule, rest)) = line.split_once("denyallow=").filter(|(rule, _)| rule.contains('$')) else { return line.into() };
-    let (sites, rest) = rest.split_at(rest.find(',').unwrap_or(rest.len()));
-    format!("{rule}to=~{}{rest}", sites.replace('|', "|~")).into()
+    if let Some((rule, rest)) = line.split_once("denyallow=").filter(|(rule, _)| rule.contains('$')) {
+        let (sites, rest) = rest.split_at(rest.find(',').unwrap_or(rest.len()));
+        line = format!("{rule}to=~{}{rest}", sites.replace('|', "|~")).into();
+    }
+    // The engine would also stop such an address when somebody opens it, and then say so in place of a rule that really means pages.
+    if let Some(rule) = line.strip_prefix("||") {
+        let (address, options) = rule.split_once('$').unwrap_or((rule, ""));
+        if address.ends_with('^') && !options.split(',').any(|o| matches!(o, "popup" | "all") || o.starts_with("csp")) {
+            line = format!("{line}{}", if options.is_empty() { NO_PAGE } else { NO_PAGE_TOO }).into();
+        }
+    }
+    line
+}
+
+const NO_PAGE: &str = "$~popup";
+const NO_PAGE_TOO: &str = ",~popup";
+
+/// `@@*$ghide,domain=a.*`: for this kind of rule the engine doesn't see names with an open ending, but the start of an address says the same.
+pub(crate) fn open_hides(text: &str) -> String {
+    let lines = text.lines().filter_map(|l| l.strip_prefix("@@*$ghide,domain=").or(l.strip_prefix("@@*$generichide,domain=")));
+    lines
+        .flat_map(|sites| {
+            let but: Vec<&str> = sites.split('|').filter(|s| s.starts_with('~')).collect();
+            let but = if but.is_empty() { String::new() } else { format!(",domain={}", but.join("|")) };
+            sites.split('|').filter(|s| !s.starts_with('~')).filter_map(|s| s.strip_suffix('*')).map(move |start| format!("@@||{start}$ghide{but}\n"))
+        })
+        .collect()
+}
+
+/// The rule as its list has it, as far as `in_the_engines_words` only added to it.
+pub(crate) fn as_written(rule: &str) -> &str {
+    rule.strip_suffix(NO_PAGE).or(rule.strip_suffix(NO_PAGE_TOO)).unwrap_or(rule)
 }
 
 /// `a && !b || (c)`, with the words uBlock Origin gives to what a program can do.
@@ -189,7 +226,7 @@ mod tests {
         assert_eq!(meant_for_us(text), "a\nd\ne\nf\n");
         assert_eq!(
             meant_for_us("*$script,3p,denyallow=a.com|b.com,domain=c.com\n||x^$doc,reason=\"bad, very\"\nx.com##a[href*=\"denyallow=\"]"),
-            "*$script,3p,to=~a.com|~b.com,domain=c.com\n||x^$doc\nx.com##a[href*=\"denyallow=\"]\n"
+            "*$script,3p,to=~a.com|~b.com,domain=c.com\n||x^$doc,~popup\nx.com##a[href*=\"denyallow=\"]\n"
         );
         // Broken ones end somewhere too.
         assert_eq!(meant_for_us("!#endif\n!#else\na\n!#if (((\nb\n!#if\nc"), "a\n");

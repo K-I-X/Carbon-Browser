@@ -73,6 +73,26 @@ fn every_form_of_rule_does_what_it_says() {
         ("/x\n@@||a.example^$domain=news.*", "https://a.example/x", A, Script, false),
         ("/x$important\n@@||a.example^$domain=news.*", "https://a.example/x", A, Script, true),
         ("/x$domain=other.*", "https://a.example/x", A, Script, false),
+        // Everywhere but there, with names whose ending is left open.
+        ("/x$domain=~news.*", "https://a.example/x", A, Script, false),
+        ("/x$domain=~news.*", "https://a.example/x", "https://other.example/", Script, true),
+        ("/x$domain=news.*|~news.example", "https://a.example/x", A, Script, false),
+        ("/x$domain=news.*|~news.example", "https://a.example/x", "https://www.news.example/", Script, false),
+        ("/x$domain=news.*|~news.example", "https://a.example/x", "https://news.co.uk/", Script, true),
+        ("/x$domain=live.news.*", "https://a.example/x", "https://live.news.co.uk/", Script, true),
+        ("/x$domain=live.news.*", "https://a.example/x", A, Script, false),
+        ("/x$domain=news.*", "https://a.example/x", "https://www.live.news.co.uk/", Script, true),
+        // A page made of data that a site keeps in memory is a page of that site.
+        ("/x$domain=news.example", "https://a.example/x", "blob:https://news.example/1", Script, true),
+        ("||news.example^$3p", "https://news.example/x", "blob:https://news.example/1", Script, false),
+        // One rule about what others load mustn't hide another about the page itself.
+        ("||a.example^\n||a.example^$doc", "https://a.example/", "", Page, true),
+        ("||a.example^\n||a.example^$all", "https://a.example/", "", Page, true),
+        ("||a.example^$3p\n||a.example^\n||a.example/x$doc", "https://a.example/x", "", Page, true),
+        ("||a.example^\n||a.example^$doc\n@@||a.example^$doc", "https://a.example/", "", Page, false),
+        ("||a.example^$csp=script-src 'none'\n||a.example^$popup\n||a.example^$3p", "https://a.example/", "", Page, false),
+        ("||a.example^$popup", "https://a.example/", A, Popup, true),
+        ("||a.example^\n||a.example^$badfilter", "https://a.example/x", A, Image, false),
         // In an empty window a page opened.
         ("||a.example^$3p", "https://a.example/x", "about:blank", Script, true),
         ("||a.example^", "https://xn--mgbh0fb.example/", A, Script, false),
@@ -112,6 +132,7 @@ fn a_frame_is_judged_by_its_own_address() {
     assert_eq!(rules.ask(Level::Standard, &Ask { frame: None, ..asked }), Answer::Allow);
     // One without an address of its own belongs to the page.
     assert_eq!(rules.ask(Level::Standard, &Ask { frame: Some("about:srcdoc"), ..asked }), Answer::Allow);
+    assert_ne!(rules.ask(Level::Standard, &Ask { frame: Some("blob:https://player.example/1"), ..asked }), Answer::Allow);
     let own = Ask { frame: Some("https://t.example/"), ..ask("https://t.example/x", A, Kind::Image) };
     assert_eq!(rules.ask(Level::Standard, &own), Answer::Allow);
 }
@@ -127,6 +148,13 @@ fn strict_stops_reports_to_others_and_reaching_into_the_home() {
         ("http://[::ffff:10.0.0.1]/", A, Kind::Image, true),
         ("http://localhost:8080/x", A, Kind::Script, true),
         ("http://printer.local/", A, Kind::Frame, true),
+        ("http://localhost./x", A, Kind::Script, true),
+        ("http://printer.local./", A, Kind::Fetch, true),
+        ("http://printer/", A, Kind::Fetch, true),
+        ("http://router.lan/", A, Kind::Fetch, true),
+        ("http://nas.internal/", A, Kind::Socket, true),
+        ("http://100.64.0.1/", A, Kind::Fetch, true),
+        ("http://2130706433/", A, Kind::Fetch, true),
         ("http://192.168.1.1/", A, Kind::Page, false),
         ("http://192.168.1.1/x.js", "http://192.168.1.1/", Kind::Script, false),
         ("http://127.0.0.1:3000/api", "http://localhost:5173/", Kind::Fetch, false),
@@ -160,11 +188,28 @@ fn generichide_switches_off_the_general_rules_only() {
     let asked = || look(json!({ "classes": ["ad", "box"], "ids": ["own"] }));
     assert_eq!(guard.answer("https://video.example/", "https://video.example/", asked()), None);
     assert_eq!(guard.answer(A, A, asked()).unwrap()["css"], ".ad{display:none!important}");
+    // For a name whose ending is left open too.
+    let open = || of("@@*$ghide,domain=video.*|live.tube.*|~video.example\n##.ad");
+    for (site, off) in [("www.video.co.uk", true), ("live.tube.example", true), ("tube.example", false), ("myvideo.example", false)] {
+        assert_eq!(open().page(&format!("https://{site}/")).generichide, off, "{site}");
+    }
     // The real lists: this is where the older blocker hid nothing at all.
     for site in ["https://www.youtube.com/", "https://www.reddit.com/", "https://www.bing.com/"] {
         let page = begin(Rules::open(&REAL.kept(), "real").unwrap(), site);
         assert!(page["general"] == false && page["css"].as_str().unwrap().len() > 100, "{site} {page}");
     }
+}
+
+#[test]
+fn two_pages_of_one_site_keep_their_own_exceptions() {
+    let mut guard = guard(of("##.ad\n@@||search.example/pictures$ghide"));
+    let (pictures, words) = ("https://search.example/pictures", "https://search.example/words");
+    for page in [pictures, words] {
+        guard.answer(page, page, look(json!({ "start": true }))).unwrap();
+    }
+    let asked = || look(json!({ "classes": ["ad"] }));
+    assert_eq!(guard.answer(pictures, pictures, asked()), None);
+    assert!(guard.answer(words, words, asked()).is_some());
 }
 
 #[test]
@@ -260,10 +305,10 @@ fn it_counts_only_what_was_stopped_and_forgets_with_the_window() {
         }
     }
     let count = guard.count("7");
-    assert_eq!(serde_json::to_value(&count).unwrap(), json!({ "ads": 2, "trackers": 1, "hosts": { "ads.example": 2, "spy.example": 1 } }));
-    assert_eq!((guard.count("8"), guard.total()), (Count::default(), Total { ads: 2, trackers: 1 }));
+    assert_eq!(serde_json::to_value(&count).unwrap(), json!({ "ads": 2, "trackers": 1, "other": 0, "hosts": { "ads.example": 2, "spy.example": 1 } }));
+    assert_eq!((guard.count("8"), guard.total()), (Count::default(), Total { ads: 2, trackers: 1, other: 0 }));
     guard.forget("7");
-    assert_eq!((guard.count("7"), guard.total()), (Count::default(), Total { ads: 2, trackers: 1 }));
+    assert_eq!((guard.count("7"), guard.total()), (Count::default(), Total { ads: 2, trackers: 1, other: 0 }));
 }
 
 #[test]
@@ -272,6 +317,22 @@ fn a_site_is_switched_off_with_all_its_parts_and_nothing_else() {
     for (page, off) in [(A, true), ("https://m.news.example/", true), ("https://mynews.example/", false), ("https://b.example/", true), ("https://c.example/", false), ("about:blank", false)] {
         assert_eq!(guard.is_off(page), off, "{page}");
         assert_eq!(guard.ask(&ask("https://ads.example/", page, Kind::Script)) == Answer::Allow, off, "{page}");
+    }
+    for (off, page, is) in [
+        // As a person may write it.
+        ("www.com", "https://shop.com/", false),
+        ("www.co.uk", "https://shop.co.uk/", false),
+        ("www.com", "https://www.com/", true),
+        ("مثال.example", "https://xn--mgbh0fb.example/", true),
+        ("localhost:3000", "http://localhost:3000/", true),
+        ("News.example/path", A, true),
+        ("news.example", "https://news.example./", true),
+        ("news.example", "blob:https://news.example/1", true),
+        ("", A, false),
+        ("https://", A, false),
+    ] {
+        guard.switch_off(&[off.into()]);
+        assert_eq!(guard.is_off(page), is, "{off:?} on {page}");
     }
     guard.level = Level::Off;
     assert!(guard.is_off("https://c.example/") && guard.is_off(""));
@@ -294,6 +355,18 @@ fn the_persons_own_rules_are_told_what_is_wrong_line_by_line() {
     assert_eq!((why.rule.as_str(), why.from), ("||a.example^", OWN));
 }
 const LONGEST: usize = 2000;
+
+#[test]
+fn what_check_finds_nothing_wrong_with_works() {
+    let own = "/x$domain=news.*\n*$script,denyallow=b.example,domain=shop.example\n#@#.ad\n||c.example^$reason=mine\n||d.example^$removeparam=x\n||d.example^$csp=script-src\nnews.example##.y:others()";
+    let wrong = check(own);
+    assert_eq!(wrong.iter().map(|w| w.line).collect::<Vec<_>>(), [5, 6, 7], "{wrong:?}");
+    let rules = Rules::build([(&LISTS[0], "##.ad")], own, String::new());
+    for (url, page) in [("https://a.example/x", A), ("https://a.example/y", "https://shop.example/"), ("https://c.example/", A)] {
+        assert_ne!(rules.ask(Level::Standard, &ask(url, page, Kind::Script)), Answer::Allow, "{url}");
+    }
+    assert_eq!(guard(rules).answer(A, A, look(json!({ "classes": ["ad"] }))), None);
+}
 
 /// When `res/make.mjs` has made a new first set, look at what changed here before writing the new numbers down.
 #[test]
@@ -319,6 +392,24 @@ fn the_real_lists_are_read_and_it_is_known_what_is_not() {
     assert_eq!(counts.iter().fold((0, 0), |(g, b), c| (g + c.1, b + c.2)), (177_836, 859));
     // No rule by the address of a computer, by a header or for rewriting an answer; no page changed on its way.
     assert_eq!((whys["network: unrecognised option"], whys["cosmetic: html filtering is unsupported"], whys["cosmetic: generic unhide"]), (509, 168, 56));
+}
+
+/// Read, and then nothing happens: said in docs/BLOCKING.md, so that the number of rules isn't taken for more than it is.
+#[test]
+fn it_is_known_which_rules_are_read_and_do_nothing() {
+    let first = first();
+    let texts: Vec<String> = first.values().map(|text| meant_for_us(text)).collect();
+    let lines = texts.iter().flat_map(|text| rules(text)).filter(|l| usable(l));
+    let (mut cant, mut names) = (0, 0);
+    for line in lines {
+        if CANT.iter().any(|c| line.contains(c)) {
+            cant += 1;
+        // A site given as a pattern, or a goal with an open ending.
+        } else if !line.contains('#') && (line.contains("domain=/") || line.split(['$', ',']).any(|o| o.starts_with("to=") && o.contains(".*"))) || (line.starts_with('/') && line.contains("/##")) {
+            names += 1;
+        }
+    }
+    assert_eq!((cant, names), (399, 12));
 }
 
 /// Pages people must be able to use, with what they really ask for.
@@ -368,6 +459,32 @@ fn sign_in_payment_captcha_videos_and_maps_are_left_alone() {
         for level in [Level::Standard, Level::Strict] {
             assert_eq!(REAL.ask(level, &ask(url, page, kind)), Answer::Allow, "{kind:?} {url}");
         }
+    }
+}
+
+/// The lists name them, often beside the same address in another list that is only about what other pages load from there.
+#[test]
+fn harmful_sites_are_stopped_when_they_are_opened() {
+    let first = first();
+    let (mut all, mut through) = (0, vec![]);
+    for line in first.values().flat_map(|text| text.lines()) {
+        let Some((host, options)) = line.strip_prefix("||").and_then(|l| l.split_once("^$")) else { continue };
+        if host.contains(['/', '*']) || !matches!(options, "doc" | "document" | "all" | "doc,popup") {
+            continue;
+        }
+        all += 1;
+        if REAL.ask(Level::Standard, &ask(&format!("https://{host}/"), "", Kind::Page)) == Answer::Allow {
+            through.push(line);
+        }
+    }
+    assert!(all > 3000 && through.is_empty(), "{} of {all}: {:?}", through.len(), &through[..through.len().min(10)]);
+}
+
+/// Each of these is named as an exception beside a name with an open ending.
+#[test]
+fn sites_that_a_list_leaves_out_stay_whole() {
+    for (page, url) in [("https://www.oxy.edu/", "https://cdn.example/x.js"), ("https://kat.software/", "https://kat.software/app.js"), ("https://pingit.com/", "https://cdn.example/x.js"), ("https://hubdrive.com/", "https://cdn.example/x.js")] {
+        assert_eq!(REAL.ask(Level::Standard, &ask(url, page, Kind::Script)), Answer::Allow, "{page}");
     }
 }
 
@@ -443,7 +560,7 @@ fn lists_are_renewed_when_they_are_due_and_a_bad_one_never_replaces_a_good_one()
     let now = 1_800_000_000;
 
     // Fresh: all are due, the first address fails, the second answers.
-    assert_eq!(shelf.due(), 0);
+    assert!(shelf.due(0));
     let changed = shelf.renew(now, &|get| {
         asked.borrow_mut().push((get.url.into(), get.etag.map(Into::into)));
         if get.url.contains("github.io") { Err("no way there".into()) } else { Ok(new(id(get.url))) }
@@ -455,7 +572,9 @@ fn lists_are_renewed_when_they_are_due_and_a_bad_one_never_replaces_a_good_one()
     // Nothing is due, then only the quick fixes, and they are asked for with their mark.
     asked.borrow_mut().clear();
     assert!(!shelf.renew(now + 60, &|_| panic!("nothing is due")).unwrap());
-    assert_eq!(shelf.due(), now + 5 * 3600);
+    assert!(!shelf.due(now + 5 * 3600 - 1) && shelf.due(now + 5 * 3600));
+    // A clock that was set back mustn't keep a list for years.
+    assert!(shelf.due(now - 10 * 365 * day));
     let mark = shelf.rules().mark;
     let same = |get: &Get| {
         asked.borrow_mut().push((id(get.url).into(), get.etag.map(Into::into)));
@@ -473,16 +592,31 @@ fn lists_are_renewed_when_they_are_due_and_a_bad_one_never_replaces_a_good_one()
         }).unwrap(), "{at}");
         let easylist = &shelf.standing()[0];
         assert!(easylist.failed.is_some() && easylist.checked == Some(self::tests_now()), "{at} {easylist:?}");
-        assert!(shelf.due() >= now + 3600, "and isn't asked for again at once");
+        // What is refused is a whole list each time, from three places: not every hour.
+        assert!(!shelf.due(now + 4 * 3600 - 1) && shelf.due(now + 8 * day), "{at}");
         assert!(stopped(&shelf.rules()));
     }
+
+    // Without a connection it is tried again after an hour.
+    let now = now + 50 * day;
+    assert!(!shelf.renew(now, &|_| Err("no way there".into())).unwrap() && !shelf.due(now + 3599) && shelf.due(now + 3600));
+    assert!(!shelf.renew(now + 3600, &|_| Ok(Got::Same)).unwrap() && shelf.standing().iter().all(|s| s.failed.is_none()));
+
+    // No room on the disk for one list: the others come, and it isn't fetched again at once.
+    let now = now + 8 * day;
+    let way = folder.join("easylist.new");
+    fs::create_dir(&way).unwrap();
+    let longer = |id: &str| format!("{}\n||brand-new-ads.example^\n||newer.example^\n", first.get(id).map_or("! Title: x", String::as_str));
+    assert!(shelf.renew(now, &|get| Ok(Got::New { body: longer(id(get.url)).into(), etag: None, modified: None })).unwrap());
+    assert!(!shelf.due(now + 3599) && shelf.standing()[0].failed.is_some() && shelf.standing()[1].failed.is_none() && stopped(&shelf.rules()));
+    fs::remove_dir(&way).unwrap();
 
     // A file that was damaged on the disk isn't used and is fetched whole.
     fs::write(folder.join("easylist.txt"), "! Title: EasyList\n").unwrap();
     _ = fs::remove_file(folder.join("ready.bin"));
     assert!(REAL.ask(Level::Standard, &ask("https://googleads.g.doubleclick.net/pagead/ads?x", A, Kind::Frame)) != Answer::Allow);
     assert!(shelf.rules().ask(Level::Standard, &ask("https://googleads.g.doubleclick.net/pagead/ads?x", A, Kind::Frame)) != Answer::Allow);
-    assert!(shelf.renew(now + 21 * day, &|get| if get.etag.is_none() { Ok(new(id(get.url))) } else { Ok(Got::Same) }).unwrap());
+    assert!(shelf.renew(now + 8 * day, &|get| if get.etag.is_none() { Ok(new(id(get.url))) } else { Ok(Got::Same) }).unwrap());
     fs::remove_dir_all(folder).unwrap();
 }
 fn tests_now() -> u64 {

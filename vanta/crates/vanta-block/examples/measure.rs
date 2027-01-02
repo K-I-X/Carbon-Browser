@@ -10,7 +10,7 @@ fn main() -> std::io::Result<()> {
     let mut shelf = Shelf::new(&folder);
     shelf.annoyances = args.len() > 1;
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |t| t.as_secs());
-    if shelf.due() <= now {
+    if shelf.due(now) {
         let client = net::client();
         let (asked, begun) = (std::cell::Cell::new(0), Instant::now());
         let changed = shelf.renew(now, &|get: &Get| {

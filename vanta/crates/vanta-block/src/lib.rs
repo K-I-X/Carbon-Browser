@@ -9,7 +9,7 @@
 //! guard.answer(page, frame, look)                                      // the style, and what to hide that came later
 //! guard.count(tab), guard.total(), guard.switch_off(&sites)
 //! check(&own)                                                          // what is wrong with the person's own rules
-//! if shelf.renew(now, &get)? { guard.renew(Arc::new(shelf.rules())) }  // from time to time; shelf.due() says when
+//! if shelf.renew(now, &get)? { guard.renew(Arc::new(shelf.rules())) }  // every half hour; it asks only for what is due
 //! ```
 mod guard;
 mod lists;
@@ -22,7 +22,7 @@ mod shelf;
 mod tests;
 
 pub use guard::{Count, Guard, Total};
-pub use lists::{LISTS, List};
+pub use lists::{LISTS, List, What};
 pub use page::{Look, Scripts, Step, WATCH};
 pub use rules::{Answer, Ask, Kind, Level, OWN, Rules, StandIn, Why, Wrong, check};
 pub use shelf::{Get, Got, Shelf, Standing};

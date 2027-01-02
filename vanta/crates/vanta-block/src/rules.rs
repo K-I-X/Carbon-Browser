@@ -1,17 +1,23 @@
 //! The rules, ready to be asked. Built or opened on a worker thread, then shared with the windows as an `Arc`.
-use crate::lists::{LISTS, List, meant_for_us, unpack};
+use crate::lists::{LISTS, List, What, as_written, in_the_engines_words, meant_for_us, open_hides, unpack};
 use adblock::{
     Engine, FilterSet,
     cosmetic_filter_cache::UrlSpecificResources,
+    filters::cosmetic::CosmeticFilterError,
     lists::{FilterParseError, ParseOptions, parse_filter},
     request::Request,
     resources::{PermissionMask, Resource},
+    sourcemap::FilterRuleDebugInfo,
 };
 use base64::{Engine as _, prelude::BASE64_STANDARD};
-use std::{collections::HashSet, net::IpAddr, sync::LazyLock};
+use std::{
+    collections::HashSet,
+    net::{IpAddr, Ipv4Addr},
+    sync::LazyLock,
+};
 use url::{Host, Url};
 
-/// What a page asks for. The engine's names for it are in docs/BLOCKING.md.
+/// What a page asks for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     /// The page itself, in a tab.
@@ -91,8 +97,7 @@ pub enum Answer {
 pub struct Why {
     pub rule: String,
     pub from: &'static str,
-    /// It is known for following people around, not for showing them something.
-    pub tracker: bool,
+    pub what: What,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -134,6 +139,9 @@ pub struct Wrong {
 /// The longest rule in the real lists has 17,490 letters; a person's own needs far fewer.
 const LONGEST_RULE: usize = 2000;
 
+/// The engine reads these and nothing happens.
+pub(crate) const CANT: &[&str] = &["$csp=", ",csp=", "$removeparam=", ",removeparam=", ":others(", ":shadow(", ":matches-media(", ":watch-attr(", ":matches-prop("];
+
 /// What is wrong with the person's own rules. Everything else in them works.
 pub fn check(own: &str) -> Vec<Wrong> {
     static KNOWN: LazyLock<(HashSet<String>, HashSet<String>)> = LazyLock::new(|| {
@@ -152,8 +160,12 @@ pub fn check(own: &str) -> Vec<Wrong> {
         if line.len() > LONGEST_RULE {
             return Some(format!("longer than {LONGEST_RULE} letters"));
         }
-        match parse_filter(line, false, options(false)) {
+        let line = in_the_engines_words(line);
+        match parse_filter(&line, false, options(false)) {
             Ok(_) => {
+                if let Some(cant) = CANT.iter().find(|cant| line.contains(*cant)) {
+                    return Some(format!("VANTA can't do “{}”", cant.trim_matches(['$', ',', '=', '('])));
+                }
                 let script = line.split_once("##+js(")?.1;
                 let name = script.split([',', ')']).next().unwrap_or_default().trim().trim_matches(['"', '\'']).trim_end_matches(".js");
                 if KNOWN.1.contains(name) {
@@ -161,7 +173,7 @@ pub fn check(own: &str) -> Vec<Wrong> {
                 }
                 (!KNOWN.0.contains(name)).then(|| format!("there is no script called “{name}”"))
             }
-            Err(FilterParseError::Empty | FilterParseError::Comment) => None,
+            Err(FilterParseError::Empty | FilterParseError::Comment | FilterParseError::Cosmetic(CosmeticFilterError::GenericUnhide)) => None,
             Err(FilterParseError::Network(why)) => Some(why.to_string()),
             Err(FilterParseError::Cosmetic(why)) => Some(why.to_string()),
             Err(why) => Some(why.to_string()),
@@ -177,23 +189,24 @@ pub(crate) fn usable(line: &str) -> bool {
 
 impl Rules {
     pub(crate) fn build<'a>(lists: impl IntoIterator<Item = (&'static List, &'a str)>, own: &str, mark: String) -> Rules {
+        let own: String = own.lines().filter(|l| l.len() <= LONGEST_RULE).flat_map(|l| [l, "\n"]).collect();
+        let lists = lists.into_iter().map(|(list, text)| (list.title, list.trusted, text)).chain([(OWN, false, own.as_str())]);
+        let lists: Vec<_> = lists.map(|(title, trusted, text)| (title, trusted, meant_for_us(text))).collect();
+        // `#@#.box` takes a hiding rule back for every site. The engine can do that only for one site, so the rule goes here.
+        let back: HashSet<String> = lists.iter().flat_map(|(.., text)| text.lines()).filter_map(|l| l.strip_prefix("#@#")).map(str::to_string).collect();
+        let endless = lists.iter().flat_map(|(.., text)| text.lines()).filter(|l| l.contains(".*") && !l.contains("##"));
+        let endless = endless.flat_map(sites).map(|s| s.trim_start_matches('~')).filter(|s| s.ends_with(".*")).map(str::to_string).collect();
         // Keeps each rule's own words beside it, about 6 MB with the standard lists.
         let mut set = FilterSet::new(true);
         let mut from = vec![];
-        let lists: Vec<_> = lists.into_iter().map(|(list, text)| (list, meant_for_us(text))).collect();
-        // `#@#.box` takes a hiding rule back for every site. The engine can do that only for one site, so the rule goes here.
-        let back: HashSet<String> = lists.iter().flat_map(|(_, text)| text.lines()).filter_map(|l| l.strip_prefix("#@#")).map(str::to_string).collect();
-        let endless = lists.iter().flat_map(|(_, text)| text.lines()).filter(|l| l.contains(".*") && !l.contains("##")).flat_map(endless).collect();
-        for (list, mut text) in lists {
+        for (title, trusted, mut text) in lists {
             if text.lines().any(|l| taken_back(l, &back)) {
                 text = text.lines().filter(|l| !taken_back(l, &back)).flat_map(|l| [l, "\n"]).collect();
             }
-            set.add_filter_list(text, options(list.trusted));
-            from.push(list.title);
+            text += &open_hides(&text);
+            set.add_filter_list(text, options(trusted));
+            from.push(title);
         }
-        let own: String = own.lines().filter(|l| l.len() <= LONGEST_RULE).flat_map(|l| [l, "\n"]).collect();
-        set.add_filter_list(own, options(false));
-        from.push(OWN);
         Self::with(Engine::new_with_filter_set(set), Head { mark, from, endless })
     }
 
@@ -231,21 +244,29 @@ impl Rules {
             return Answer::Allow;
         }
         // A page that is on its way belongs to nobody but itself.
-        let by = match ask.frame.filter(|f| is_web(f)).unwrap_or(ask.page) {
+        let by = match ask.frame.and_then(web).or(web(ask.page)) {
             _ if ask.kind == Kind::Page => ask.url,
-            "" => ask.url,
-            page if is_web(page) => page,
+            Some(page) => page,
+            None if ask.page.is_empty() => ask.url,
             // An empty window that a page opened: everything in it is from elsewhere.
-            _ => "",
+            None => "",
         };
         let Ok(request) = Request::new(ask.url, by, ask.kind.word(), ask.method) else { return Answer::Allow };
         if level == Level::Strict && let Some(why) = strict(ask, by, &request) {
             return Answer::Block(why);
         }
         let mut said = self.engine.check_network_request(&request);
-        if let Some(site) = self.without_ending(by) {
-            let again = Request::new_preparsed(&request.url, &request.hostname, &site, ask.kind.word(), request.is_third_party, ask.method);
-            let more = self.engine.check_network_request_subset(&again, said.filter.is_some(), false);
+        if let Some((host, open)) = self.open_ending(by) {
+            // Each of the two questions has only one of the names, and a rule may leave the other one out.
+            let elsewhere = |rule: &mut FilterRuleDebugInfo| {
+                rule.raw_line.as_deref().is_some_and(|l| sites(l).filter_map(|s| s.strip_prefix('~')).any(|s| ends(&host).chain(ends(&open)).any(|e| e == s)))
+            };
+            said.important &= said.filter.take_if(elsewhere).is_none();
+            said.exception.take_if(elsewhere);
+            let again = Request::new_preparsed(&request.url, &request.hostname, &open, ask.kind.word(), request.is_third_party, ask.method);
+            let mut more = self.engine.check_network_request_subset(&again, said.filter.is_some(), false);
+            more.important &= more.filter.take_if(elsewhere).is_none();
+            more.exception.take_if(elsewhere);
             if said.filter.is_none() && !more.important && more.filter.is_some() {
                 // An exception may name the site in full.
                 said.exception = self.engine.check_network_request_subset(&request, true, false).exception;
@@ -259,24 +280,22 @@ impl Rules {
             return Answer::Allow;
         }
         let rule = said.filter.unwrap_or_default();
-        // `||ads.example^` is about what other pages load from there. Whoever opens the address itself wants to see it.
-        if ask.kind == Kind::Page && !rule.raw_line.as_deref().is_some_and(means_pages) {
-            return Answer::Allow;
-        }
         let at = rule.source_location.and_then(|at| self.from.get(at.source_index as usize).copied());
-        let tracker = LISTS.iter().any(|l| l.trackers && Some(l.title) == at);
         // The engine joins rules that differ in little, and then no longer knows the list.
-        let why = Why { rule: rule.raw_line.unwrap_or_default(), from: at.unwrap_or("The lists"), tracker };
+        let what = LISTS.iter().find(|l| Some(l.title) == at).map_or(What::Other, |l| l.names);
+        let why = Why { rule: rule.raw_line.as_deref().map(as_written).unwrap_or_default().into(), from: at.unwrap_or("The lists"), what };
         match said.redirect.as_deref().and_then(stand_in) {
             Some(stand_in) if ask.kind != Kind::Popup && ask.kind != Kind::Page => Answer::StandIn(why, stand_in),
             _ => Answer::Block(why),
         }
     }
 
-    fn without_ending(&self, url: &str) -> Option<String> {
+    /// The host of a page, and its name with an open ending (`live.news.*`), if any rule uses one that fits.
+    fn open_ending(&self, url: &str) -> Option<(String, String)> {
         let parsed = adblock::url_parser::parse_url(url)?;
-        let name = format!("{}.*", parsed.domain().split('.').next()?);
-        self.endless.contains(&name).then_some(name)
+        let ending = parsed.domain().split_once('.')?.1;
+        let open = format!("{}*", parsed.hostname().strip_suffix(ending)?);
+        ends(&open).any(|e| self.endless.contains(e)).then(|| (parsed.hostname().to_string(), open.clone()))
     }
 
     /// What is hidden on this page and runs in it.
@@ -296,22 +315,25 @@ struct Head {
     endless: HashSet<String>,
 }
 
-fn means_pages(rule: &str) -> bool {
-    rule.rsplit_once('$').is_some_and(|(_, options)| options.split(',').any(|o| matches!(o, "doc" | "document" | "all")))
+/// What a rule says about the sites it is for: `a.com`, `~b.com`, `c.*`.
+fn sites(line: &str) -> impl Iterator<Item = &str> {
+    let options = line.rsplit_once('$').map_or("", |(_, options)| options).split(',');
+    options.filter_map(|o| o.strip_prefix("domain=").or(o.strip_prefix("from="))).flat_map(|s| s.split('|'))
 }
 
-fn endless(line: &str) -> Vec<String> {
-    let options = line.rsplit_once('$').map_or("", |(_, options)| options).split(',');
-    let sites = options.filter_map(|o| o.strip_prefix("domain=").or(o.strip_prefix("from=")));
-    sites.flat_map(|s| s.split('|')).filter(|s| s.ends_with(".*")).map(str::to_string).collect()
+/// `a.b.c`, `b.c`, `c`.
+fn ends(host: &str) -> impl Iterator<Item = &str> {
+    std::iter::successors(Some(host), |h| Some(h.split_once('.')?.1))
 }
 
 fn taken_back(line: &str, back: &HashSet<String>) -> bool {
     !line.starts_with('!') && line.split_once("##").is_some_and(|(_, selector)| back.contains(selector))
 }
 
-pub(crate) fn is_web(url: &str) -> bool {
-    url.starts_with("https://") || url.starts_with("http://")
+/// The address of a web page. `blob:https://a.example/1`, which a page made itself, is one of its site.
+pub(crate) fn web(url: &str) -> Option<&str> {
+    let url = url.strip_prefix("blob:").unwrap_or(url);
+    (url.starts_with("https://") || url.starts_with("http://")).then_some(url)
 }
 
 /// `data:image/gif;base64,…`, as the engine hands it over.
@@ -321,22 +343,24 @@ fn stand_in(data: &str) -> Option<StandIn> {
 }
 
 fn strict(ask: &Ask, by: &str, request: &Request) -> Option<Why> {
-    let why = |rule: &str, tracker| Some(Why { rule: rule.into(), from: STRICT, tracker });
+    let why = |rule: &str| Some(Why { rule: rule.into(), from: STRICT, what: What::Other });
     if matches!(ask.kind, Kind::Ping | Kind::Report) && request.is_third_party {
-        return why("a report to another site", true);
+        return why("a report to another site");
     }
     // A link or an address someone opens is their own choice.
     if !matches!(ask.kind, Kind::Page | Kind::Popup) && at_home(ask.url) && !at_home(by) {
-        return why("a website reaching into your home network", false);
+        return why("a website reaching into your home network");
     }
     None
 }
 
-/// An address of this computer or of the network it is in.
+/// An address of this computer or of the network it is in, as far as the address itself says so.
 fn at_home(url: &str) -> bool {
-    let home = |ip: std::net::Ipv4Addr| ip.is_private() || ip.is_loopback() || ip.is_link_local() || ip.is_unspecified();
-    match Url::parse(url).ok().as_ref().and_then(Url::host) {
-        Some(Host::Domain(name)) => name == "localhost" || [".localhost", ".local", ".home.arpa"].iter().any(|end| name.ends_with(end)),
+    // The last one is what providers and private networks between computers use.
+    let home = |ip: Ipv4Addr| ip.is_private() || ip.is_loopback() || ip.is_link_local() || ip.is_unspecified() || (ip.octets()[0] == 100 && ip.octets()[1] & 0xc0 == 64);
+    match Url::parse(url).ok().filter(|u| matches!(u.scheme(), "http" | "https" | "ws" | "wss")).as_ref().and_then(Url::host) {
+        // A name of one word is never one of the internet.
+        Some(Host::Domain(name)) => name.trim_end_matches('.').rsplit_once('.').is_none_or(|(_, end)| matches!(end, "localhost" | "local" | "lan" | "internal" | "home")) || name.trim_end_matches('.').ends_with(".home.arpa"),
         Some(Host::Ipv4(ip)) => home(ip),
         Some(Host::Ipv6(ip)) => match ip.to_canonical() {
             IpAddr::V4(ip) => home(ip),

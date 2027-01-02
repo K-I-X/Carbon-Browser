@@ -30,8 +30,9 @@ struct Entry {
     /// Seconds since 1970. When somebody last said that this is the newest.
     checked: u64,
     lasts: u64,
-    /// When it last went wrong, and how.
+    /// When it last went wrong, how long to leave it alone then, and how it went wrong.
     failed: u64,
+    wait: u64,
     why: Option<String>,
 }
 type Index = BTreeMap<String, Entry>;
@@ -65,8 +66,10 @@ pub struct Standing {
 }
 
 const MOST: usize = 12 << 20;
-/// After something went wrong, wait this long.
+/// After nobody answered, wait this long.
 const AGAIN: u64 = 3600;
+/// After one came that isn't good or can't be kept, at least this long: each try loads it whole from every place.
+const REFUSED: u64 = 4 * 3600;
 /// Names the set inside the program.
 const FIRST: &str = include_str!("../res/first.txt");
 
@@ -128,10 +131,10 @@ impl Shelf {
         hash(parts.iter().map(|p| p.as_bytes()))
     }
 
-    /// Seconds since 1970 when something is due again.
-    pub fn due(&self) -> u64 {
+    /// Whether `renew` would ask for anything.
+    pub fn due(&self, now: u64) -> bool {
         let index = self.index();
-        self.wanted().map(|l| index.get(l.id).map_or(0, Entry::due)).min().unwrap_or(0)
+        self.wanted().any(|l| index.get(l.id).is_none_or(|e| e.due(now)))
     }
 
     /// Fetches the lists that are due. True when something changed: then take `rules()` anew and give them to the windows.
@@ -142,24 +145,30 @@ impl Shelf {
         let mut changed = false;
         for list in self.wanted() {
             let entry = index.entry(list.id.into()).or_default();
-            // A clock that was set back mustn't keep a list for years.
-            if entry.due() > now && entry.checked.max(entry.failed) <= now {
+            if !entry.due(now) {
                 continue;
             }
             let old = match fs::read_to_string(self.file(list)) {
                 Ok(text) if hash([text.as_bytes()]) == entry.hash => Some(text),
                 _ => {
-                    *entry = Entry { failed: entry.failed, why: entry.why.take(), ..Default::default() };
+                    *entry = Entry { failed: entry.failed, wait: entry.wait, why: entry.why.take(), ..Default::default() };
                     within.get_or_insert_with(first).remove(list.id)
                 }
             };
-            let mut said = Err("no address".to_string());
+            let (mut said, mut wait) = (Err("no address".to_string()), AGAIN);
             for url in list.addresses {
                 let ask = Get { url, etag: entry.etag.as_deref(), modified: entry.modified.as_deref(), most: MOST };
                 said = get(&ask).and_then(|got| match got {
                     Got::Same if entry.hash.is_empty() => Err("said nothing is new to somebody who had nothing".into()),
-                    Got::New { body, etag, modified } => Ok(Some((fit(&body, old.as_deref())?.to_string(), etag, modified))),
                     Got::Same => Ok(None),
+                    Got::New { body, etag, modified } => {
+                        wait = REFUSED.max(entry.lasts);
+                        let text = fit(&body, old.as_deref())?;
+                        write(&self.file(list), text.as_bytes()).map_err(|e| e.to_string())?;
+                        let hash = hash([text.as_bytes()]);
+                        changed |= hash != entry.hash;
+                        Ok(Some(Entry { hash, etag, modified, lasts: list.lasts(text), ..Default::default() }))
+                    }
                 });
                 if said.is_ok() {
                     break;
@@ -167,19 +176,9 @@ impl Shelf {
             }
             match said {
                 Ok(new) => {
-                    (entry.checked, entry.failed, entry.why) = (now, 0, None);
-                    if let Some((text, etag, modified)) = new {
-                        let hash = hash([text.as_bytes()]);
-                        entry.lasts = list.lasts(&text);
-                        (entry.etag, entry.modified) = (etag, modified);
-                        if hash != entry.hash {
-                            write(&self.file(list), text.as_bytes())?;
-                            entry.hash = hash;
-                            changed = true;
-                        }
-                    }
+                    *entry = Entry { checked: now, failed: 0, wait: 0, why: None, ..new.unwrap_or_else(|| entry.clone()) };
                 }
-                Err(why) => (entry.failed, entry.why) = (now, Some(why)),
+                Err(why) => (entry.failed, entry.wait, entry.why) = (now, wait, Some(why)),
             }
             self.save_index(&index)?;
         }
@@ -198,9 +197,11 @@ impl Shelf {
 }
 
 impl Entry {
-    fn due(&self) -> u64 {
-        let fresh = if self.hash.is_empty() { 0 } else { self.checked.saturating_add(self.lasts) };
-        if self.failed > 0 { fresh.max(self.failed.saturating_add(AGAIN)) } else { fresh }
+    fn due(&self, now: u64) -> bool {
+        let fresh = !self.hash.is_empty() && now < self.checked.saturating_add(self.lasts);
+        let tried = self.failed > 0 && now < self.failed.saturating_add(self.wait);
+        // A clock that was set back mustn't keep a list for years.
+        !(fresh || tried) || self.checked.max(self.failed) > now
     }
 }
 
@@ -237,7 +238,7 @@ fn hash<'a>(parts: impl IntoIterator<Item = &'a [u8]>) -> String {
     all.finalize().iter().take(16).map(|b| format!("{b:02x}")).collect()
 }
 
-/// Whole or not at all, also when the computer stops in the middle.
+/// Whole or not at all when the program stops in the middle. When the computer does, the hash finds what is damaged.
 fn write(path: &Path, data: &[u8]) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;

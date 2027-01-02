@@ -1,5 +1,5 @@
 //! What goes into a page: the scripts that have to run before its own, and the answers to `watch.js`, which runs in every page.
-use crate::{Guard, rules::is_web};
+use crate::{Guard, rules::web};
 use adblock::cosmetic_filter_cache::{ProceduralOrActionFilter, UrlSpecificResources};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -44,7 +44,7 @@ impl Scripts {
         if off {
             return steps;
         }
-        let site = host(frame.filter(|f| is_web(f)).unwrap_or(page));
+        let site = frame.and_then(web).or(web(page)).and_then(host);
         for site in ALWAYS.iter().map(|s| s.to_string()).chain(site) {
             if let Some(at) = self.have.iter().position(|h| *h == site) {
                 let site = self.have.remove(at);
@@ -63,7 +63,7 @@ impl Scripts {
 }
 
 fn host(url: &str) -> Option<String> {
-    is_web(url).then(|| Url::parse(url).ok()?.host_str().map(str::to_string))?
+    Url::parse(url).ok()?.host_str().map(str::to_string)
 }
 
 /// The scripts of this site's rules, in a shell that runs them nowhere else. A frame without an address of its own, which YouTube
