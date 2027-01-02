@@ -312,6 +312,11 @@ impl Engine {
         Some(holds)
     }
 
+    /// Forgets what the last search showed. For the end of a private window: nothing of it was ever on the disk.
+    pub fn forget(&self) {
+        *lock(&self.pages) = Pages::default();
+    }
+
     /// Closes the file so that a newer index can take its place, and forgets what was counted.
     pub fn close(&self) {
         lock(&self.readers).clear();
@@ -372,6 +377,7 @@ pub(crate) struct Work {
     hidden: u32,
     lens_left_out: u32,
     undated: u32,
+    unsafe_: u32,
     settled: bool,
     pub results: Results,
 }
@@ -428,7 +434,7 @@ impl Work {
         results.notes = query.odd.iter().map(|o| Note { kind: "plain".into(), what: o.clone(), count: 0 }).collect();
         // The sources are asked with the better spelling too.
         let search = asked;
-        Work { search, query, sought, you, now, origin, shown: vec![], held: vec![], before, hidden: 0, lens_left_out: 0, undated: 0, settled: false, results }
+        Work { search, query, sought, you, now, origin, shown: vec![], held: vec![], before, hidden: 0, lens_left_out: 0, undated: 0, unsafe_: 0, settled: false, results }
     }
 
     fn first_page(&self) -> bool {
@@ -494,7 +500,10 @@ impl Work {
         let found = look::find(reader, &self.query, &self.sought, &self.search, self.search.kind, self.now)?;
         let items = self.judged(reader, found.ids, self.search.kind)?;
         if self.query.from.is_some() || self.query.to.is_some() {
-            self.undated = look::undated(reader, &self.sought)?;
+            self.undated = look::left_out(reader, &self.sought, "=undated")?;
+        }
+        if self.search.safe != Safe::Off {
+            self.unsafe_ = look::left_out(reader, &self.sought, "=adult")?;
         }
         if self.first_page() && self.search.kind == SearchKind::Web {
             let top: Vec<&Item> = items.iter().take(5).collect();
@@ -562,7 +571,7 @@ impl Work {
         }
         self.you.rules = rules;
         (self.hidden, self.undated, self.lens_left_out) = (self.hidden + hidden, self.undated + undated, self.lens_left_out + lens);
-        out.retain(|i| !self.before.contains(&page_key(&i.entry.url)));
+        out.retain(|i| !self.before.contains(&i.key));
         out.sort_by(|a, b| b.score.total_cmp(&a.score));
         Ok(out)
     }
@@ -634,7 +643,7 @@ impl Work {
         };
         for (n, found) in reply.items.iter().take(100).enumerate().filter(|(_, f)| good(&f.url)) {
             let mut item = Item::from(found, kind, id.clone(), n, standing(found));
-            if self.before.contains(&page_key(&item.entry.url)) {
+            if self.before.contains(&item.key) {
                 continue;
             }
             item.judge(&self.scene(&rules), true);
@@ -727,7 +736,7 @@ impl Work {
         self.settled = true;
         self.write();
         let page = self.search.page.max(1);
-        let keys = self.shown.iter().map(|i| page_key(&i.entry.url)).collect();
+        let keys = self.shown.iter().map(|i| i.key.clone()).collect();
         let same = Search { page: 0, ..self.results.search.clone() };
         let mut pages = lock(&engine.pages);
         if pages.search.as_ref() != Some(&same) {
@@ -763,7 +772,7 @@ impl Work {
         let new: Vec<Found> = new.collect();
         self.results.items.extend(new);
         self.results.more |= !self.held.is_empty();
-        for (kind, count) in [("hidden", self.hidden), ("lens", self.lens_left_out), ("undated", self.undated)] {
+        for (kind, count) in [("hidden", self.hidden), ("lens", self.lens_left_out), ("undated", self.undated), ("unsafe", self.unsafe_)] {
             self.results.notes.retain(|n| n.kind != kind);
             if count > 0 {
                 self.results.notes.push(Note { kind: kind.into(), what: String::new(), count });
@@ -788,7 +797,7 @@ impl Work {
 
     fn why(&self, url: &str) -> Vec<Reason> {
         let key = page_key(url);
-        let Some(item) = self.shown.iter().chain(&self.held).find(|i| page_key(&i.entry.url) == key) else { return vec![] };
+        let Some(item) = self.shown.iter().chain(&self.held).find(|i| i.key == key) else { return vec![] };
         let arabic = self.you.arabic;
         let all: f64 = item.parts.iter().map(|p| p.1.abs()).sum();
         let mut reasons: Vec<Reason> = vec![];

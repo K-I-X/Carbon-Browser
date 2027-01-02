@@ -7,7 +7,7 @@ use crate::{
     weights::{self, Factor},
     words::{self, Word},
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use vanta_core::{
     address::page_key,
     api::{
@@ -33,6 +33,8 @@ pub struct Scene<'a> {
 #[derive(Debug, Clone, Default)]
 pub struct Item {
     pub entry: Entry,
+    /// The same for every spelling of its address.
+    pub key: String,
     /// The text of a page of the index, or a source's snippet.
     pub text: String,
     pub offer: Option<Offer>,
@@ -60,6 +62,7 @@ impl Item {
             address: words::split(&vanta_core::address::show_text(&entry.url)),
             body: words::split(&text),
             sources: vec![(source, order)],
+            key: page_key(&entry.url),
             entry,
             text,
             ..Item::default()
@@ -335,7 +338,7 @@ fn fits(query: &Query, entry: &Entry, title: &[Word]) -> bool {
 
 /// The same page, or the same words on the same site.
 pub fn same(a: &Item, b: &Item) -> bool {
-    if page_key(&a.entry.url) == page_key(&b.entry.url) {
+    if a.key == b.key {
         return true;
     }
     if a.entry.kind != b.entry.kind || matches!(a.entry.kind, SearchKind::Images | SearchKind::Maps) {
@@ -344,8 +347,7 @@ pub fn same(a: &Item, b: &Item) -> bool {
     if a.entry.print != 0 && b.entry.print != 0 && a.entry.size >= 24 && b.entry.size >= 24 {
         return apart(a.entry.print, b.entry.print) <= 3;
     }
-    let exact = |words: &[Word]| -> Vec<String> { words.iter().map(|w| w.exact.clone()).collect() };
-    let titles = a.title.len() >= 3 && exact(&a.title) == exact(&b.title);
+    let titles = a.title.len() >= 3 && a.title.iter().map(|w| &w.exact).eq(b.title.iter().map(|w| &w.exact));
     // `en.m.wikipedia.org` and `en.wikipedia.org`, but not the English and the Arabic page.
     let path = |i: &Item| site_and_path(&i.entry.url).1;
     titles && (family(&a.entry.host) == family(&b.entry.host) && path(a) == path(b) || overlap(&a.body, &b.body) > 0.6)
@@ -355,8 +357,7 @@ fn overlap(a: &[Word], b: &[Word]) -> f64 {
     if a.len() < 8 || b.len() < 8 {
         return 0.0;
     }
-    let set = |words: &[Word]| words.iter().map(|w| w.exact.clone()).collect::<std::collections::HashSet<_>>();
-    let (a, b) = (set(a), set(b));
+    let (a, b): (HashSet<&str>, HashSet<&str>) = (a.iter().map(|w| w.exact.as_str()).collect(), b.iter().map(|w| w.exact.as_str()).collect());
     // Of the shorter one: a snippet is a part of the page's text.
     a.intersection(&b).count() as f64 / a.len().min(b.len()) as f64
 }

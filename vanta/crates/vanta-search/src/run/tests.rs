@@ -159,6 +159,7 @@ fn the_index_alone_answers() {
     assert_eq!(results.about.as_ref().unwrap().short, "aquatic mammals");
     assert!(!urls(results).contains(&"https://adult.example/otters".to_string()));
     assert!(!urls(results).contains(&"https://img.example/otter".to_string()), "pictures have their own list");
+    assert_eq!(results.notes.iter().find(|n| n.kind == "unsafe").unwrap().count, 1);
     assert!(results.items[0].title.iter().any(|w| w.hit && w.text == "Otter"));
     assert_eq!((results.sources[0].source.as_str(), results.sources[0].trouble.as_ref()), (OWN, None));
     let why = running.why("https://wiki.example/Otter");

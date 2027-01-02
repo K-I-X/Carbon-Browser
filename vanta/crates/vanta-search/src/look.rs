@@ -362,13 +362,14 @@ pub fn places(reader: &Reader, query: &Query, sought: &Sought, search: &Search, 
     Ok(ids)
 }
 
-/// How many documents fit the words but don't say when they were written, which a date filter leaves out. Counts to 999.
-pub fn undated(reader: &Reader, sought: &Sought) -> Result<u32, Trouble> {
+/// How many documents fit the words but are left out for a tag: `=undated` by a date filter, `=adult` by SafeSearch. Counts to
+/// 999.
+pub fn left_out(reader: &Reader, sought: &Sought, tag: &str) -> Result<u32, Trouble> {
     let strong: Vec<String> = sought.strong().map(|(_, c)| question(c, None)).collect();
     if strong.is_empty() {
         return Ok(0);
     }
-    Ok(reader.first(&format!("{} AND \"=undated\"", strong.join(" AND ")), 999)?.len() as u32)
+    Ok(reader.first(&format!("{} AND \"{tag}\"", strong.join(" AND ")), 999)?.len() as u32)
 }
 
 /// The kinds worth a place of their own on the web page for this question.
