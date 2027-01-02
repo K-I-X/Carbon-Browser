@@ -27,4 +27,9 @@ near: string | null,
 /**
  * The ranking rules chosen for this search.
  */
-lens: string | null, page: number, };
+lens: string | null, 
+/**
+ * What only one kind has, by name: `size` `shape` `colour` `type` `licence` (images), `length` (videos), `outlet` (news),
+ * `order`: `date` (news, discussions, videos), `open` (maps), `price` `shop` `stock` (shopping). Unknown ones are ignored.
+ */
+filters: { [key in string]: string }, page: number, };

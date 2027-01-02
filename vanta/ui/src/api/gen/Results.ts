@@ -5,6 +5,7 @@ import type { Card } from "./Card";
 import type { Found } from "./Found";
 import type { Group } from "./Group";
 import type { Heard } from "./Heard";
+import type { Note } from "./Note";
 import type { Question } from "./Question";
 import type { Search } from "./Search";
 import type { Suggestion } from "./Suggestion";
@@ -45,6 +46,10 @@ related: Array<string>,
  * Open tabs, bookmarks and history that match. They come from this computer and never leave it.
  */
 personal: Array<Suggestion>, sources: Array<Heard>, 
+/**
+ * What the person has to know about how this was searched.
+ */
+notes: Array<Note>, 
 /**
  * Every source has answered or given up.
  */

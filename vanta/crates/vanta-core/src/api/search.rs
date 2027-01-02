@@ -1,7 +1,12 @@
 //! Area `search`: VANTA Search. The results page is a real page, `vanta://search/?q=…`, in the tab's own web view, so back,
 //! scrolling, find, zoom and printing are the engine's. It sends these commands too; no other page can.
-use super::{Id, Millis, address::Shown, settings::Values};
+use super::{
+    Id, Millis,
+    address::{Engine, Shown},
+    settings::Values,
+};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use ts_rs::TS;
 
 #[derive(Debug, Clone, Deserialize, TS)]
@@ -18,11 +23,12 @@ pub enum SearchCmd {
     Stop,
     /// Every `Source`, and what each one gets to see.
     Sources,
-    /// Leaves a site out of all results from now on. Undo is `hide: false`.
+    /// Leaves a site out of all results from now on. Undo is `hide: false`. Replies with the site's weight before, for the undo.
     Hide { domain: String, hide: bool },
     /// Replies with every hidden domain.
     Hidden,
-    /// Shows a site's results higher or lower from now on: -2 to 2, 0 is as they come. Hiding is `Hide`.
+    /// Shows a site's results higher or lower from now on: -2 to 2, 0 is as they come. Hiding is `Hide`. Replies with the
+    /// weight before, for the undo.
     Weigh { domain: String, weight: i8 },
     /// Replies with every `Weighed` site.
     Weighed,
@@ -37,6 +43,87 @@ pub enum SearchCmd {
     Saved,
     /// Opens these results side by side, next to the results page or instead of it.
     Compare { urls: Vec<String>, keep_results: bool },
+    /// Goes to a tab that is open already.
+    Show { tab: Id },
+    /// Changes one setting of this page, a key that starts with `search.`; anything else is refused.
+    Set { key: String, value: serde_json::Value },
+    /// Replies with every `Lens`: the person's own, those they follow, and those one can find.
+    Lenses,
+    /// Reads a lens without keeping it: replies with a `Checked`.
+    CheckLens { text: String },
+    /// What a lens would do to the results that were found last: replies with `Vec<Move>`, in the new order.
+    TryLens { text: String },
+    /// Keeps a lens, as a new one without an id. Replies with the `Lens`.
+    SaveLens { id: Option<Id>, text: String },
+    /// Follows a lens, or stops.
+    FollowLens { id: Id, follow: bool },
+    /// Fetches someone's lens from an https address and follows it. Replies with the `Lens`.
+    FetchLens { url: String },
+    /// Only the person's own.
+    RemoveLens { id: Id },
+    /// `!` shortcuts whose name, title or site has these words: replies with at most 60 `Shortcut`s, the person's own first.
+    Shortcuts { text: String },
+    /// Keeps one of the person's own, in place of the one called `was`.
+    SaveShortcut { shortcut: Shortcut, was: Option<String> },
+    RemoveShortcut { name: String },
+}
+
+/// Ranking rules with a name. Plain text, one rule in a line (docs/SEARCH.md); read as data, never run.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Lens {
+    pub id: Id,
+    pub name: String,
+    pub about: String,
+    pub author: String,
+    pub licence: String,
+    /// Where it is from. Empty for the person's own.
+    pub url: String,
+    pub text: String,
+    pub rules: u32,
+    /// The person wrote it, so they can change it.
+    pub own: bool,
+    /// It is offered in the list of a search. Their own always are.
+    pub followed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Checked {
+    pub name: String,
+    pub about: String,
+    pub rules: u32,
+    /// Line (from 1) and what is wrong there, as a sentence. One is enough to refuse the lens.
+    pub faults: Vec<(u32, String)>,
+}
+
+/// Where a result would stand with a lens. Counted from 1.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Move {
+    pub url: String,
+    pub from: u32,
+    /// Missing when the lens leaves it out.
+    pub to: Option<u32>,
+    /// The rule that did it, as it is written.
+    pub rule: Option<String>,
+}
+
+/// `!w otters` goes straight to another site's own search.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Shortcut {
+    /// Without the `!`.
+    pub name: String,
+    pub title: String,
+    pub site: String,
+    /// https, with `%s` where the words go.
+    pub url: String,
+    pub own: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
@@ -60,6 +147,9 @@ pub struct Search {
     pub near: Option<String>,
     /// The ranking rules chosen for this search.
     pub lens: Option<Id>,
+    /// What only one kind has, by name: `size` `shape` `colour` `type` `licence` (images), `length` (videos), `outlet` (news),
+    /// `order`: `date` (news, discussions, videos), `open` (maps), `price` `shop` `stock` (shopping). Unknown ones are ignored.
+    pub filters: BTreeMap<String, String>,
     pub page: u32,
 }
 
@@ -133,6 +223,8 @@ pub struct Results {
     /// Open tabs, bookmarks and history that match. They come from this computer and never leave it.
     pub personal: Vec<super::address::Suggestion>,
     pub sources: Vec<Heard>,
+    /// What the person has to know about how this was searched.
+    pub notes: Vec<Note>,
     /// Every source has answered or given up.
     pub done: bool,
     pub more: bool,
@@ -303,6 +395,21 @@ pub struct Source {
     pub needs: Option<String>,
     /// For VANTA's own index: what is in it and since when.
     pub holds: Option<String>,
+    /// The names in `Search::filters` it can answer, and `date`, `language`, `region`. The page shows no others.
+    pub filters: Vec<String>,
+}
+
+/// A fact about a search that the page puts in words, in its own language.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Note {
+    /// `plain` (an operator nobody knows, taken as words), `undated`, `hidden`, `lens` or `unsafe` (results left out),
+    /// `filter` (no source that is on can do it), `region` (a source doesn't know this country).
+    pub kind: String,
+    /// The operator, filter or source that is meant.
+    pub what: String,
+    pub count: u32,
 }
 
 /// How one source did in this search.
@@ -336,5 +443,13 @@ pub struct SearchBoot {
     pub sources: Vec<Source>,
     /// Only the settings a page needs to dress itself and to search.
     pub settings: Values,
+    /// Settings the person can't change, because whoever manages this computer set them.
+    pub fixed: Vec<String>,
     pub space: Id,
+    /// Id and name of every Space a search can be kept in. None in a Ghost window.
+    pub spaces: Vec<(Id, String)>,
+    /// Other search engines the same words can be taken to.
+    pub engines: Vec<Engine>,
+    /// The lenses that are followed, without their text.
+    pub lenses: Vec<Lens>,
 }

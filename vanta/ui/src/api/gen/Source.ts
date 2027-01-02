@@ -24,4 +24,8 @@ needs: string | null,
 /**
  * For VANTA's own index: what is in it and since when.
  */
-holds: string | null, };
+holds: string | null, 
+/**
+ * The names in `Search::filters` it can answer, and `date`, `language`, `region`. The page shows no others.
+ */
+filters: Array<string>, };
