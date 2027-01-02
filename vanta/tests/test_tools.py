@@ -1,13 +1,13 @@
 """What the Browser Tools ask of the program: pictures, PDF, permissions, clearing, the article, media, processes, extensions."""
-import json, pathlib, socket, tempfile, time
+import ctypes, json, pathlib, socket, tempfile, time
 
-from PIL import Image, ImageGrab
+from PIL import Image, ImageChops, ImageGrab
 
 from site_pages import STYLE, site
 from test_files import answer, begin, listed
 from test_library import refused
 from test_pages import go
-from vanta import Vanta, check, press, until, write
+from vanta import Vanta, check, press, until, user, write
 
 TEXT = "The heron stood at the edge of the canal for a whole morning, without moving, and nobody passing by took any notice of it. "
 site.pages.update({
@@ -281,3 +281,101 @@ def test_pages_that_cannot_load(v):
     site.pages["/gone"] = lambda handler: handler.send_error(404)
     go(v, "/gone")
     check(v.tab().get("trouble"), None)
+
+
+def use(v, id, words):
+    """A tool from the three dots, found by a word of its name."""
+    v.click_ui('[aria-label="Browser Tools"]')
+    until("the field has the keyboard", lambda: v.ui("document.activeElement?.ariaLabel") == "Find a tool")
+    write(words)
+    v.click_ui(f'#g-list [data-id="{id}"]')
+
+
+def on_the_desk():
+    """What windows are open, as (class, title)."""
+    found = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def one(window, _):
+        if user.IsWindowVisible(ctypes.c_void_p(window)):
+            name, title = ctypes.create_unicode_buffer(200), ctypes.create_unicode_buffer(200)
+            user.GetClassNameW(ctypes.c_void_p(window), name, 200)
+            user.GetWindowTextW(ctypes.c_void_p(window), title, 200)
+            found.append((window, name.value, title.value))
+        return True
+
+    user.EnumWindows(one, 0)
+    return found
+
+
+def test_a_film_from_the_three_dots(v):
+    go(v, "/film")
+    until("there is a film", lambda: v.page("film.readyState > 1"))
+    use(v, "page.pictureInPicture", "picture")
+    until("it floats", lambda: v.page("document.pictureInPictureElement === film"))
+    use(v, "page.pictureInPicture", "picture")
+    until("it is back", lambda: not v.page("!!document.pictureInPictureElement"))
+    v.page("film.pause()")
+    use(v, "page.media", "playing")
+    v.click_ui('.g-player [aria-label="Play"]')
+    until("it plays", lambda: v.page("!film.paused"))
+    v.shot("playing")
+    v.click_ui('.g-player [aria-label="Pause"]')
+    until("it stands still", lambda: v.page("film.paused"))
+
+
+def test_what_windows_and_the_engine_open_themselves(v):
+    folder = begin(v)
+    go(v, "/article")
+    time.sleep(1)
+    v.move(*v.middle())
+    (left, top), (right, bottom) = v.screen(v.pane()["x"] + 10, v.pane()["y"] + 10), v.screen(v.pane()["x"] + v.pane()["w"] - 10, v.pane()["y"] + v.pane()["h"] - 10)
+
+    def differs(before):
+        """The part of the page that looks different now."""
+        now = ImageGrab.grab((left, top, right, bottom), all_screens=True).convert("L")
+        return sum(ImageChops.difference(before, now).point(lambda d: 255 if d > 24 else 0).histogram()[255:]) / (now.width * now.height)
+
+    page = ImageGrab.grab((left, top, right, bottom), all_screens=True).convert("L")
+    use(v, "page.print", "print")
+    until("something to print with", lambda: differs(page) > 0.1)
+    time.sleep(2)
+    v.shot("print")
+    press("esc")
+    until("the page is back", lambda: differs(page) < 0.02)
+
+    use(v, "page.save", "save page")
+    answer("Save As", folder / "heron.html")
+    until("the page is a file", lambda: (folder / "heron.html").exists() and "A heron in town" in (folder / "heron.html").read_text(encoding="utf-8"))
+
+    press("f12")
+    tools = until("the developer tools", lambda: next((w for w in on_the_desk() if w[2].startswith("DevTools")), None))
+    time.sleep(1)
+    v.shot("devtools")
+    user.PostMessageW(ctypes.c_void_p(tools[0]), 0x10, 0, 0)
+    until("they are closed", lambda: tools[0] not in [w[0] for w in on_the_desk()])
+
+    use(v, "page.source", "source")
+    until("the page's source", lambda: len(v.tabs()) == 2 and v.tab()["url"] == f"view-source:{site.url}/article")
+    press("ctrl+w")
+    until("the page again", lambda: len(v.tabs()) == 1 and v.pane())
+
+    print("      share:", v.ui("'share' in navigator && navigator.canShare({ title: 'a', url: 'https://a.example/' })"), flush=True)
+    if v.ui("'share' in navigator"):
+        before = on_the_desk()
+        use(v, "page.share", "share")
+        time.sleep(3)
+        v.shot("share")
+        print("      new windows:", [w[1:] for w in on_the_desk() if w not in before], "said:", v.ui("document.body.innerText.includes('share this page')"), flush=True)
+        press("esc")
+
+
+def test_reading_aloud(v):
+    go(v, "/article")
+    voices = until("voices of this computer", lambda: v.ui("speechSynthesis.getVoices().filter(w => w.localService).map(w => w.name + ' ' + w.lang)"))
+    print("      voices:", voices, flush=True)
+    use(v, "page.readAloud", "read aloud")
+    until("it speaks", lambda: v.ui("speechSynthesis.speaking && !speechSynthesis.pending"))
+    v.shot("reading")
+    press("ctrl+shift+u")
+    until("it is silent", lambda: not v.ui("speechSynthesis.speaking"))
