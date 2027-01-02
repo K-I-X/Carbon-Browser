@@ -1,10 +1,10 @@
 //! What the person decided about searching, in named parts. What is in them is `vanta_search::mine`'s business.
-use super::{Db, Error};
+use super::{Db, Error, Text, readable};
 use std::collections::{BTreeMap, HashSet};
 
 pub fn load(db: &mut Db) -> Result<BTreeMap<String, String>, Error> {
     let mut query = db.prepare("SELECT name, value FROM search")?;
-    Ok(query.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?)
+    Ok(readable(query.query_map([], |r| Ok((r.get(0)?, r.get::<_, Text>(1)?.0)))?)?.into_iter().collect())
 }
 
 /// `None` removes a part.

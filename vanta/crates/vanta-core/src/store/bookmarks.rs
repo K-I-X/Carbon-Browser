@@ -1,5 +1,5 @@
 //! Bookmarks, in folders that nest. Two folders are always there: `bar` and `other`.
-use super::{Db, Error};
+use super::{Db, Error, Text, readable};
 use crate::{
     api::{Id, bookmarks::Bookmark},
     new_id,
@@ -16,17 +16,18 @@ const COLUMNS: &str = "id, parent, title, url, icon, tags, space, added";
 #[derive(Debug, Clone, Default)]
 pub struct Removed(Vec<(i64, Bookmark)>);
 
+/// Only its id and its folder have to be right. What is in a folder must stay within reach when its name is damaged.
 fn bookmark(r: &Row) -> rusqlite::Result<Bookmark> {
+    let text = |at| r.get::<_, Option<Text>>(at).ok().flatten().map(|Text(text)| text);
     Ok(Bookmark {
         id: r.get(0)?,
         parent: r.get(1)?,
-        title: r.get(2)?,
-        url: r.get(3)?,
-        icon: r.get(4)?,
-        tags: serde_json::from_str(&r.get::<_, String>(5)?)
-            .map_err(|e| rusqlite::Error::FromSqlConversionFailure(5, rusqlite::types::Type::Text, e.into()))?,
-        space: r.get(6)?,
-        added: r.get(7)?,
+        title: text(2).unwrap_or_default(),
+        url: text(3),
+        icon: text(4),
+        tags: text(5).and_then(|tags| serde_json::from_str(&tags).ok()).unwrap_or_default(),
+        space: text(6),
+        added: r.get(7).unwrap_or_default(),
     })
 }
 
@@ -37,24 +38,25 @@ fn is_root(id: &str) -> bool {
 /// Every bookmark and folder. What is in the same folder comes in its order.
 pub fn all(db: &mut Db) -> Result<Vec<Bookmark>, Error> {
     let mut query = db.prepare_cached(&format!("SELECT {COLUMNS} FROM bookmarks ORDER BY parent, position"))?;
-    Ok(query.query_map([], bookmark)?.collect::<Result<_, _>>()?)
+    readable(query.query_map([], bookmark)?)
 }
 
 /// What is in a folder, in order.
 fn inside(db: &Db, folder: &str) -> Result<Vec<Id>, Error> {
     let mut query = db.prepare_cached("SELECT id FROM bookmarks WHERE parent = ? ORDER BY position")?;
-    Ok(query.query_map([folder], |r| r.get(0))?.collect::<Result<_, _>>()?)
+    readable(query.query_map([folder], |r| r.get(0))?)
 }
 
-/// The bookmark and the folders it is in, outermost last. Empty when it isn't there.
+/// The bookmark and the folders it is in, outermost last. Empty when it isn't there. There is an end to the depth, here and
+/// in `remove`, because in a damaged file folders can be inside each other.
 fn path(db: &Db, id: &str) -> Result<Vec<Id>, Error> {
     let mut query = db.prepare_cached(
         "WITH RECURSIVE up (id, parent, depth) AS (
             SELECT id, parent, 0 FROM bookmarks WHERE id = ? UNION
-            SELECT b.id, b.parent, depth + 1 FROM bookmarks b JOIN up ON b.id = up.parent
+            SELECT b.id, b.parent, depth + 1 FROM bookmarks b JOIN up ON b.id = up.parent WHERE depth < 1000
          ) SELECT id FROM up ORDER BY depth",
     )?;
-    Ok(query.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?)
+    readable(query.query_map([id], |r| r.get(0))?)
 }
 
 fn put_in_order(db: &Db, ids: &[Id]) -> Result<(), Error> {
@@ -161,14 +163,14 @@ pub fn remove(db: &mut Db, ids: &[Id]) -> Result<Removed, Error> {
     for id in ids {
         // What goes along with its folder isn't removed a second time.
         let above = path(&change, id)?;
-        if above.iter().skip(1).any(|folder| ids.contains(folder)) {
+        if above.iter().skip(1).any(|folder| folder != id && ids.contains(folder)) {
             continue;
         }
         parents.extend(above.get(1).cloned());
         let mut query = change.prepare_cached(&format!(
             "WITH RECURSIVE under (id, depth) AS (
                 SELECT id, 0 FROM bookmarks WHERE id = ? UNION ALL
-                SELECT b.id, depth + 1 FROM bookmarks b JOIN under ON b.parent = under.id
+                SELECT b.id, depth + 1 FROM bookmarks b JOIN under ON b.parent = under.id WHERE depth < 1000
              ) SELECT {COLUMNS}, position, depth FROM bookmarks JOIN under USING (id)"
         ))?;
         let rows = query.query_map([id], |r| Ok((r.get::<_, i64>(9)?, r.get(8)?, bookmark(r)?)))?;

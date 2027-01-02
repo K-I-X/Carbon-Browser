@@ -238,6 +238,50 @@ fn a_row_that_cant_be_read_is_named_and_the_rest_opens() {
     assert!(saved.problems.len() == 1 && saved.problems[0].starts_with("tabs t2"));
 }
 
+/// Bytes that are no text, as a bad sector or a flipped bit leaves them. `quick_check` finds nothing wrong with them.
+#[test]
+fn a_damaged_letter_costs_a_letter_and_not_the_list() {
+    let mut db = empty();
+    db.execute_batch(
+        r#"INSERT INTO tabs VALUES ('t1', 0, CAST('{"id": "t1", "title": "Mor' || x'FF' || 'ning"}' AS TEXT)), ('t2', 0, '{"id": "t2"}'),
+             (CAST(x'FF' AS TEXT), 0, '{"id": "t3"}');
+           INSERT INTO settings VALUES ('a', CAST('"x' || x'FF' || '"' AS TEXT)), ('b', '1'), (CAST(x'FF' AS TEXT), '2');
+           INSERT INTO search VALUES ('hidden', CAST(x'FF' AS TEXT)), ('weights', '[]');
+           INSERT INTO downloads VALUES ('d1', 1, CAST('{"id": "d1", "name": "' || x'FF' || '"}' AS TEXT)), ('d2', 2, '{"id": "d2"}');"#,
+    )
+    .unwrap();
+    let saved = session::load(&mut db).unwrap();
+    assert_eq!(saved.tabs.iter().map(|t| (t.id.as_str(), t.title.as_str())).collect::<Vec<_>>(), [("t1", "Mor\u{fffd}ning"), ("t2", "")]);
+    assert_eq!(saved.problems.len(), 1, "one without a name can't be written again or removed: {:?}", saved.problems);
+    assert_eq!(settings::load(&mut db).unwrap(), [("a".into(), json!("x\u{fffd}")), ("b".into(), json!(1))].into());
+    assert_eq!(super::search::load(&mut db).unwrap().len(), 2);
+    assert_eq!(downloads::all(&mut db).unwrap().len(), 2);
+
+    let folder = add(&mut db, "Recipes", "bar", true);
+    add(&mut db, "Soup", &folder, false);
+    for column in ["title", "tags", "added"] {
+        db.execute(&format!("UPDATE bookmarks SET {column} = CAST(x'FF' AS TEXT) WHERE id = ?"), [&folder]).unwrap();
+    }
+    let all = bookmarks::all(&mut db).unwrap();
+    assert!(all.iter().any(|b| b.title == "Soup") && all.iter().any(|b| b.id == folder), "what is in a damaged folder stays within reach");
+
+    for n in 0..3 {
+        history::record(&mut db, &format!("https://a.com/{n}"), "A", false, f64::from(n)).unwrap();
+    }
+    db.execute("UPDATE pages SET title = CAST(x'FF' AS TEXT) WHERE url LIKE '%/0'", []).unwrap();
+    db.execute("UPDATE pages SET visits = -5 WHERE url LIKE '%/1'", []).unwrap();
+    assert_eq!(history::search(&mut db, "", None, 10).unwrap().len(), 3);
+    assert_eq!(history::matching(&mut db, "", 3.0, 10).unwrap().len(), 2, "a count that is none leaves out one page");
+}
+
+#[test]
+fn a_problem_is_named_without_what_was_in_it() {
+    let mut db = empty();
+    db.execute("INSERT INTO tabs VALUES ('t1', 0, '{\"life\": \"my private words\"}')", []).unwrap();
+    let problems = session::load(&mut db).unwrap().problems;
+    assert!(problems.len() == 1 && !problems[0].contains("private"), "it goes into errors.log: {problems:?}");
+}
+
 #[test]
 fn settings_keep_only_what_differs() {
     let mut db = empty();
@@ -338,6 +382,14 @@ fn what_is_forgotten_is_gone_and_the_sums_are_right() {
 }
 
 #[test]
+fn an_address_nobody_reads_isnt_kept() {
+    let mut db = empty();
+    let long = |letters: usize| format!("https://a.com/?{}", "x".repeat(letters));
+    assert!(history::record(&mut db, &long(4_000), "", false, 1.0).unwrap(), "a long search or sign-in is");
+    assert!(!history::record(&mut db, &long(100_000), "", false, 1.0).unwrap());
+}
+
+#[test]
 fn a_long_history_is_searched_quickly() {
     let mut db = empty();
     let pages = if cfg!(debug_assertions) { 5_000 } else { 100_000 };
@@ -413,6 +465,18 @@ fn bookmarks_nest_move_and_come_back() {
     assert!(bookmarks::remove(&mut db, &["bar".into()]).is_err());
 }
 
+/// Nothing in VANTA makes them, but a damaged file may have them.
+#[test]
+fn folders_inside_each_other_dont_hang_the_store() {
+    let mut db = empty();
+    let (a, b) = (add(&mut db, "a", "bar", true), add(&mut db, "b", "bar", true));
+    let page = add(&mut db, "page", "bar", false);
+    db.execute("UPDATE bookmarks SET parent = iif(id = ?1, ?2, ?1) WHERE id IN (?1, ?2)", [&a, &b]).unwrap();
+    bookmarks::move_to(&mut db, std::slice::from_ref(&page), &a, None).unwrap();
+    bookmarks::remove(&mut db, std::slice::from_ref(&b)).unwrap();
+    assert_eq!(bookmarks::all(&mut db).unwrap().len(), 2, "only the two that are always there");
+}
+
 #[test]
 fn a_bookmark_is_changed_in_its_place() {
     let mut db = empty();
@@ -457,6 +521,24 @@ fn icons_are_kept_once_and_as_long_as_something_uses_them() {
     assert_eq!(favicons::sweep(&db).unwrap(), 1);
     assert_eq!(favicons::get(&mut db, &names[4]).unwrap(), None);
     assert!(names[..4].iter().all(|n| favicons::get(&mut db, n).unwrap().is_some()));
+}
+
+/// A site can draw a new one every second.
+#[test]
+fn icons_nothing_uses_dont_pile_up_while_vanta_runs() {
+    let mut db = empty();
+    history::record(&mut db, "https://a.com/", "A", false, 1.0).unwrap();
+    for n in 0..1000u32 {
+        let name = favicons::hash(&n.to_le_bytes());
+        favicons::save(&mut db, &name, &n.to_le_bytes()).unwrap();
+        if n == 0 {
+            history::icon(&mut db, "https://a.com/", &format!("/favicon/{name}")).unwrap();
+        }
+    }
+    let kept: u32 = db.query_row("SELECT count(*) FROM favicons", [], |r| r.get(0)).unwrap();
+    assert!(kept <= 200, "{kept}");
+    assert!(favicons::get(&mut db, &favicons::hash(&0u32.to_le_bytes())).unwrap().is_some(), "the one in use stays");
+    assert!(favicons::get(&mut db, &favicons::hash(&950u32.to_le_bytes())).unwrap().is_some(), "so does one whose page isn't written yet");
 }
 
 #[test]

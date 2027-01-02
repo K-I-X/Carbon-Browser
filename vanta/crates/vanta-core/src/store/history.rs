@@ -1,5 +1,5 @@
 //! Where the person has been. A page is kept once, with every visit to it.
-use super::{Db, Error, favicons};
+use super::{Db, Error, Text, favicons, readable};
 use crate::{
     address::{frecency, show_text},
     api::{
@@ -13,10 +13,12 @@ use std::collections::HashSet;
 use url::Url;
 
 const MOST_WORDS: usize = 8;
+/// Longer addresses aren't kept. A page can go to one of megabytes again and again, and each would be a visit.
+const LONGEST: usize = 8 << 10;
 
 /// The address as it is kept, or `None` for one that isn't: VANTA's own pages, `data:` and the like.
 fn kept(url: &str) -> Option<String> {
-    let mut url = Url::parse(url).ok().filter(|u| matches!(u.scheme(), "http" | "https" | "file"))?;
+    let mut url = Url::parse(url).ok().filter(|u| url.len() <= LONGEST && matches!(u.scheme(), "http" | "https" | "file"))?;
     // A password in an address must not end up in a file, or in the suggestions.
     if !url.username().is_empty() || url.password().is_some() {
         url.set_username("").ok()?;
@@ -91,8 +93,8 @@ pub fn search(db: &mut Db, text: &str, after: Option<&Visit>, limit: u32) -> Res
          WHERE {} {from} ORDER BY at DESC, visits.id DESC LIMIT ?",
         has_all(&words)
     ))?;
-    let visit = |r: &Row| Ok(Visit { id: r.get(0)?, url: r.get(1)?, title: r.get(2)?, icon: r.get(3)?, at: r.get(4)? });
-    Ok(query.query_map(params_from_iter(values), visit)?.collect::<Result<_, _>>()?)
+    let visit = |r: &Row| Ok(Visit { id: r.get(0)?, url: r.get::<_, Text>(1)?.0, title: r.get::<_, Text>(2)?.0, icon: r.get(3).unwrap_or_default(), at: r.get(4)? });
+    readable(query.query_map(params_from_iter(values), visit)?)
 }
 
 /// The pages that have all the words, the ones that matter most first. For suggestions; with empty text, the pages that
@@ -102,14 +104,14 @@ pub fn matching(db: &mut Db, text: &str, now: Millis, limit: usize) -> Result<Ve
     let words = words(text);
     let mut query = db.prepare_cached(&format!("SELECT id, visits, typed, last FROM pages WHERE {}", has_all(&words)))?;
     let worth = |r: &Row| Ok((frecency(r.get(1)?, r.get(2)?, r.get(3)?, now), r.get::<_, i64>(0)?));
-    let mut found: Vec<(f64, i64)> = query.query_map(params_from_iter(&words), worth)?.collect::<Result<_, _>>()?;
+    let mut found: Vec<(f64, i64)> = readable(query.query_map(params_from_iter(&words), worth)?)?;
     found.sort_by(|a, b| b.0.total_cmp(&a.0));
     found.truncate(limit);
     let mut query = db.prepare_cached("SELECT url, title, icon, visits, typed, last FROM pages WHERE id = ?")?;
     let page = |r: &Row| {
-        Ok(Page { url: r.get(0)?, title: r.get(1)?, icon: r.get(2)?, visits: r.get(3)?, typed: r.get(4)?, last: r.get(5)? })
+        Ok(Page { url: r.get::<_, Text>(0)?.0, title: r.get::<_, Text>(1)?.0, icon: r.get(2).unwrap_or_default(), visits: r.get(3)?, typed: r.get(4)?, last: r.get(5)? })
     };
-    found.into_iter().map(|(_, id)| Ok(query.query_row([id], page)?)).collect()
+    readable(found.into_iter().map(|(_, id)| query.query_row([id], page)))
 }
 
 /// Forgets these visits, by `Visit.id`.

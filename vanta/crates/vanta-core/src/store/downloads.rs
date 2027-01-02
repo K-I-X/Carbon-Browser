@@ -1,5 +1,5 @@
 //! What was downloaded, until the person takes it off the list.
-use super::{Db, Error, Kind};
+use super::{Db, Error, Kind, Text, readable};
 use crate::api::{
     Id,
     downloads::{Download, DownloadState},
@@ -19,7 +19,7 @@ pub fn save(db: &mut Db, download: &Download) -> Result<(), Error> {
 /// The newest first. One that was still going when VANTA ended has failed: nothing of it goes on in another run.
 pub fn all(db: &mut Db) -> Result<Vec<Download>, Error> {
     let mut rows = db.prepare_cached("SELECT data FROM downloads ORDER BY started DESC")?;
-    let kept = rows.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?;
+    let kept = readable(rows.query_map([], |r| r.get::<_, Text>(0))?)?;
     let ended = |mut d: Download| {
         if matches!(d.state, DownloadState::Going | DownloadState::Paused) {
             d.state = DownloadState::Failed;
@@ -28,7 +28,7 @@ pub fn all(db: &mut Db) -> Result<Vec<Download>, Error> {
         (d.speed, d.can_resume) = (0.0, false);
         d
     };
-    Ok(kept.iter().filter_map(|data| serde_json::from_str(data).ok()).map(ended).collect())
+    Ok(kept.iter().filter_map(|Text(data)| serde_json::from_str(data).ok()).map(ended).collect())
 }
 
 pub fn remove(db: &mut Db, ids: &[Id]) -> Result<(), Error> {

@@ -16,6 +16,7 @@ pub use error::{Error, Kind};
 /// What the work handed to `run` gets. A connection, ready for statements.
 pub type Db = rusqlite::Connection;
 
+use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ValueRef};
 use std::{
     ffi::OsString,
     fs,
@@ -151,6 +152,24 @@ fn open(path: &Path) -> Result<(Db, Opened), Error> {
         }
         Err(error) => Err(error),
     }
+}
+
+/// A text from the file. Damaged bytes in it become `\u{fffd}`, so that a bad letter costs a letter and not the list it is in.
+struct Text(String);
+impl FromSql for Text {
+    fn column_result(value: ValueRef) -> FromSqlResult<Self> {
+        match value {
+            ValueRef::Text(bytes) | ValueRef::Blob(bytes) => Ok(Text(String::from_utf8_lossy(bytes).into_owned())),
+            _ => Err(FromSqlError::InvalidType),
+        }
+    }
+}
+
+/// The rows that can be read. One with a value that makes no sense stays in the file and is left out. Trouble with the
+/// file itself is an error as ever.
+fn readable<T>(rows: impl Iterator<Item = rusqlite::Result<T>>) -> Result<Vec<T>, Error> {
+    let odd = |row: &rusqlite::Result<T>| row.as_ref().is_err_and(|e| e.sqlite_error_code().is_none());
+    Ok(rows.filter(|row| !odd(row)).collect::<Result<_, _>>()?)
 }
 
 /// `vanta.db` with something before the dot: `vanta-1.db`.

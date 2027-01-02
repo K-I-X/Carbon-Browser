@@ -1,5 +1,5 @@
 //! The open windows, tabs, folders, splits and Spaces, and what was closed.
-use super::{Db, Error};
+use super::{Db, Error, Text};
 use crate::tabs::{Saved, Table, Unsaved};
 use serde::de::DeserializeOwned;
 
@@ -19,13 +19,20 @@ pub fn load(db: &mut Db) -> Result<Saved, Error> {
     fn list<T: DeserializeOwned>(db: &Db, table: Table, problems: &mut Vec<String>) -> Result<Vec<T>, Error> {
         let table = name(table);
         let mut query = db.prepare(&format!("SELECT id, data FROM {table} ORDER BY position, rowid"))?;
-        let rows = query.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+        let rows = query.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Text>(1)?.0)))?;
         let mut list = vec![];
         for row in rows {
-            let (id, data) = row?;
+            let (id, data) = match row {
+                Err(error) if error.sqlite_error_code().is_none() => {
+                    problems.push(format!("{table}: {error}"));
+                    continue;
+                }
+                row => row?,
+            };
             match serde_json::from_str(&data) {
                 Ok(one) => list.push(one),
-                Err(error) => problems.push(format!("{table} {id}: {error}")),
+                // What serde says about it quotes what is there, and this goes into the log.
+                Err(error) => problems.push(format!("{table} {id}: {:?} error at letter {}", error.classify(), error.column())),
             }
         }
         Ok(list)
