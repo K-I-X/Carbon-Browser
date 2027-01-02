@@ -9,7 +9,7 @@ import { activeTab, win } from "./state/store";
 import { Overview } from "./tabs/Overview";
 import { Side } from "./tabs/Side";
 import { Strip } from "./tabs/Strip";
-import { BookmarksBar, FindBar } from "./tools";
+import { BookmarksBar, FindBar, PartOfPage, Reader } from "./tools";
 import { Bar } from "./window/Bar";
 import { PanelBox } from "./window/Panel";
 import "./window/keyboard";
@@ -46,6 +46,8 @@ export function App() {
       {overview.value && <Overview />}
       {!gone.value && <PanelBox />}
       <FindBar />
+      <Reader />
+      <PartOfPage />
       <First />
     </>
   );

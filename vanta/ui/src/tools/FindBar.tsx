@@ -56,6 +56,8 @@ export const step = (cmd: "next" | "previous") => {
   if (tab && wishes.value.get(tab.id)?.text) tell(call("find", { cmd, tab: tab.id }));
   else find();
 };
+/** For what lies over the page: its words aren't the page's. */
+export const leaveFind = (tab: string) => void (wishes.value.has(tab) && (gone(tab), tell(call("find", { cmd: "stop", tab }))));
 function close(tab: string) {
   gone(tab);
   tell(call("find", { cmd: "stop", tab }).then(() => call("window", { cmd: "focusPage" })));

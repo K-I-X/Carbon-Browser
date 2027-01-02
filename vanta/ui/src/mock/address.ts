@@ -60,6 +60,7 @@ export const opens = (typed: string) => (/^vanta:/.test(typed) ? typed : (read(t
 
 const UNITS: Record<string, [string, number]> = { mm: ["in", 1 / 25.4], km: ["mi", 0.621371], kg: ["lb", 2.204623], mi: ["km", 1.609344], in: ["cm", 2.54] };
 function calc(typed: string): { text: string; copy: string } | null {
+  typed = typed.replace(/^=/, "");
   const unit = /^([\d.]+)\s*([a-z]+)$/i.exec(typed.trim()), to = unit && UNITS[unit[2]!];
   if (to) return { text: `≈ ${(+unit[1]! * to[1]).toFixed(3)} ${to[0]}`, copy: (+unit[1]! * to[1]).toFixed(3) };
   if (!/^[\d\s.+\-*/()]+$/.test(typed) || !/\d\s*[-+*/]\s*[\d(]/.test(typed)) return null;

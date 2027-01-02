@@ -83,12 +83,8 @@ for (const one of asked.get("set")?.split(",") ?? []) {
     settings[one.slice(0, at)] = value;
   }
 }
-// What the interface keeps for itself: `?keep={"tabs.side":"narrow"}`.
-for (const [name, value] of Object.entries(JSON.parse(asked.get("keep") ?? "{}"))) {
-  localStorage.setItem(`vanta.${name}`, JSON.stringify(value));
-  // It has been read already: this is how it hears of another window's change.
-  dispatchEvent(new StorageEvent("storage", { key: `vanta.${name}` }));
-}
+// What the person arranged by hand: `?keep={"tabs.side":"narrow"}`.
+Object.assign(settings, JSON.parse(asked.get("keep") ?? "{}"));
 
 const many = Number(asked.get("crowd")), has = (name: string) => asked.has(name);
 const tabs = many ? crowd(many) : has("few") ? [makeTab("vanta://newtab", "New tab"), makeTab("https://en.wikipedia.org/wiki/Vantablack", "Vantablack", { icon: ICONS.wiki })] : usual();

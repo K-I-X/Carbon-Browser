@@ -27,6 +27,9 @@ const KIND: Record<"secure" | "notSecure" | "broken" | "local" | "own", { icon: 
 const uses = (tab: Tab) => `Using your ${[tab.camera && "camera", tab.microphone && "microphone"].filter(Boolean).join(" and ")} now`;
 const kindOf = (tab: Tab) => KIND[tab.url.startsWith("vanta:") ? "own" : tab.security];
 
+const siteParts = signal<FunctionComponent<{ tab: Tab }>[]>([]);
+/** Something more about the website, below what the lock says: what it may do. */
+export const addSitePart = (part: FunctionComponent<{ tab: Tab }>) => void (siteParts.value = [...siteParts.value, part]);
 function Site({ tab }: { tab: Tab }) {
   const kind = kindOf(tab), at = parts(tab.url);
   return (
@@ -35,6 +38,7 @@ function Site({ tab }: { tab: Tab }) {
       {at?.host && <p class="a-host" dir="ltr">{at.host}</p>}
       <p class="second">{kind.text}</p>
       {(tab.camera || tab.microphone) && <p>{uses(tab)}</p>}
+      {siteParts.value.map((Part, i) => <Part key={i} tab={tab} />)}
     </div>
   );
 }

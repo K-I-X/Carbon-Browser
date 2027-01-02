@@ -1,11 +1,10 @@
 // Changing settings: saving, trying before choosing, and taking back. Everything that changes one goes through here.
-import { computed, effect, signal } from "@preact/signals";
+import { computed, signal } from "@preact/signals";
 import type { Boot } from "../api/gen/Boot";
 import type { Def } from "../api/gen/Def";
 import { call } from "../bridge";
 import { toast } from "../controls/say";
 import { boot, kept, trial } from "../state/store";
-import { side, type SideState } from "../window/frame";
 
 export type Values = Boot["settings"];
 export const defs = signal<Def[]>([]);
@@ -21,13 +20,8 @@ export const defOf = (key: string) => byKey.value.get(key);
 
 export const same = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 
-// shortcut: the window keeps `tabs.side` beside the interface, so it isn't shared between profiles; gone when the program has it
-const sideKept = signal(side.value);
-effect(() => {
-  if (!trial.value || !("tabs.side" in trial.value)) sideKept.value = side.value;
-});
 /** What is chosen, also while something else is being tried. */
-export const now = (key: string) => kept.value[key] ?? (key === "tabs.side" ? sideKept.value : defOf(key)?.default);
+export const now = (key: string) => kept.value[key] ?? defOf(key)?.default;
 export const isDefault = (def: Def) => same(kept.value[def.key] ?? def.default, def.default);
 
 /** What was there before each change, the newest last. Only for as long as the window is open. */
@@ -41,7 +35,7 @@ interface How {
   words?: string;
 }
 async function save(values: Values) {
-  await Promise.all(Object.entries(values).map(([key, value]) => (key === "tabs.side" && !defOf(key) ? side.set(value as SideState) : call("settings", { cmd: "set", key, value }))));
+  await Promise.all(Object.entries(values).map(([key, value]) => call("settings", { cmd: "set", key, value })));
 }
 const sorry = (error: unknown) => void toast({ text: (error as Error).message, bad: true, icon: "warning", name: "setting" });
 

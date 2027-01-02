@@ -1,4 +1,5 @@
 {
+  "article": "// The words of a page, without what stands around them. Runs in the page, which isn't trusted: what it returns is checked\n// again in tools.rs. `root` is the document (or, in the stand-in, one pretend page).\n(root) => {\n  const AWAY = \"nav, aside, footer, form, button, select, textarea, script, style, noscript, template, iframe, svg, math, video, audio, [hidden], [aria-hidden=true], [role=navigation], [role=complementary], [role=banner], [role=contentinfo], [role=dialog], [role=menu]\";\n  const KINDS = { H1: \"heading\", H2: \"heading\", H3: \"heading\", H4: \"heading\", H5: \"heading\", H6: \"heading\", P: \"text\", LI: \"item\", DT: \"text\", DD: \"text\", BLOCKQUOTE: \"quote\", PRE: \"code\", FIGCAPTION: \"text\", TR: \"text\" };\n  const OWN = \"h1, h2, h3, h4, h5, h6, p, li, dt, dd, blockquote, pre, figcaption, tr, div, section, article, ul, ol, table\";\n  const MOST = 2000, LONGEST = 20000;\n  const clean = (text) => text.replace(/\\s+/g, \" \").trim();\n  const seen = (e) => !e.checkVisibility || e.checkVisibility({ visibilityProperty: true });\n  const body = root.body ?? root;\n\n  // Paragraphs vote for what they stand in. Lists of links have few votes, because their words are links.\n  const votes = new Map();\n  for (const p of body.querySelectorAll(\"p, pre, blockquote, li, div, section, article\")) {\n    // Of a plain box only the words that are directly in it count, as on pages that break lines with <br>.\n    const box = /^(DIV|SECTION|ARTICLE)$/.test(p.tagName);\n    const words = clean(box ? [...p.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join(\" \") : p.textContent);\n    if (words.length < 40 || p.closest(AWAY) || !seen(p)) continue;\n    const linked = [...p.querySelectorAll(\"a\")].reduce((n, a) => n + a.textContent.length, 0), worth = Math.max(0, words.length - 2 * linked);\n    for (let at = box ? p : p.parentElement, part = 1; at && part > 0.1 && body.contains(at); at = at.parentElement, part /= 2) votes.set(at, (votes.get(at) ?? 0) + worth * part);\n  }\n  let best = null, most = 0;\n  for (const [e, n] of votes) if (n > most) (best = e), (most = n);\n  if (!best || most < 400) return null;\n  // Parts of one article that stand side by side: what holds them has nearly as many votes as they have together.\n  const whole = best.closest(\"article, main, [role=main]\");\n  if (whole && body.contains(whole) && clean(whole.textContent).length < 3 * clean(best.textContent).length) best = whole;\n\n  const blocks = [];\n  const add = (kind, text) => text && blocks.length < MOST && blocks.push({ kind, text: text.slice(0, LONGEST) });\n  const walk = (e) => {\n    if (e.matches(AWAY) || !seen(e)) return;\n    const kind = KINDS[e.tagName];\n    if (kind === \"code\") return add(kind, e.innerText.replace(/\\s+$/, \"\"));\n    if (e.tagName === \"TR\") return add(kind, [...e.cells].map((c) => clean(c.textContent)).filter(Boolean).join(\" | \"));\n    if (kind && (kind !== \"item\" && kind !== \"quote\" || !e.querySelector(OWN))) return add(kind, clean(e.innerText ?? e.textContent));\n    // Words between boxes are a paragraph of their own.\n    let loose = \"\";\n    const end = () => (add(kind ?? \"text\", clean(loose)), (loose = \"\"));\n    for (const child of e.childNodes) {\n      if (child.nodeType === 3) loose += child.nodeValue;\n      else if (child.nodeType !== 1) continue;\n      else if (child.tagName === \"BR\") child.nextElementSibling?.tagName === \"BR\" ? end() : (loose += \" \");\n      else if (child.matches(OWN) || child.querySelector(OWN)) end(), walk(child);\n      else if (!child.matches(AWAY) && seen(child)) loose += child.textContent;\n    }\n    end();\n  };\n  walk(best);\n\n  const meta = (name) => root.querySelector(`meta[name=\"${name}\"], meta[property=\"${name}\"]`)?.content;\n  const title = clean((best.querySelector(\"h1\") ?? root.querySelector(\"h1\"))?.textContent || meta(\"og:title\") || root.title || \"\");\n  // The title stands above the article by itself; what comes before it, a menu or a date, isn't the article.\n  const at = blocks.findIndex((b) => b.kind === \"heading\" && b.text === title);\n  if (at >= 0 && at < 6) blocks.splice(0, at + 1);\n  return {\n    title, blocks,\n    by: clean(meta(\"author\") || best.querySelector(\"[rel=author], [itemprop=author]\")?.textContent || \"\") || null,\n    language: best.closest(\"[lang]\")?.lang || null,\n    rightToLeft: getComputedStyle(best).direction === \"rtl\",\n  };\n}\n",
   "commands": [
     {
       "changed": false,
@@ -436,6 +437,89 @@
     {
       "changed": false,
       "group": "Page",
+      "id": "page.reader",
+      "keys": [
+        "F9"
+      ],
+      "title": "Reader mode"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.readAloud",
+      "keys": [
+        "Ctrl+Shift+U"
+      ],
+      "title": "Read aloud"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.translate",
+      "keys": [],
+      "title": "Translate this page"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.picture",
+      "keys": [
+        "Ctrl+Shift+X"
+      ],
+      "title": "Take a screenshot"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.pdf",
+      "keys": [],
+      "title": "Save as PDF"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.copyLink",
+      "keys": [],
+      "title": "Copy link"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.share",
+      "keys": [],
+      "title": "Share"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.qr",
+      "keys": [],
+      "title": "QR code"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.media",
+      "keys": [],
+      "title": "What is playing"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.pictureInPicture",
+      "keys": [],
+      "title": "Picture in picture"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.permissions",
+      "keys": [],
+      "title": "What this site may do"
+    },
+    {
+      "changed": false,
+      "group": "Page",
       "id": "page.devtools",
       "keys": [
         "F12",
@@ -529,6 +613,43 @@
         "Ctrl+Comma"
       ],
       "title": "Settings"
+    },
+    {
+      "changed": false,
+      "group": "VANTA",
+      "id": "tools.calculator",
+      "keys": [],
+      "title": "Calculator and units"
+    },
+    {
+      "changed": false,
+      "group": "VANTA",
+      "id": "tools.tasks",
+      "keys": [
+        "Shift+Escape"
+      ],
+      "title": "Task manager"
+    },
+    {
+      "changed": false,
+      "group": "VANTA",
+      "id": "extensions.open",
+      "keys": [],
+      "title": "Extensions"
+    },
+    {
+      "changed": false,
+      "group": "VANTA",
+      "id": "accessibility.open",
+      "keys": [],
+      "title": "Accessibility"
+    },
+    {
+      "changed": false,
+      "group": "VANTA",
+      "id": "passwords.open",
+      "keys": [],
+      "title": "Passwords and forms"
     },
     {
       "changed": false,
@@ -642,6 +763,66 @@
       "section": "general",
       "title": "Ask before closing several tabs",
       "words": "confirm warn quit exit"
+    },
+    {
+      "default": false,
+      "description": "A row below the address bar with the bookmarks you keep there.",
+      "group": "Toolbar",
+      "key": "general.bookmarksBar",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "general",
+      "title": "Show the bookmarks bar",
+      "words": "favourites favorites"
+    },
+    {
+      "default": false,
+      "description": "Tabs and the address bar hide until the mouse is at the edge of the window.",
+      "group": "Toolbar",
+      "key": "general.immersive",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "general",
+      "title": "Show only the page",
+      "words": "immersive hide focus clean"
+    },
+    {
+      "default": [
+        "tabs.split",
+        "tabs.overview"
+      ],
+      "description": "The tools on the toolbar.",
+      "group": "Toolbar",
+      "key": "general.toolbar",
+      "kind": {
+        "placeholder": "",
+        "type": "list"
+      },
+      "restart": false,
+      "section": "general",
+      "title": "Toolbar",
+      "words": ""
+    },
+    {
+      "default": [
+        "tabs.overview",
+        "settings.open"
+      ],
+      "description": "The tools at the foot of the sidebar.",
+      "group": "Toolbar",
+      "key": "general.sideKeys",
+      "kind": {
+        "placeholder": "",
+        "type": "list"
+      },
+      "restart": false,
+      "section": "general",
+      "title": "Sidebar tools",
+      "words": ""
     },
     {
       "default": "continue",
@@ -1353,6 +1534,54 @@
       "words": "exception whitelist allow active"
     },
     {
+      "default": "wide",
+      "description": "How much room the list of tabs at the side takes.",
+      "group": "Tab bar",
+      "key": "tabs.side",
+      "kind": {
+        "options": [
+          {
+            "label": "Wide",
+            "value": "wide"
+          },
+          {
+            "label": "Narrow, opens when pointed at",
+            "value": "narrow"
+          },
+          {
+            "label": "Narrow, kept open",
+            "value": "pinned"
+          },
+          {
+            "label": "Hidden until pointed at",
+            "value": "hidden"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "tabs",
+      "title": "Sidebar",
+      "words": ""
+    },
+    {
+      "default": 246.0,
+      "description": "You can also pull the sidebar's edge.",
+      "group": "Tab bar",
+      "key": "tabs.width",
+      "kind": {
+        "max": 440.0,
+        "min": 176.0,
+        "step": 1.0,
+        "type": "number",
+        "unit": "pixels"
+      },
+      "restart": false,
+      "section": "tabs",
+      "title": "Width of the sidebar",
+      "words": ""
+    },
+    {
       "default": "google",
       "description": "Used when you type words in the address bar.",
       "group": "Search engine",
@@ -1567,10 +1796,22 @@
     "downloads.ask": false,
     "downloads.folder": "",
     "downloads.notify": true,
+    "general.bookmarksBar": false,
     "general.confirmClose": false,
     "general.homeButton": false,
     "general.homePage": "",
+    "general.immersive": false,
+    "general.sideKeys": [
+      "tabs.overview",
+      "settings.open"
+    ],
+    "general.toolbar": [
+      "tabs.split",
+      "tabs.overview"
+    ],
     "keyboard.shortcuts": {},
+    "privacy.forms": true,
+    "privacy.passwords": false,
     "search.engine": "google",
     "search.engines": [],
     "search.inline": true,
@@ -1586,8 +1827,10 @@
     "tabs.layout": "horizontal",
     "tabs.newTab": "end",
     "tabs.previews": true,
+    "tabs.side": "wide",
     "tabs.sleep": true,
     "tabs.sleepAfter": 1.0,
-    "tabs.unload": "4"
+    "tabs.unload": "4",
+    "tabs.width": 246.0
   }
 }

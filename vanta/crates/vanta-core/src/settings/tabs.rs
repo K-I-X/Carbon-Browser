@@ -21,7 +21,18 @@ pub const UNLOAD: Key<&str> = key("tabs.unload", "4");
 /// Read by `vanta-core/src/tabs/rest.rs`.
 pub const KEEP: Key<&[&str]> = key("tabs.keep", &[]);
 
+/// Read by the interface: how the list of tabs at the side stands. Picked together with the layout.
+pub const SIDE: Key<&str> = key("tabs.side", "wide");
+/// Read by the interface: the sidebar's width, changed by pulling its edge.
+pub const WIDTH: Key<f64> = key("tabs.width", 246.0);
+
 const LAYOUTS: &[Choice] = &[choice("horizontal", "Across the top"), choice("vertical", "Down the side")];
+const SIDES: &[Choice] = &[
+    choice("wide", "Wide"),
+    choice("narrow", "Narrow, opens when pointed at"),
+    choice("pinned", "Narrow, kept open"),
+    choice("hidden", "Hidden until pointed at"),
+];
 const NEW_TABS: &[Choice] = &[choice("end", "After the last tab"), choice("next", "Next to the current tab")];
 const LAST_TABS: &[Choice] = &[choice("close", "Close the window"), choice("newTab", "Open a new tab")];
 const CTRL_TABS: &[Choice] = &[choice("order", "The next tab in order"), choice("recent", "The tab you used last")];
@@ -89,5 +100,12 @@ pub fn defs() -> Vec<Def> {
             "Tabs on these sites never sleep and are never unloaded.",
         )
         .words("exception whitelist allow active"),
+        SIDE.def(Kind::Choice { options: SIDES }, "Tab bar", "Sidebar", "How much room the list of tabs at the side takes."),
+        WIDTH.def(
+            Kind::Number { min: 176.0, max: 440.0, step: 1.0, unit: "pixels" },
+            "Tab bar",
+            "Width of the sidebar",
+            "You can also pull the sidebar's edge.",
+        ),
     ]
 }

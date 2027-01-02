@@ -84,8 +84,8 @@ export function line(id: string, about?: string): Item | false {
 }
 
 const load = () => call<Known[], "keys">("keys", { cmd: "list" }).then((list) => void (known.value = list), (error: unknown) => console.error(error));
-/** Every command of the program, its titles and shortcuts, whether the interface does it or not. */
-export const shortcuts = computed(() => known.value);
+/** Every command that something does, with its title and shortcuts. One that this VANTA's engine can't do isn't here. */
+export const shortcuts = computed(() => known.value.filter((k) => byId.value.has(k.id)));
 let asked = false;
 boot.subscribe((now) => {
   if (!now || asked) return;

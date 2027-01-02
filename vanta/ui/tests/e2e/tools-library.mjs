@@ -44,7 +44,7 @@ const inBox = async (box, { x, y, width, height }) => box.x >= x && box.y >= y &
   await page.getByRole("menuitemcheckbox", { name: "Show in the sidebar" }).click();
   await page.keyboard.press("Escape");
   await until("closed again", async () => (await menu.count()) === 0);
-  await page.evaluate(() => globalThis.stand.world && localStorage.getItem("vanta.general.sideKeys")).then((kept) => assert.match(kept, /downloads\.open/));
+  assert.ok((await page.evaluate(() => stand.world.settings["general.sideKeys"])).includes("downloads.open"), "kept by the program");
   // A word no tool has.
   await page.keyboard.press("Alt+e");
   await page.keyboard.type("zzzz");

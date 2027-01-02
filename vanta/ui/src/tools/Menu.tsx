@@ -1,6 +1,7 @@
 // The three dots: every Browser Tool, the ones used most first, a field to find one, and a pin to keep it at hand. What a
 // tool is called, its shortcut and what it does come from the one list of commands.
 import { signal, useComputed, useSignal } from "@preact/signals";
+import type { FunctionComponent } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { command, commands, run, type Command } from "../command/commands";
 import { query, ready, score } from "../command/fuzzy.ts";
@@ -14,9 +15,9 @@ import { useRefs } from "../window/refs";
 /** The tools by heading, in the order they are used. A tool that can't be done here isn't a command, so it isn't drawn. */
 const TOOLS: [string, string[]][] = [
   ["Library", ["history.open", "bookmarks.open", "downloads.open"]],
-  ["This page", ["page.find", "page.print", "page.save"]],
-  ["Tools", ["page.devtools", "page.source", "page.openFile"]],
-  ["VANTA", ["window.ghost", "history.clear", "bookmarks.bar", "bookmarks.import", "bookmarks.export", "settings.open"]],
+  ["This page", ["page.find", "page.print", "page.pdf", "page.save", "page.picture", "page.reader", "page.readAloud", "page.translate", "page.copyLink", "page.share", "page.qr", "page.media", "page.pictureInPicture", "page.permissions"]],
+  ["Tools", ["tools.calculator", "tools.tasks", "extensions.open", "page.devtools", "page.source", "page.openFile"]],
+  ["VANTA", ["window.ghost", "spaces.new", "history.clear", "passwords.open", "bookmarks.bar", "bookmarks.import", "bookmarks.export", "accessibility.open", "settings.open"]],
 ];
 const pinItems = (c: Command): Items => [
   { label: "Show in the toolbar", icon: "tabsTop", on: bars.bar.value.includes(c.id), run: () => pinTo("bar", c.id, !bars.bar.value.includes(c.id)) },
@@ -103,6 +104,13 @@ function Tools({ close }: { close: () => void }) {
 
 const opener = signal<(() => void) | undefined>(undefined);
 export const openTools = () => opener.value?.();
+let key: HTMLElement | null = null;
+/** A small tool opens where its name stands: below the three dots, or in the corner while the bar is away. */
+export function openSmall(title: string, body: FunctionComponent<{ close: () => void }>, closed?: () => void) {
+  const at = key?.getBoundingClientRect(), Body = body;
+  let layer: Layer | undefined;
+  layer = openPopover(at && at.top > 0 ? key! : { x: innerWidth - 8, y: 8 }, title, () => <div class="g-small"><h3>{title}</h3><Body close={() => layer?.close()} /></div>, { align: "end", gap: 7, closed });
+}
 export function ToolsKey() {
   const own = useRef<HTMLButtonElement>(null);
   const show = () => {
@@ -110,5 +118,5 @@ export function ToolsKey() {
     layer = openPopover(own.current!, "Browser Tools", () => <Tools close={() => layer?.close()} />, { align: "end", gap: 7 });
   };
   useLayoutEffect(() => ((opener.value = show), () => void (opener.value = undefined)), []);
-  return <IconKey ref={useRefs<HTMLButtonElement>((e) => void (own.current = e), noDrag)} icon="more" class="g-key" label="Browser Tools" keys={command("tools.open")?.keys[0]} aria-haspopup="dialog" aria-expanded={isOpen(own.current)} onClick={show} />;
+  return <IconKey ref={useRefs<HTMLButtonElement>((e) => void (own.current = key = e), noDrag)} icon="more" class="g-key" label="Browser Tools" keys={command("tools.open")?.keys[0]} aria-haspopup="dialog" aria-expanded={isOpen(own.current)} onClick={show} />;
 }

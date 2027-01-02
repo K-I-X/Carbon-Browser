@@ -2,7 +2,8 @@
 import type { Block } from "./Block";
 
 /**
- * The words of a page without what stands around them.
+ * The words of a page without what stands around them. Pictures stay in the page: loading them again for VANTA's own view
+ * would ask their websites a second time, from outside the person's sign-in and a Ghost window's forgetting.
  */
 export type Article = { url: string, title: string, 
 /**

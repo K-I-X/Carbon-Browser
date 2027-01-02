@@ -11,6 +11,7 @@ pub mod arriving;
 pub mod downloads;
 pub mod general;
 pub mod keyboard;
+pub mod privacy;
 pub mod search;
 pub mod startup;
 pub mod tabs;
@@ -24,6 +25,7 @@ const SECTIONS: &[Section] = &[
     ("tabs", tabs::defs),
     ("search", search::defs),
     ("downloads", downloads::defs),
+    ("privacy", privacy::defs),
     ("accessibility", accessibility::defs),
     ("keyboard", keyboard::defs),
 ];

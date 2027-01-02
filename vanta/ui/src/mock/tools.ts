@@ -1,8 +1,20 @@
-// The stand-in's engine for the Browser Tools: words found on the pretend pages, and downloads that take their time.
+// The stand-in's engine for the Browser Tools: words found on the pretend pages, downloads that take their time, pictures,
+// permissions, players and processes. Its figures are made up, and only ever seen here.
 // `?plain` is a program that knows none of it: then no tool that needs it may be drawn.
+import type { Article } from "../api/gen/Article";
 import type { Download } from "../api/gen/Download";
+import type { Extension } from "../api/gen/Extension";
 import type { InPage } from "../api/gen/InPage";
+import type { Media } from "../api/gen/Media";
+import type { PageMenuEntry } from "../api/gen/PageMenuEntry";
+import type { Permission } from "../api/gen/Permission";
+import type { PermissionKind } from "../api/gen/PermissionKind";
+import type { PermissionState } from "../api/gen/PermissionState";
+import type { Process } from "../api/gen/Process";
+import type { Tool } from "../api/gen/Tool";
+import lists from "./lists.json";
 import { answer, tell } from "./link";
+import { change } from "./tabs";
 import { find as tabOf, world } from "./world";
 
 const MB = 1024 * 1024, asked = new URLSearchParams(location.search);
@@ -69,10 +81,92 @@ setInterval(() => {
   }
 }, 250);
 
+// --- everything else ---
+
+const TOOLS: Tool[] = ["picture", "pdf", "permissions", "clear", "article", "media", "processes"];
+/** What the interface asked for, so that tests can look: `stand.tools`. */
+const log: unknown[] = [];
+const made_ = (title: string, ending: string, total: number) => {
+  const next = file(`${title.replace(/[<>:"/\\|?*]+/g, " ").trim()}.${ending}`, "", total, { page: "", url: "", started: Date.now(), ended: Date.now() });
+  downloads = [next, ...downloads];
+  tell("downloads.changed", next);
+  return next;
+};
+const KINDS: PermissionKind[] = ["camera", "microphone", "location", "notifications", "clipboard", "downloads", "autoplay", "files", "fonts", "sensors", "midi", "windows"];
+const siteOf = (tab: string) => new URL(tabOf(tab).url).origin, may = new Map<string, PermissionState>([["https://meridian.press notifications", "block"]]);
+
+/** VANTA's own script, as the program evaluates it, on the pretend page. */
+const article = (0, eval)(lists.article) as (root: Element) => Article | null;
+function read(tab: string): Article | null {
+  const page = pageOf(tab), found = page && article(page);
+  return found && { ...found, url: tabOf(tab).url, blocks: [...found.blocks] };
+}
+
+let followed: string | null = null;
+const player = { playing: true, at: 754, pictureInPicture: false };
+const plays = (tab: string): Media | null => {
+  const t = tabOf(tab), film = t.url.includes("video.example");
+  return film || t.url.includes("radio.example") ? { tab, title: t.title, by: film ? "Archive channel" : "Radio Example", ...player, length: 5400, canPictureInPicture: film } : null;
+};
+setInterval(() => {
+  if (!followed || !player.playing || !plays(followed)) return;
+  player.at++;
+  tell("tools.media", plays(followed));
+}, 1000);
+
+let first = true;
+const process = (pid: number, kind: Process["kind"], memory: number, tabs: string[] = []): Process => ({ pid, kind, tabs, memory: memory * MB, cpu: null, canEnd: kind === "page" });
+const awake = world.tabs.tabs.filter((t) => t.life === "awake");
+let list: Process[] = [
+  process(4120, "vanta", 41), process(4388, "interface", 118), process(5204, "engine", 96), process(5310, "graphics", 164), process(5322, "service", 38),
+  process(6000, "page", 212, awake.slice(0, 3).map((t) => t.id)), ...awake.slice(3).map((t, i) => process(6100 + i * 8, "page", 60 + ((i * 37) % 190), [t.id])),
+];
+const processes = () => {
+  if (first) return (first = false), list;
+  return list.map((p) => ({ ...p, memory: p.memory * (0.99 + Math.random() * 0.02), cpu: Math.random() < 0.6 ? 0 : Math.random() * 4 }));
+};
+let extensions: Extension[] = [{ id: "abcdefghijklmnopabcdefghijklmnop", name: "Dark pages", on: true }];
+
+/** What the program does when a page's menu is asked for: `stand.menu({ link: "https://…" })`. */
+export function menu(about: { link?: string; image?: string; selection?: string; editable?: boolean } = {}) {
+  const one = (pick: number, name: string, label: string, more: Partial<PageMenuEntry> = {}): PageMenuEntry => ({ pick, name, label, enabled: true, on: null, entries: [], ...more }), line: PageMenuEntry = one(0, "", "", { pick: null });
+  const page = [one(1, "back", "Back", { enabled: false }), one(2, "reload", "Reload"), line, one(3, "saveAs", "Save as"), one(4, "print", "Print"), line, one(5, "inspectElement", "Inspect")];
+  const entries = about.link ? [one(6, "openLinkInNewWindow", "Open link in new window"), one(7, "copyLinkLocation", "Copy link")] : about.editable ? [one(8, "paste", "Paste"), one(9, "other", "Writing direction", { pick: null, entries: [one(10, "", "Left to right", { on: true }), one(11, "", "Right to left", { on: false })] })] : about.selection ? [one(12, "copy", "Copy")] : page;
+  tell("tools.menu", { id: "m1", tab: world.tabs.active, x: 300, y: 300, link: null, image: null, selection: null, editable: false, ...about, entries });
+}
+
 if (!asked.has("plain")) {
   answer("tools", (c) => {
-    if (c.cmd === "can") return [];
-    throw new Error(`The stand-in can't do "${c.cmd}".`);
+    log.push(c);
+    switch (c.cmd) {
+      case "can": return [...TOOLS, ...(world.window.ghost ? [] : ["extensions" as const])];
+      case "picture": return c.copy ? null : made_(tabOf(c.tab).title, "png", 640_000);
+      case "pdf": return made_(tabOf(c.tab).title, "pdf", 212_000);
+      case "permissions": return KINDS.map((kind): Permission => ({ kind, state: may.get(`${siteOf(c.tab)} ${kind}`) ?? "usual" }));
+      case "setPermission": return may.set(`${siteOf(c.tab)} ${c.kind}`, c.state), null;
+      case "clear": return new Promise((done) => setTimeout(() => done(null), 400));
+      case "article": return read(c.tab);
+      case "media": return (followed = c.tab), c.tab && plays(c.tab);
+      case "mediaDo": {
+        if (c.what === "play" || c.what === "pause") (player.playing = c.what === "play"), change(c.tab, { audible: player.playing });
+        else if ("go" in c.what) player.at = c.what.go;
+        else player.pictureInPicture = c.what.pictureInPicture;
+        return tell("tools.media", plays(c.tab)), null;
+      }
+      case "processes": return processes();
+      case "endProcess": {
+        for (const id of list.find((p) => p.pid === c.pid)?.tabs ?? []) change(id, { trouble: "crashed" });
+        return (list = list.filter((p) => p.pid !== c.pid)), null;
+      }
+      case "extensions": return extensions;
+      case "addExtension": {
+        const made: Extension = { id: "mnopabcdefghijklmnopabcdefghijkl", name: "Reading list, unpacked", on: true };
+        return (extensions = [...extensions.filter((e) => e.id !== made.id), made]), made;
+      }
+      case "setExtension": return (extensions = extensions.map((e) => (e.id === c.id ? { ...e, on: c.on } : e))), null;
+      case "removeExtension": return (extensions = extensions.filter((e) => e.id !== c.id)), null;
+      case "menu": return null;
+    }
   });
   answer("find", (c) => {
     const tab = tabOf(c.tab).id;
@@ -98,4 +192,4 @@ if (!asked.has("plain")) {
     return null;
   });
 }
-Object.assign((globalThis as { stand?: object }).stand ?? {}, { download });
+Object.assign((globalThis as { stand?: object }).stand ?? {}, { download, menu, tools: log });

@@ -85,7 +85,6 @@ pub enum PermissionKind {
     Location,
     Notifications,
     Clipboard,
-    Popups,
     Autoplay,
     Downloads,
     Files,
@@ -127,7 +126,8 @@ pub enum Kept {
     Permissions,
 }
 
-/// The words of a page without what stands around them.
+/// The words of a page without what stands around them. Pictures stay in the page: loading them again for VANTA's own view
+/// would ask their websites a second time, from outside the person's sign-in and a Ghost window's forgetting.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
@@ -147,10 +147,7 @@ pub struct Article {
 #[ts(export)]
 pub struct Block {
     pub kind: BlockKind,
-    /// Of a picture, what it shows.
     pub text: String,
-    /// Of a picture: `https:` or `data:image/`.
-    pub picture: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
@@ -163,7 +160,6 @@ pub enum BlockKind {
     Item,
     Quote,
     Code,
-    Picture,
 }
 
 /// The film or music of a page that matters most: the one that plays, or the largest.
@@ -183,7 +179,7 @@ pub struct Media {
     pub can_picture_in_picture: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum MediaAct {
