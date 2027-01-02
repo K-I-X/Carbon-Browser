@@ -1,11 +1,14 @@
 //! What whoever serves the results page needs, the program and `vanta-index serve --page` alike: the address as a `Search`, the
 //! first results put into the page, and the page's headers. The address is read as in `ui/src/search/address.ts`.
-use crate::{index::cut, run::You, time};
+use crate::{index::cut, run::You, shortcuts::{self, Shortcut}, time};
 use serde::de::DeserializeOwned;
 use std::{collections::HashMap, fs::File, io::Read, path::Path};
-use vanta_core::api::{
-    Millis,
-    search::{Safe, Search, SearchBoot, SearchKind, Source},
+use vanta_core::{
+    address::encode,
+    api::{
+        Millis,
+        search::{Safe, Search, SearchBoot, SearchKind, Source},
+    },
 };
 
 const DAY: Millis = 86_400_000.0;
@@ -98,6 +101,15 @@ pub fn read(query: &str, usual: &Usual, now: Millis) -> Search {
     }
 }
 
+/// Where a `!` shortcut leads: another site's own search, or one of VANTA's own views as an address relative to the page.
+pub fn leads(text: &str, own: &[Shortcut], arabic: bool) -> Option<String> {
+    if let Some((shortcut, words)) = shortcuts::take(text, own, arabic) {
+        return Some(shortcut.go(&words));
+    }
+    let (kind, words) = shortcuts::view(text)?;
+    Some(format!("?q={}&kind={}", encode(&words), serde_json::to_value(kind).ok()?.as_str()?))
+}
+
 fn named<T: DeserializeOwned>(value: Option<&str>) -> Option<T> {
     serde_json::from_value(value?.into()).ok()
 }
@@ -163,6 +175,15 @@ mod tests {
         let usual = Usual { language: Some("ar".into()), region: Some("KW".into()), near: Some("Salmiya".into()), safe: Safe::Strict };
         let search = read("q=x&region=", &usual, NOW);
         assert_eq!((search.language.as_deref(), search.region, search.near.as_deref(), search.safe), (Some("ar"), None, Some("Salmiya"), Safe::Strict));
+    }
+
+    #[test]
+    fn a_shortcut_leads_to_a_site_or_to_a_view() {
+        assert_eq!(leads("!w sea otters", &[], false).unwrap(), "https://wikipedia.org/w/index.php?search=sea%20otters");
+        let view = leads("قط & كلب !i", &[], false).unwrap();
+        let search = at(view.strip_prefix('?').unwrap());
+        assert_eq!((search.text.as_str(), search.kind), ("قط & كلب", SearchKind::Images));
+        assert_eq!(leads("css !important", &[], false), None);
     }
 
     #[test]

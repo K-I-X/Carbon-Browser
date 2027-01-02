@@ -66,6 +66,7 @@ const en = {
   note: {
     plain: (w: string) => `${w} isn't a search sign VANTA knows, so it was taken as a word.`, undated: (_: string, n: number) => (n === 1 ? "1 page without a known date was left out." : `${n} pages without a known date were left out.`),
     cut: (w: string) => `That is longer than a search can be, so everything from ${w} on was left out.`, shown: (w: string) => `You hid ${w}. You asked for it here, so it is shown this once.`,
+    few: (_: string, n: number) => (n === 0 ? "No page here has all of these words." : n === 1 ? "Only 1 page here has all of these words." : `Only ${n} pages here have all of these words.`),
     hidden: (_: string, n: number) => (n === 1 ? "1 result from a site you hid was left out." : `${n} results from sites you hid were left out.`),
     lens: (w: string, n: number) => (n === 1 ? `1 result was left out by the lens ${w}.` : `${n} results were left out by the lens ${w}.`),
     unsafe: (_: string, n: number) => (n === 1 ? "SafeSearch left out 1 result." : `SafeSearch left out ${n} results.`),
@@ -158,6 +159,7 @@ const ar: Said = {
   note: {
     plain: (w) => `لا يعرف VANTA الرمز ${w} فعدّه كلمة.`, undated: (_, n) => counted("استُبعدت صفحة لا يُعرف تاريخها.", "استُبعدت صفحتان لا يُعرف تاريخهما.", "استُبعدت # صفحات لا يُعرف تاريخها.", "استُبعدت # صفحة لا يُعرف تاريخها.")(n),
     cut: (w) => `هذا أطول مما يتسع له البحث، فتُرك كل شيء ابتداءً من ${w}.`, shown: (w) => `أخفيت ${w}، لكنك سألت عنه هنا، فيظهر هذه المرة.`,
+    few: (_, n) => (n === 0 ? "لا توجد هنا صفحة فيها كل هذه الكلمات." : n === 1 ? "صفحة واحدة هنا فيها كل هذه الكلمات." : "صفحتان هنا فيهما كل هذه الكلمات."),
     hidden: (_, n) => counted("استُبعدت نتيجة من موقع أخفيته.", "استُبعدت نتيجتان من مواقع أخفيتها.", "استُبعدت # نتائج من مواقع أخفيتها.", "استُبعدت # نتيجة من مواقع أخفيتها.")(n),
     lens: (w, n) => `${counted("نتيجة واحدة استبعدتها", "نتيجتان استبعدتهما", "# نتائج استبعدتها", "# نتيجة استبعدتها")(n)} العدسة ${w}.`,
     unsafe: (_, n) => counted("استبعد البحث الآمن نتيجة واحدة.", "استبعد البحث الآمن نتيجتين.", "استبعد البحث الآمن # نتائج.", "استبعد البحث الآمن # نتيجة.")(n),

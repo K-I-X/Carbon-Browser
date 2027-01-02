@@ -151,8 +151,8 @@ impl Page {
         let search = page::read(&asked.query, &Usual::default(), super::now());
         let own: Vec<_> = lock(&self.mine).shortcuts.iter().map(theirs).collect();
         let mut heads = self.heads("text/html; charset=utf-8");
-        if let Some((shortcut, words)) = shortcuts::take(&search.text, &own, arabic(&search.text)) {
-            heads.push(("Location", shortcut.go(&words)));
+        if let Some(to) = page::leads(&search.text, &own, arabic(&search.text)) {
+            heads.push(("Location", to));
             return http::answer(stream, 302, &heads, b"");
         }
         let Ok(built) = std::fs::read_to_string(self.ui.join("search.html")) else {

@@ -69,6 +69,7 @@ fn the_first_results_are_in_the_page_and_the_rest_is_asked_for() {
     assert!(get(port, "/", "").2.contains("\"results\":null"));
     let (status, head, _) = get(port, "/?q=%21w+sea+otters", "");
     assert!(status == 302 && head.contains("Location: https://wikipedia.org/w/index.php?search=sea%20otters"), "{head}");
+    assert!(get(port, "/?q=%21i+sea+otters", "").1.contains("Location: ?q=sea%20otters&kind=images"));
 }
 
 #[test]
