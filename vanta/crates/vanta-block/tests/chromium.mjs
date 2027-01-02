@@ -200,6 +200,71 @@ const tests = {
     assert.equal(await shown(page, "#later"), false);
     assert.deepEqual(errors, []);
   },
+  async "a form whose fields are named like the parts of an element stops nothing"() {
+    const own = "##.made-up-ad\nform.test##.buy:has-text(Ad)";
+    const body = `<form class="search"><input name="classList"><input name="id"><input name="style"><input name="getAttribute"></form>
+      <form class="buy" id="buy">Ad<input name="style"></form><div class="made-up-ad">1</div><p>text</p>`;
+    const { page, errors } = await tab(() => html(body), { own });
+    await page.goto("https://form.test/");
+    await page.waitForTimeout(400);
+    assert.deepEqual([await shown(page, ".made-up-ad"), await shown(page, ".buy"), await shown(page, "p")], [false, false, true]);
+    assert.deepEqual(errors, []);
+  },
+  async "a box or picture that the page uses again for something else comes back"() {
+    const own = "list.test##.post:has-text(Sponsored)\nlist.test##.card:matches-css(display: flex)";
+    const { page } = await tab((url) => (url.endsWith("/photo.gif") ? PIXEL : html(`<div class="post" id="a" style="display:block">Sponsored</div><div class="post" id="b">Sponsored</div>
+      <div class="card" style="display:flex">card</div><img id="slot" src="https://pagead2.googlesyndication.com/pagead/x.gif" width="300" height="250">`)), { own });
+    await page.goto("https://list.test/");
+    await page.waitForTimeout(400);
+    const see = async () => [await shown(page, "#a"), await shown(page, "#b"), await shown(page, ".card"), await shown(page, "#slot")];
+    assert.deepEqual(await see(), [false, false, false, false]);
+    await page.evaluate(() => {
+      a.textContent = "A friend";
+      b.textContent = "Still Sponsored";
+      slot.src = "/photo.gif";
+    });
+    await page.waitForTimeout(500);
+    assert.deepEqual(await see(), [true, false, false, true]);
+    assert.equal(await page.evaluate(() => a.style.cssText), "display: block;");
+  },
+  async "a page's own styles don't win, also when it sets them later or writes itself anew"() {
+    const own = "##.made-up-ad\nvideo.test##.own-ad\n@@||video.test^$generichide";
+    const { page } = await tab((url) => html(`<main id="main"><div class="${url.includes("video") ? "own-ad" : "made-up-ad"}">1</div><p>text</p></main>`,
+      "<style>#main div[class] { display: block !important }</style>"), { own });
+    for (const [host, box] of [["blog.test", ".made-up-ad"], ["video.test", ".own-ad"]]) {
+      await page.goto(`https://${host}/`);
+      await page.waitForTimeout(400);
+      assert.deepEqual([await shown(page, box), await shown(page, "p")], [false, true], host);
+      await page.evaluate(() => {
+        document.adoptedStyleSheets = [new CSSStyleSheet()];
+        document.body.append(document.createElement("hr"));
+      });
+      await page.waitForTimeout(300);
+      assert.equal(await shown(page, box), false, `${host}, later`);
+    }
+    await page.goto("https://blog.test/");
+    await page.evaluate(() => {
+      const frame = document.body.appendChild(document.createElement("iframe"));
+      for (const where of [frame.contentDocument, document]) {
+        where.open();
+        where.write('<div class="made-up-ad">1</div><p>text</p><iframe></iframe>');
+        where.close();
+      }
+    });
+    await page.waitForTimeout(400);
+    for (const frame of page.frames().slice(0, 1)) assert.deepEqual([await shown(frame, ".made-up-ad"), await shown(frame, "p")], [false, true], "written anew");
+  },
+  async "a page sees nothing new in its window"() {
+    const names = () => Object.getOwnPropertyNames(window).filter((n) => !["chrome", "__post", "one", "nobody"].includes(n)).sort();
+    const seen = [];
+    for (const blocking of [false, true]) {
+      const { page } = await tab(() => html('<div class="made-up-ad">1</div>'), { blocking, own: "##.made-up-ad\nblog.test##+js(set, one, 1)\nblog.test##+js(aopr, nobody)" });
+      await page.goto("https://blog.test/");
+      await page.waitForTimeout(200);
+      seen.push(await page.evaluate(names));
+    }
+    assert.deepEqual(seen[1], seen[0]);
+  },
   async "blocked addresses are never reached, stand-ins keep the page whole, and holes close"() {
     const { page, reached } = await tab((url) => {
       if (url.endsWith("/photo.gif")) return PIXEL;

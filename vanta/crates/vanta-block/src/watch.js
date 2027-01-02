@@ -1,5 +1,6 @@
 // Runs in every page and frame, right after page.js. It asks VANTA what to hide here, tells it the classes, ids, pictures and frames
-// that appear, and hides what comes back. The page could send the same messages; all it can learn is what is hidden on it.
+// that appear, and hides what comes back. The page can see and undo what is done here, and could send the same messages: all it can learn
+// is what is hidden on it and which addresses are blocked, which it finds out anyway by asking for them.
 (() => {
   const port = window.chrome?.webview;
   if (!port?.postMessage || !/^(https?|about|blob|data):$/.test(location.protocol)) return;
@@ -7,24 +8,44 @@
   const later = setTimeout.bind(window);
   const sheet = new CSSStyleSheet();
   let style = "", steps = [], general = true, waiting = false, busy = false;
-  const seen = new Set(), waits = new Map();
+  const seen = new Set(), waits = new Map(), holes = new WeakMap();
   let classes = [], ids = [], looks = [], roots = [document], stale = true, number = 0;
 
   // A style tag is refused by strict sites. A page that sets its own list of sheets drops this one, so it is looked after.
+  // One that writes itself anew drops the listeners too.
   const wear = () => {
     if (style && !document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    addEventListener("error", look, true);
+    document.addEventListener("load", look, true); // never reaches the window
   };
-  const hide = (element) => element.style.setProperty("display", "none", "important");
+
+  // In a form, `form.style` and `form.id` are its fields of that name.
+  const attribute = Function.prototype.call.bind(Element.prototype.getAttribute);
+  const formStyle = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "style").get;
+  const styleOf = (element) => (element instanceof HTMLFormElement ? formStyle.call(element) : element.style);
+  const before = new WeakMap();
+  const gone = (own) => own.getPropertyValue("display") === "none" && own.getPropertyPriority("display") === "important";
+  const hide = (element) => {
+    const own = styleOf(element);
+    if (gone(own)) return;
+    before.set(element, [own.getPropertyValue("display"), own.getPropertyPriority("display")]);
+    own.setProperty("display", "none", "important");
+  };
+  const show = (element) => {
+    if (before.has(element) && gone(styleOf(element))) styleOf(element).setProperty("display", ...before.get(element));
+    before.delete(element);
+  };
 
   const note = (kind, name, list) => {
     const key = kind + name;
-    if (!name || name.length > 200 || seen.has(key) || seen.size > 50000) return;
+    if (!name || name.length > 200 || seen.has(key)) return;
+    if (seen.size > 50000) seen.clear();
     seen.add(key);
     list.push(name);
   };
   const names = (element) => {
-    if (typeof element.id === "string") note("#", element.id, ids);
-    for (const name of element.classList) note(".", name, classes);
+    note("#", attribute(element, "id"), ids);
+    for (const name of attribute(element, "class")?.split(/\s+/) ?? []) note(".", name, classes);
   };
 
   // What a rule says beyond CSS: [{type, arg}, …], each step from the elements of the last.
@@ -115,7 +136,7 @@
     }),
   };
   const act = (element, action) => {
-    if (!action) return hide(element);
+    if (!action) return void hide(element);
     if (action.type === "remove") element.remove();
     else if (action.type === "remove-attr") element.removeAttribute(action.arg);
     else if (action.type === "remove-class") element.classList.remove(action.arg);
@@ -126,21 +147,37 @@
       }
     }
   };
+  // What is hidden by its text, and whether it stays so for good: once it is hidden, how it looked can't be asked again.
+  const posts = new Map();
   // Returns how long it took.
   const run = () => {
     const begun = performance.now();
+    const found = new Set();
     stale = false;
     steps = steps.filter((rule) => {
       try {
         const first = rule.selector[0]?.type === "css-selector" ? [document] : /^(matches-path|xpath)$/.test(rule.selector[0]?.type) ? [document] : [...document.querySelectorAll("*")];
         let nodes = first;
         for (const step of rule.selector) nodes = nodes.length ? does[step.type](nodes, step.arg) : nodes;
-        for (const node of new Set(nodes)) if (node instanceof Element) act(node, rule.action);
+        const looks = rule.selector.some((step) => /matches-css/.test(step.type + step.arg));
+        for (const node of new Set(nodes)) {
+          if (!(node instanceof Element)) continue;
+          act(node, rule.action);
+          if (rule.action) continue;
+          found.add(node);
+          posts.set(node, looks || posts.get(node));
+        }
         return true;
       } catch {
         return false; // a rule Chromium can't read would fail every time
       }
     });
+    // Long lists use their boxes again: what was an advert is a friend's post now.
+    for (const [node, stays] of posts) {
+      if (found.has(node) || (stays && node.isConnected)) continue;
+      posts.delete(node);
+      show(node);
+    }
     return performance.now() - begun;
   };
 
@@ -172,7 +209,7 @@
   const changed = (records) => {
     for (const record of records) {
       if (record.type === "attributes") names(record.target);
-      else for (const node of record.addedNodes) if (node instanceof Element) roots.push(node);
+      else if (general) for (const node of record.addedNodes) if (node instanceof Element) roots.push(node);
     }
     // Everything at once costs less than very many pieces.
     if (roots.length > 500) roots = [document];
@@ -183,35 +220,41 @@
   watcher.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "id"] });
 
   // A blocked picture or frame leaves a hole. VANTA says which ones it blocked.
-  const look = (event) => {
+  function look(event) {
     const element = event.target, kind = { IMG: "image", IFRAME: "frame" }[element?.tagName];
     const url = element?.currentSrc || element?.src;
-    if (!kind || !/^https?:/.test(url) || url.length > 8000) return;
-    waits.set(++number, new WeakRef(element));
+    if (!kind) return;
+    // It has something else in it now.
+    if (holes.has(element) && holes.get(element) !== url) show(element), holes.delete(element);
+    if ((kind === "image" && event.type === "load") || !/^https?:/.test(url) || url.length > 8000) return;
+    waits.set(++number, [new WeakRef(element), url]);
+    if (waits.size > 1000) waits.delete(number - 1000);
     looks.push({ number, kind, url });
     soon(0);
-  };
-  addEventListener("error", look, true);
-  document.addEventListener("load", (event) => event.target?.tagName === "IFRAME" && look(event), true);
+  }
 
   port.addEventListener("message", ({ data }) => {
     if (data?.vanta !== "hide") return;
     if (data.start) {
       general = data.general;
       steps = data.steps;
-      if (!general && !steps.length) watcher.disconnect();
+      if (!general && !steps.length && !data.css) watcher.disconnect();
       else if (steps.length) soon(0);
     }
     if (data.css) {
       style += data.css;
-      sheet.replaceSync(style);
+      // In a layer, what is important wins over whatever the page calls important.
+      sheet.replaceSync(`@layer{${style}}`);
       wear();
     }
     for (const one of data.gone ?? []) {
-      const element = waits.get(one)?.deref();
-      if (element) hide(element);
+      const [element, url] = [waits.get(one)?.[0].deref(), waits.get(one)?.[1]];
+      if (!element || url !== (element.currentSrc || element.src)) continue;
+      holes.set(element, url);
+      hide(element);
     }
   });
+  wear();
   post({ vanta: "block", start: true });
   document.addEventListener("DOMContentLoaded", wear);
 })();
