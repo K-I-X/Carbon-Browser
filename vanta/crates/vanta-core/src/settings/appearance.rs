@@ -14,8 +14,16 @@ pub const NIGHT: Key<&str> = key("appearance.nightTheme", "obsidian");
 pub const OWN_ACCENT: Key<bool> = key("appearance.ownAccent", false);
 /// Read by the interface.
 pub const ACCENT: Key<&str> = key("appearance.accent", "#dddee3");
-/// Read by `ui/src/wallpaper/`: the name of one that comes with VANTA. A text, because a person's own will be files.
+/// Read by the interface's new tab page. Its wallpapers are in `ui/src/wallpaper/registry.ts`, with these ids.
 pub const WALLPAPER: Key<&str> = key("appearance.wallpaper", "metal");
+/// Read by the interface: `metal.grain=0.5`, one line for each that was changed. It checks and clamps them itself.
+pub const WALLPAPER_OPTIONS: Key<&[&str]> = key("appearance.wallpaperOptions", &[]);
+/// Read by the interface's new tab page.
+pub const NEW_TAB: Key<&str> = key("appearance.newTab", "minimal");
+/// Read by the interface's new tab page.
+pub const CLOCK: Key<bool> = key("appearance.clock", true);
+/// Read by the interface's new tab page: `closed 2`, a widget and its size, in the order they stand.
+pub const WIDGETS: Key<&[&str]> = key("appearance.widgets", &["closed wide", "spaces small"]);
 /// Read by the program, which asks Windows for it.
 pub const MATERIAL: Key<&str> = key("appearance.material", "mica");
 /// Read by the interface.
@@ -43,6 +51,16 @@ const THEMES: &[Choice] = &[
     choice("sandstone", "Sandstone"),
     choice("emerald", "Emerald"),
 ];
+// A person's own picture and video join these when the program can open one.
+const WALLPAPERS: &[Choice] = &[
+    choice("metal", "Turned metal"),
+    choice("silver", "Liquid silver"),
+    choice("glass", "Smoked glass"),
+    choice("filings", "Iron filings"),
+    choice("aurora", "Aurora"),
+    choice("none", "None"),
+];
+const NEW_TABS: &[Choice] = &[choice("minimal", "Minimal"), choice("productive", "Productive")];
 const MATERIALS: &[Choice] =
     &[choice("mica", "Mica, from the wallpaper"), choice("acrylic", "Acrylic, from what is behind"), choice("none", "None")];
 const HEIGHTS: &[Choice] = &[choice("28", "Compact"), choice("32", "Normal"), choice("36", "Roomy")];
@@ -68,8 +86,23 @@ pub fn defs() -> Vec<Def> {
             )
             .words("colour highlight"),
         WALLPAPER
-            .def(Kind::Text { placeholder: "metal" }, "Window", "Wallpaper", "What lies behind a new tab.")
-            .words("background picture new tab"),
+            .def(Kind::Choice { options: WALLPAPERS }, "Wallpaper", "Wallpaper", "What lies behind a new tab. It answers your pointer.")
+            .words("background picture new tab live animated"),
+        WALLPAPER_OPTIONS
+            .def(Kind::List { placeholder: "metal.grain=1" }, "Wallpaper", "Fine tuning of the wallpaper", "How strong each part of it is.")
+            .words("grain lamp speed background"),
+        NEW_TAB
+            .def(
+                Kind::Choice { options: NEW_TABS },
+                "New tab page",
+                "Arrangement",
+                "Minimal is the wallpaper, the search field and the clock. Productive adds your widgets.",
+            )
+            .words("layout widgets start page home"),
+        CLOCK.def(Kind::Toggle, "New tab page", "Show the clock", "The day as a dial above the search field.").words("time date dial"),
+        WIDGETS
+            .def(Kind::List { placeholder: "closed wide" }, "New tab page", "Widgets", "What stands on the productive page, and in which order.")
+            .words("recently closed spaces cards"),
         MATERIAL
             .def(Kind::Choice { options: MATERIALS }, "Window", "Material", "What shows through where no page is. Needs Windows 11.")
             .words("mica acrylic blur glass transparency"),

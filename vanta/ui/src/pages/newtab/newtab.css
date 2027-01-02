@@ -1,0 +1,49 @@
+/* The new tab page. */
+.n-page { position: absolute; inset: 0; overflow: hidden; }
+.n-time { position: absolute !important; left: 50%; translate: -50%; white-space: nowrap; pointer-events: none; transition: top var(--t-page) var(--ease); }
+.n-time time { letter-spacing: -.02em; }
+.n-glass { position: absolute !important; left: 50%; margin-left: calc(-.5 * var(--wide)); border-radius: 14px; transition: top var(--t-page) var(--ease), background-color 160ms linear; z-index: 3; }
+.n-field { display: flex; align-items: center; height: 56px; gap: 14px; padding: 0 20px; cursor: text; }
+.n-field > .v-icon { color: var(--ink2); flex: none; transition: color var(--t-fade) linear; }
+.n-glass[data-selected] .n-field > .v-icon { color: var(--ink); }
+.n-field > .a-input { font-size: 16px; font-weight: 450; caret-color: var(--point); }
+.n-glass > .a-list { padding: 7px 8px 8px; border-top: 1px solid var(--hair); opacity: 0; pointer-events: none; overscroll-behavior: contain; }
+.n-glass[data-open] > .a-list { opacity: 1; pointer-events: auto; }
+.n-glass { overflow: clip; overflow-clip-margin: 60px; }
+.n-glass:not([data-open]) > .a-list { visibility: hidden; }
+.n-glass .a-line { --in: 12px; height: 40px; gap: 14px; border-radius: 7px; }
+.n-glass .a-line[data-large] { height: 62px; }
+.n-glass .m-plate { border-radius: 7px; }
+.n-change { position: absolute !important; right: 14px; bottom: 14px; z-index: 2; opacity: .8; }
+.n-change:is(:hover, :focus-visible) { opacity: 1; }
+
+.n-board { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 16px 56px; transition: top var(--t-page) var(--ease); }
+.n-grid { width: min(806px, 100%); margin: 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 168px; gap: 10px; }
+.n-widget { grid-column: span var(--columns); grid-row: span var(--rows); border-radius: 10px; display: flex; flex-direction: column; min-width: 0; }
+.n-widget > header { display: flex; align-items: center; height: 32px; padding: 4px 6px 0 14px; flex: none; }
+.n-widget h2 { flex: 1; font: 600 12.5px/18px var(--f); color: var(--ink2); }
+.n-widget > header > .v-icon-key { opacity: 0; transition: opacity var(--t-fade) linear; }
+.n-widget:is(:hover, :focus-within) > header > .v-icon-key { opacity: 1; }
+.n-body { flex: 1; min-height: 0; padding: 0 6px 6px; }
+.n-row { width: 100%; height: 31px; display: flex; align-items: center; gap: 10px; padding: 0 8px; border-radius: var(--r-key); text-align: start; color: var(--soft); }
+.n-row:hover { background: var(--hover); color: var(--ink); }
+.n-row:active { background: var(--press); }
+.n-row > .cut { flex: 1; }
+.n-row > small { font: var(--fine); color: var(--ink2); flex: none; }
+.n-none { padding: 4px 8px; color: var(--ink2); }
+@container page (max-width: 620px) { .n-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .n-widget { grid-column: span min(2, var(--columns)); } }
+
+/* Changing it, without covering what is being changed. */
+.n-panel { position: absolute !important; z-index: 4; left: 50%; bottom: 14px; width: min(860px, calc(100% - 24px)); margin-left: calc(-.5 * min(860px, 100% - 24px)); max-height: calc(100% - 28px); border-radius: 14px; background: color-mix(in srgb, var(--up) 92%, transparent); backdrop-filter: blur(26px) saturate(1.2); box-shadow: var(--lit), var(--sh-float); display: flex; flex-direction: column; }
+.n-panel > header { display: flex; align-items: center; gap: 14px; padding: 10px 12px 8px; }
+.n-panel > header > p { flex: 1; text-align: end; }
+.n-choices { padding: 2px 12px 12px; min-height: 0; }
+.n-choices .p-pick { --look: 104px; } .n-choices .p-pick[data-kind="disc"] { --look: 118px; }
+.n-tuning { display: flex; flex-wrap: wrap; gap: 4px 28px; padding: 12px 8px 2px; }
+.n-tuning > label { display: flex; align-items: center; gap: 12px; color: var(--soft); }
+.n-parts { display: flex; flex-wrap: wrap; gap: 12px 34px; align-items: start; }
+.n-parts > .p-pick { grid-template-columns: repeat(2, 112px); }
+.n-parts :is(legend, h3) { font: 600 12.5px/18px var(--f); color: var(--ink2); padding: 0; margin: 6px 0 8px; }
+.n-parts fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; }
+@container page (max-width: 640px) { .n-panel > header > p { display: none; } .n-panel > header { justify-content: space-between; gap: 4px; } }
+@media (prefers-contrast: more), (forced-colors: active) { .n-panel { background: var(--up); } }

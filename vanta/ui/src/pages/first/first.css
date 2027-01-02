@@ -1,0 +1,10 @@
+/* The first start: a sheet over the real window, so every choice is seen where it belongs. */
+.f-dark { position: fixed; inset: 0; z-index: 50; background: #09090b; }
+.f-sheet { position: fixed !important; z-index: 40; left: 0; right: 0; bottom: 28px; margin: 0 auto; width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 56px); display: flex; flex-direction: column; border-radius: 14px; background: color-mix(in srgb, var(--up) 94%, transparent); backdrop-filter: blur(26px) saturate(1.2); box-shadow: var(--lit), var(--sh-float); }
+.f-sheet > header { display: flex; align-items: center; gap: 14px; height: 44px; padding: 6px 10px 0 18px; flex: none; }
+.f-mark { display: flex; } .f-sheet ol { flex: 1; display: flex; gap: 5px; align-items: end; height: 14px; }
+.f-sheet ol > li { width: 1.5px; height: 9px; background: var(--mark-off); transition: height var(--t-needle) var(--needle), background-color var(--t-fade) linear; } .f-sheet ol > li[data-on] { height: 14px; background: var(--point); }
+.f-step { padding: 10px 20px 4px; min-height: 0; overflow: auto; } .f-step > h2 { font: var(--title); outline: 0 !important; } .f-step > p { color: var(--ink2); margin-top: 4px; max-width: 60ch; }
+.f-body { margin: 16px -5px 0; } .f-body > .v-select { margin-left: 5px; } .f-body > .p-pick { --look: 112px; } .f-body > .p-pick[data-kind="disc"] { --look: 108px; }
+.f-keys { display: grid; gap: 10px; padding-left: 5px; } .f-keys > li { display: flex; gap: 16px; } .f-keys kbd { font-weight: 650; color: var(--ink); min-width: 96px; } .f-keys span { color: var(--soft); }
+.f-sheet > footer { display: flex; justify-content: end; gap: 8px; padding: 14px 18px 18px; flex: none; }

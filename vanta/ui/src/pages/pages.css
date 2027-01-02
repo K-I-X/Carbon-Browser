@@ -1,0 +1,26 @@
+/* VANTA's own pages: the ground, and the frame of those with sections. */
+.o-page { position: relative; width: 100%; height: 100%; background: var(--page); overflow: hidden; container: page / size; }
+.o-frame { display: grid; grid-template-columns: 222px minmax(0, 1fr); height: 100%; }
+.o-nav { padding: 26px 14px 20px 18px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.o-nav > h1 { font: var(--title); padding: 0 8px; }
+.o-sections { display: grid; gap: 1px; }
+.o-sections > button { height: 29px; padding: 0 8px; border-radius: var(--r-key); text-align: start; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color var(--t-fade) linear; }
+.o-sections > button[data-gap] { margin-top: 12px; }
+.o-sections > button:hover { background: var(--hover); color: var(--ink); }
+.o-sections > button:active { background: var(--press); }
+.o-sections > button[aria-current] { background: var(--face); box-shadow: var(--glint); color: var(--on-plate); font-weight: 600; }
+.o-main { min-width: 0; outline: 0; scroll-padding: 90px 0; }
+.o-wide { display: flex; justify-content: center; gap: 44px; padding: 26px 32px 80px 26px; min-height: 100%; }
+.o-middle { flex: 0 1 726px; min-width: 0; }
+.o-aside { flex: 0 0 300px; }
+.o-aside > * { position: sticky; top: 26px; }
+@container page (max-width: 1180px) { .o-aside { display: none; } }
+@container page (max-width: 640px) {
+  .o-frame { grid-template: auto minmax(0, 1fr) / 1fr; }
+  .o-nav { padding: 14px 14px 8px; gap: 8px; overflow: visible; }
+  .o-nav > h1 { display: none; }
+  .o-sections { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 2px 14px; }
+  .o-sections > button { flex: none; padding: 0 10px; }
+  .o-sections > button[data-gap] { margin: 0; }
+  .o-wide { padding: 10px 14px 60px; }
+}

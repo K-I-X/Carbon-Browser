@@ -1,0 +1,19 @@
+/* The pickers of a look, in the settings, on the new tab page and at the first start. */
+.p-pick { display: grid; gap: 8px 6px; grid-template-columns: repeat(auto-fill, minmax(var(--look, 96px), 1fr)); }
+.p-pick[data-kind="disc"] { --look: 78px; }
+.p-pick[data-kind="words"] { display: flex; gap: 4px; }
+.p-look { display: grid; justify-items: center; gap: 7px; padding: 7px 3px 6px; border-radius: 8px; font: var(--second); color: var(--soft); min-width: 0; outline-offset: -1.5px !important; transition: background-color var(--t-fade) linear; }
+.p-look:hover { background: var(--hover); color: var(--ink); }
+.p-look > span:last-child { max-width: 100%; padding: 1px 7px; border-radius: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: grid; }
+/* As wide as when it is chosen, so that nothing moves. */
+.p-look > span:last-child::after { content: attr(data-words); height: 0; visibility: hidden; font-weight: 600; }
+.p-look[aria-checked="true"] > span:last-child { background: var(--face); box-shadow: var(--glint); color: var(--on-plate); font-weight: 600; }
+.p-look > .swatch, .p-small { transition: scale var(--t-needle) var(--needle); }
+.p-look:hover > :is(.swatch, .p-small) { scale: calc(1 + .06 * var(--move)); }
+.p-look:active > :is(.swatch, .p-small) { scale: calc(1 - .03 * var(--move)); }
+.p-small { display: block; width: 100%; aspect-ratio: 84 / 50; max-width: 116px; border-radius: 6px; overflow: hidden; background: var(--page); box-shadow: 0 0 0 1px var(--rim), 0 2px 5px rgb(0 0 0 / .3); }
+.p-mini svg { display: block; width: 100%; height: 100%; }
+.p-mini .bar { fill: var(--up); } .p-mini .tab { fill: var(--ink2); } .p-mini .page { fill: var(--bg); stroke: var(--edge); } .p-mini .line { fill: none; stroke: var(--ink2); stroke-width: 1.2; }
+.p-pick[data-kind="words"] .p-look { padding: 3px; }
+.p-pick[data-kind="words"] .p-look > span:last-child { padding: 4px 11px; }
+@media (forced-colors: active) { .p-look[aria-checked="true"] { outline: 2px solid Highlight; } .p-small, .p-look { border: 1px solid ButtonBorder; } }

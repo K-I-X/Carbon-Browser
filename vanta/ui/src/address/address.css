@@ -1,0 +1,51 @@
+/* The address bar, and the list of suggestions wherever one can type. */
+.a-none { flex: 1; min-width: 0; }
+.a-bar { position: relative; flex: 1; min-width: 0; height: var(--key-h); display: flex; align-items: center; border-radius: var(--r-field); background: var(--bg2); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow var(--t-fade) linear, background-color var(--t-fade) linear; }
+.a-bar:hover { box-shadow: inset 0 0 0 1px var(--edge); }
+.a-bar:has(> .a-line-box > input:focus) { background: var(--well); box-shadow: inset 0 0 0 1.5px var(--point), 0 0 22px -4px rgb(from var(--point) r g b / .28); }
+.a-lock { height: 24px; min-width: 24px; margin: 0 2px; padding: 0 4px; border-radius: var(--r-key); display: flex; align-items: center; justify-content: center; gap: 5px; flex: none; color: var(--ink2); }
+.a-lock:hover, .a-lock[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+.a-lock:active { background: var(--press); }
+.a-lock > span { font: var(--second); padding-right: 3px; }
+.a-bar[data-kind="notSecure"]:not([data-typing]) > .a-lock { color: var(--warn); }
+.a-bar[data-kind="broken"]:not([data-typing]) > .a-lock { color: var(--bad); }
+.a-line-box { position: relative; flex: 1; min-width: 0; height: 100%; }
+.a-input { width: 100%; height: 100%; outline: 0 !important; user-select: text; cursor: text; text-overflow: ellipsis; }
+.a-input::placeholder { color: var(--ink2); opacity: 1; }
+/* At rest the address is drawn in three parts over the field, which then only holds it for screen readers and copying. */
+.a-at { position: absolute; inset: 0; display: flex; align-items: center; white-space: pre; overflow: hidden; pointer-events: none; color: var(--ink2); mask: linear-gradient(90deg, #000 calc(100% - 28px), #0000); }
+.a-at > b { font-weight: inherit; color: var(--ink); flex: none; unicode-bidi: isolate; }
+.a-at > span { unicode-bidi: isolate; }
+.a-line-box:has(> .a-at) > .a-input:not(:focus) { color: transparent; }
+.a-line-box > .a-input:focus + .a-at { display: none; }
+.a-bar > :is(.a-zoom, .a-uses) { height: 24px; margin-right: 2px; padding: 0 6px; border-radius: var(--r-key); font: var(--second); color: var(--ink2); display: flex; align-items: center; flex: none; }
+.a-zoom:hover { background: var(--hover); color: var(--ink); }
+.a-zoom:active { background: var(--press); }
+.a-bar > .a-uses { color: var(--bad); }
+
+.a-site { width: 300px; display: grid; gap: 6px; user-select: text; }
+.a-site h3 { font: var(--base); font-weight: 700; }
+.a-host { font: var(--read); overflow-wrap: anywhere; }
+
+.a-card { padding: 5px; max-width: 100%; display: flex; min-height: 0; }
+.a-card > .a-list { flex: 1; }
+.a-list { min-height: 0; max-height: min(440px, calc(100vh - 120px)); }
+.a-line { --in: 9px; position: relative; display: flex; align-items: center; gap: 10px; height: max(30px, calc(var(--row) - 2px)); padding: 0 var(--in); border-radius: var(--r-key); white-space: nowrap; color: var(--soft); scroll-margin: 5px; }
+.a-line > .v-icon { color: var(--ink2); flex: none; }
+.a-line b { font-weight: 700; color: var(--ink); }
+.a-title { flex: 0 1 auto; color: var(--soft); }
+.a-shown { flex: 1 1 0; font: var(--second); color: var(--ink2); min-width: 60px; }
+.a-shown b { font-weight: 550; color: var(--soft); }
+.a-line > small { margin-inline-start: auto; padding-inline-start: 12px; font: var(--fine); color: var(--ink2); flex: none; }
+.a-line[data-large] { height: 52px; }
+.a-line[data-large] > .a-title { font: var(--readout); color: var(--ink); }
+/* Dark ink goes with the silver plate while it is under the line (see motion/plate). */
+.a-line[data-under], .a-line[data-under] :is(.a-title, .v-icon, b) { color: var(--on-plate); }
+.a-line[data-under] :is(.a-shown, .a-shown b, small) { color: var(--on-plate2); }
+@media (max-width: 620px) { .a-shown { display: none; } }
+@media (forced-colors: active) {
+  .a-bar { border: 1px solid ButtonBorder; }
+  .a-bar:has(input:focus) { outline: 2px solid Highlight; }
+  .a-line[aria-selected="true"] { forced-color-adjust: none; background: Highlight; }
+  .a-line[aria-selected="true"], .a-line[aria-selected="true"] :is(*) { color: HighlightText; }
+}

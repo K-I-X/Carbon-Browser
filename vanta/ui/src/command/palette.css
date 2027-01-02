@@ -1,0 +1,32 @@
+/* Ctrl+K. It hangs from above, so it grows downwards and its line to type in never moves. */
+.v-dialog:has(> .c-palette) { inset: 84px 0 auto; max-height: calc(100vh - 120px); background: color-mix(in srgb, var(--up) 96%, transparent); backdrop-filter: blur(30px) saturate(1.2); }
+@media (max-height: 560px) { .v-dialog:has(> .c-palette) { inset: 12px 0 auto; max-height: calc(100vh - 24px); } }
+.c-palette { width: min(704px, calc(100vw - 32px)); display: flex; flex-direction: column; min-height: 0; }
+/* A theme or layout is being looked at: then the window behind has to be seen. */
+#layers:has(.c-palette[data-trying]) .v-scrim { opacity: 0; }
+.c-ask { height: 54px; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 18px; flex: none; border-bottom: 1px solid var(--hair); }
+.c-ask > .v-icon { color: var(--ink2); flex: none; }
+.c-ask > .a-input { flex: 1; min-width: 0; font-size: 18px; font-weight: 450; caret-color: var(--point); }
+.c-scope { max-width: 46%; flex: none; height: 26px; padding: 0 10px; margin-left: -6px; border-radius: var(--r-key); background: var(--face); box-shadow: var(--glint); color: var(--on-plate); font-weight: 600; }
+.c-list { flex: 1; min-height: 0; max-height: 560px; padding: 0 8px; }
+.c-group { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; padding: 7px 0; }
+.c-group[data-bare] { grid-template-columns: minmax(0, 1fr); }
+.c-group + .c-group { border-top: 1px solid var(--hair); }
+.c-kind { text-align: end; color: var(--ink2); font: var(--second); line-height: 32px; }
+.c-line { height: 32px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: var(--r-key); white-space: nowrap; color: var(--soft); scroll-margin: 8px 0; }
+.c-line > :is(.v-icon, span:not(.cut, [data-tint])) { color: var(--ink2); flex: none; display: flex; }
+.c-line > [data-tint] { display: flex; flex: none; }
+.c-title { flex: 0 1 auto; color: var(--ink); } .c-line b { font-weight: 700; }
+.c-note { flex: 1 1 0; min-width: 40px; font: var(--second); color: var(--ink2); }
+.c-line > :is(kbd, .v-icon:not(:first-child)) { margin-inline-start: auto; font: var(--fine); color: var(--ink2); flex: none; }
+.c-line > .c-note ~ :is(kbd, .v-icon) { margin-inline-start: 0; }
+.c-line[data-large] { height: 56px; } .c-line[data-large] > .c-title { font: var(--readout); }
+.c-line[data-under], .c-line[data-under] :is(.c-title, .v-icon, b, span:not(.c-note)) { color: var(--on-plate) !important; }
+.c-line[data-under] :is(.c-note, kbd) { color: var(--on-plate2); }
+.c-rest { font: var(--fine); color: var(--ink2); padding: 5px 10px 2px; }
+.c-none { padding: 22px; text-align: center; color: var(--ink2); } .c-none:empty { padding: 4px; }
+.c-foot { height: 34px; flex: none; display: flex; align-items: center; gap: 20px; padding: 0 18px; border-top: 1px solid var(--hair); font: var(--fine); color: var(--ink2); white-space: nowrap; overflow: hidden; }
+.c-foot kbd { font: inherit; font-weight: 650; color: var(--soft); margin-right: 3px; }
+.c-signs { margin-inline-start: auto; } .c-signs kbd:last-of-type { margin-left: 12px; }
+@media (max-width: 560px) { .c-group { grid-template-columns: minmax(0, 1fr); gap: 0; } .c-kind { text-align: start; padding-left: 10px; line-height: 24px; } .c-foot > span:nth-child(n + 3) { display: none; } }
+@media (forced-colors: active) { .c-line[aria-selected="true"] { forced-color-adjust: none; background: Highlight; } .c-line[aria-selected="true"] :is(*) { color: HighlightText !important; } }

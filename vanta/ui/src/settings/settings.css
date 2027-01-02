@@ -1,0 +1,39 @@
+/* The settings page. */
+.s-page { height: 100%; }
+.s-head { display: flex; align-items: center; gap: 4px; min-height: 40px; margin-bottom: 10px; }
+.s-head > div { flex: 1; min-width: 0; } .s-head p { color: var(--ink2); margin-top: 3px; text-wrap: balance; }
+.s-title { font: var(--title); overflow-wrap: anywhere; }
+.s-group { margin-bottom: 30px; } .s-group > h2 { font: var(--section); padding-bottom: 7px; border-bottom: 1px solid var(--hair); }
+.s-group:has(> .s-about) { margin-top: 6px; }
+.s-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 10px; min-height: 54px; padding: 9px 0; border-bottom: 1px solid var(--hair); }
+.s-row::before { content: ""; position: absolute; inset: 2px -12px; border-radius: 7px; background: var(--hover); opacity: 0; pointer-events: none; }
+.s-row[data-lit]::before { animation: s-here 2.4s linear; }
+@keyframes s-here { 0%, 60% { opacity: 1; } }
+.s-words > h3 { font: var(--base); color: var(--ink); } .s-words > h3 b { font-weight: 750; text-decoration: underline; text-decoration-color: var(--edge-hi); text-underline-offset: 3px; }
+.s-words > p { font: var(--second); color: var(--ink2); max-width: 62ch; text-wrap: pretty; }
+.s-control { justify-self: end; min-width: 0; }
+.s-row[data-below] > .s-control { grid-column: 1 / -1; justify-self: stretch; margin-top: 8px; }
+.s-reset { transition: opacity var(--t-fade) linear; } .s-reset[data-off] { opacity: 0; pointer-events: none; }
+.s-scale { display: flex; align-items: center; gap: 14px; } .s-scale > output { color: var(--soft); min-width: 56px; text-align: end; }
+.s-control .p-pick { margin: 0 -3px; } .s-control .p-pick[data-kind="disc"] { --look: 104px; } .s-control .p-pick:not([data-kind]) { --look: 112px; }
+.s-lines { display: grid; gap: 1px; }
+.s-item { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 4px 0 10px; border-radius: var(--r-key); } .s-item:hover { background: var(--hover); }
+.s-item > .cut { flex: 1; } .s-item > kbd { font: var(--second); color: var(--ink2); min-width: 42px; } .s-item > small { font: var(--fine); color: var(--ink2); padding-right: 6px; }
+.s-lines > div:last-child:not(.s-item) { margin-top: 7px; }
+.s-add { display: flex; gap: 8px; align-items: center; } .s-add > :first-child { flex: 1; max-width: 380px; }
+.s-form { display: grid; gap: 5px; margin-bottom: 12px; } .s-form > span { color: var(--soft); }
+.s-keys h4 { font: 600 12.5px/18px var(--f); color: var(--ink2); margin: 18px 0 4px; }
+.s-key { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 4px; min-height: 36px; padding: 3px 0 3px 10px; margin-left: -10px; border-radius: var(--r-key); } .s-key:hover { background: var(--hover); }
+.s-key > div { display: flex; flex-wrap: wrap; justify-content: end; gap: 5px; }
+.s-key > p { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--bad); padding: 2px 0 5px; }
+.s-color-key { display: flex; align-items: center; gap: 9px; height: var(--key-h); padding: 0 10px 0 6px; border-radius: var(--r-key); background: var(--up); box-shadow: var(--lit), var(--sh-key); } .s-color-key > i { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2), 0 0 0 1px rgb(0 0 0 / .4); }
+.s-color { display: grid; gap: 10px; width: 292px; } .s-part { display: flex; align-items: center; justify-content: space-between; color: var(--soft); }
+.s-swatches { display: flex; flex-wrap: wrap; gap: 6px; } .s-swatches > button { width: 20px; height: 20px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .25); } .s-swatches > [aria-pressed="true"] { outline: 1.5px solid var(--point); outline-offset: 2px; }
+.s-worn { display: grid; justify-items: center; gap: 4px; text-align: center; padding-top: 48px; color: var(--ink2); } .s-worn > .swatch { margin-bottom: 14px; } .s-worn > h2 { font: var(--section); color: var(--ink); }
+.s-worn > dl { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; text-align: start; margin: 22px 0 10px; padding-top: 14px; border-top: 1px solid var(--hair); } .s-worn dd { color: var(--ink); } .s-worn > p { font: var(--second); }
+.s-about { display: flex; gap: 22px; align-items: center; padding: 10px 0 26px; } .s-about h3 { font: var(--section); } .s-about p { color: var(--ink2); }
+@container page (max-width: 700px) {
+  .s-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .s-row:has(.v-select, .s-scale, .v-field-box, .v-choice) > .s-control { grid-column: 1 / -1; justify-self: start; margin-top: 4px; }
+  .s-row:has(.v-switch) { grid-template-columns: minmax(0, 1fr) auto auto; }
+}

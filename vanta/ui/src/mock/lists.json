@@ -1,0 +1,1327 @@
+{
+  "commands": [
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.new",
+      "keys": [
+        "Ctrl+T"
+      ],
+      "title": "New tab"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.close",
+      "keys": [
+        "Ctrl+W",
+        "Ctrl+F4"
+      ],
+      "title": "Close tab"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.reopen",
+      "keys": [
+        "Ctrl+Shift+T"
+      ],
+      "title": "Reopen what was closed last"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.next",
+      "keys": [
+        "Ctrl+Tab",
+        "Ctrl+PageDown"
+      ],
+      "title": "Next tab"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.previous",
+      "keys": [
+        "Ctrl+Shift+Tab",
+        "Ctrl+PageUp"
+      ],
+      "title": "Previous tab"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.go1",
+      "keys": [
+        "Ctrl+1"
+      ],
+      "title": "Go to tab 1"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.go2",
+      "keys": [
+        "Ctrl+2"
+      ],
+      "title": "Go to tab 2"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.go3",
+      "keys": [
+        "Ctrl+3"
+      ],
+      "title": "Go to tab 3"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.go4",
+      "keys": [
+        "Ctrl+4"
+      ],
+      "title": "Go to tab 4"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.go5",
+      "keys": [
+        "Ctrl+5"
+      ],
+      "title": "Go to tab 5"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.go6",
+      "keys": [
+        "Ctrl+6"
+      ],
+      "title": "Go to tab 6"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.go7",
+      "keys": [
+        "Ctrl+7"
+      ],
+      "title": "Go to tab 7"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.go8",
+      "keys": [
+        "Ctrl+8"
+      ],
+      "title": "Go to tab 8"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.goLast",
+      "keys": [
+        "Ctrl+9"
+      ],
+      "title": "Go to the last tab"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.moveRight",
+      "keys": [
+        "Ctrl+Shift+PageDown"
+      ],
+      "title": "Move tab right"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.moveLeft",
+      "keys": [
+        "Ctrl+Shift+PageUp"
+      ],
+      "title": "Move tab left"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.duplicate",
+      "keys": [],
+      "title": "Duplicate tab"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.pin",
+      "keys": [],
+      "title": "Pin or unpin tab"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.mute",
+      "keys": [
+        "Ctrl+M"
+      ],
+      "title": "Mute or unmute tab"
+    },
+    {
+      "changed": false,
+      "group": "Windows",
+      "id": "window.new",
+      "keys": [
+        "Ctrl+N"
+      ],
+      "title": "New window"
+    },
+    {
+      "changed": false,
+      "group": "Windows",
+      "id": "window.ghost",
+      "keys": [
+        "Ctrl+Shift+N"
+      ],
+      "title": "New Ghost window"
+    },
+    {
+      "changed": false,
+      "group": "Windows",
+      "id": "window.close",
+      "keys": [
+        "Ctrl+Shift+W"
+      ],
+      "title": "Close window"
+    },
+    {
+      "changed": false,
+      "group": "Windows",
+      "id": "window.fullscreen",
+      "keys": [
+        "F11"
+      ],
+      "title": "Full screen"
+    },
+    {
+      "changed": false,
+      "group": "Address bar",
+      "id": "address.focus",
+      "keys": [
+        "Ctrl+L",
+        "Alt+D",
+        "F6"
+      ],
+      "title": "Go to the address bar"
+    },
+    {
+      "changed": false,
+      "group": "Address bar",
+      "id": "address.search",
+      "keys": [
+        "Ctrl+E"
+      ],
+      "title": "Search the web"
+    },
+    {
+      "changed": false,
+      "group": "VANTA",
+      "id": "command.open",
+      "keys": [
+        "Ctrl+K"
+      ],
+      "title": "Command palette"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.back",
+      "keys": [
+        "Alt+Left",
+        "BrowserBack"
+      ],
+      "title": "Back"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.forward",
+      "keys": [
+        "Alt+Right",
+        "BrowserForward"
+      ],
+      "title": "Forward"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.reload",
+      "keys": [
+        "Ctrl+R",
+        "F5",
+        "BrowserRefresh"
+      ],
+      "title": "Reload"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.reloadHard",
+      "keys": [
+        "Ctrl+Shift+R",
+        "Ctrl+F5",
+        "Shift+F5"
+      ],
+      "title": "Reload everything again"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.home",
+      "keys": [
+        "Alt+Home",
+        "BrowserHome"
+      ],
+      "title": "Home page"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.find",
+      "keys": [
+        "Ctrl+F"
+      ],
+      "title": "Find on the page"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.findNext",
+      "keys": [
+        "Ctrl+G",
+        "F3"
+      ],
+      "title": "Find the next one"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.findPrevious",
+      "keys": [
+        "Ctrl+Shift+G",
+        "Shift+F3"
+      ],
+      "title": "Find the one before"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.zoomIn",
+      "keys": [
+        "Ctrl+Plus",
+        "Ctrl+Shift+Plus"
+      ],
+      "title": "Zoom in"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.zoomOut",
+      "keys": [
+        "Ctrl+Minus",
+        "Ctrl+Shift+Minus"
+      ],
+      "title": "Zoom out"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.zoomReset",
+      "keys": [
+        "Ctrl+0"
+      ],
+      "title": "Normal size"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.print",
+      "keys": [
+        "Ctrl+P"
+      ],
+      "title": "Print"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.save",
+      "keys": [
+        "Ctrl+S"
+      ],
+      "title": "Save page"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.source",
+      "keys": [
+        "Ctrl+U"
+      ],
+      "title": "Show the page's source"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.openFile",
+      "keys": [
+        "Ctrl+O"
+      ],
+      "title": "Open a file"
+    },
+    {
+      "changed": false,
+      "group": "Page",
+      "id": "page.devtools",
+      "keys": [
+        "F12",
+        "Ctrl+Shift+I",
+        "Ctrl+Shift+J"
+      ],
+      "title": "Developer tools"
+    },
+    {
+      "changed": false,
+      "group": "VANTA",
+      "id": "settings.open",
+      "keys": [
+        "Ctrl+Comma"
+      ],
+      "title": "Settings"
+    }
+  ],
+  "engines": [
+    {
+      "builtIn": true,
+      "id": "google",
+      "keyword": "!g",
+      "name": "Google",
+      "suggest": "https://www.google.com/complete/search?client=firefox&q=%s",
+      "url": "https://www.google.com/search?q=%s"
+    },
+    {
+      "builtIn": true,
+      "id": "bing",
+      "keyword": "!b",
+      "name": "Bing",
+      "suggest": "https://api.bing.com/osjson.aspx?query=%s",
+      "url": "https://www.bing.com/search?q=%s"
+    },
+    {
+      "builtIn": true,
+      "id": "duckduckgo",
+      "keyword": "!d",
+      "name": "DuckDuckGo",
+      "suggest": "https://duckduckgo.com/ac/?q=%s&type=list",
+      "url": "https://duckduckgo.com/?q=%s"
+    },
+    {
+      "builtIn": true,
+      "id": "brave",
+      "keyword": "!br",
+      "name": "Brave Search",
+      "suggest": "https://search.brave.com/api/suggest?q=%s",
+      "url": "https://search.brave.com/search?q=%s"
+    },
+    {
+      "builtIn": true,
+      "id": "ecosia",
+      "keyword": "!e",
+      "name": "Ecosia",
+      "suggest": "https://ac.ecosia.org/autocomplete?q=%s&type=list",
+      "url": "https://www.ecosia.org/search?q=%s"
+    },
+    {
+      "builtIn": true,
+      "id": "startpage",
+      "keyword": "!s",
+      "name": "Startpage",
+      "suggest": "",
+      "url": "https://www.startpage.com/do/search?q=%s"
+    },
+    {
+      "builtIn": true,
+      "id": "wikipedia",
+      "keyword": "!w",
+      "name": "Wikipedia",
+      "suggest": "https://en.wikipedia.org/w/api.php?action=opensearch&search=%s",
+      "url": "https://en.wikipedia.org/w/index.php?search=%s"
+    },
+    {
+      "builtIn": true,
+      "id": "youtube",
+      "keyword": "!yt",
+      "name": "YouTube",
+      "suggest": "https://www.google.com/complete/search?client=firefox&ds=yt&q=%s",
+      "url": "https://www.youtube.com/results?search_query=%s"
+    }
+  ],
+  "settings": [
+    {
+      "default": "",
+      "description": "What the home button opens. Empty opens the new tab page.",
+      "group": "Home",
+      "key": "general.homePage",
+      "kind": {
+        "placeholder": "New tab page",
+        "type": "text"
+      },
+      "restart": false,
+      "section": "general",
+      "title": "Home page",
+      "words": "homepage address start"
+    },
+    {
+      "default": false,
+      "description": "Asks first when you close a window with more than one tab.",
+      "group": "Windows",
+      "key": "general.confirmClose",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "general",
+      "title": "Ask before closing several tabs",
+      "words": "confirm warn quit exit"
+    },
+    {
+      "default": "continue",
+      "description": "What you see when VANTA starts.",
+      "group": "When VANTA starts",
+      "key": "startup.open",
+      "kind": {
+        "options": [
+          {
+            "label": "Where you left off",
+            "value": "continue"
+          },
+          {
+            "label": "The new tab page",
+            "value": "newTab"
+          },
+          {
+            "label": "Certain pages",
+            "value": "pages"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "startup",
+      "title": "Open",
+      "words": "restore session tabs continue last time"
+    },
+    {
+      "default": [],
+      "description": "Used when VANTA opens certain pages at the start.",
+      "group": "When VANTA starts",
+      "key": "startup.pages",
+      "kind": {
+        "placeholder": "https://example.com",
+        "type": "list"
+      },
+      "restart": false,
+      "section": "startup",
+      "title": "Pages to open",
+      "words": "homepage addresses"
+    },
+    {
+      "default": "obsidian",
+      "description": "The colours of the whole window.",
+      "group": "Theme",
+      "key": "appearance.theme",
+      "kind": {
+        "options": [
+          {
+            "label": "Obsidian",
+            "value": "obsidian"
+          },
+          {
+            "label": "Glacier",
+            "value": "glacier"
+          },
+          {
+            "label": "Eclipse",
+            "value": "eclipse"
+          },
+          {
+            "label": "Inferno",
+            "value": "inferno"
+          },
+          {
+            "label": "Titanium",
+            "value": "titanium"
+          },
+          {
+            "label": "Aurora",
+            "value": "aurora"
+          },
+          {
+            "label": "Royal",
+            "value": "royal"
+          },
+          {
+            "label": "Spectre",
+            "value": "spectre"
+          },
+          {
+            "label": "Nebula",
+            "value": "nebula"
+          },
+          {
+            "label": "Monochrome",
+            "value": "monochrome"
+          },
+          {
+            "label": "Sandstone",
+            "value": "sandstone"
+          },
+          {
+            "label": "Emerald",
+            "value": "emerald"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "Theme",
+      "words": "colour dark light look skin"
+    },
+    {
+      "default": false,
+      "description": "Wears one theme while Windows is light and another while it is dark.",
+      "group": "Theme",
+      "key": "appearance.followWindows",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "Follow Windows' light and dark",
+      "words": "day night automatic mode"
+    },
+    {
+      "default": "glacier",
+      "description": "The theme for the day.",
+      "group": "Theme",
+      "key": "appearance.dayTheme",
+      "kind": {
+        "options": [
+          {
+            "label": "Obsidian",
+            "value": "obsidian"
+          },
+          {
+            "label": "Glacier",
+            "value": "glacier"
+          },
+          {
+            "label": "Eclipse",
+            "value": "eclipse"
+          },
+          {
+            "label": "Inferno",
+            "value": "inferno"
+          },
+          {
+            "label": "Titanium",
+            "value": "titanium"
+          },
+          {
+            "label": "Aurora",
+            "value": "aurora"
+          },
+          {
+            "label": "Royal",
+            "value": "royal"
+          },
+          {
+            "label": "Spectre",
+            "value": "spectre"
+          },
+          {
+            "label": "Nebula",
+            "value": "nebula"
+          },
+          {
+            "label": "Monochrome",
+            "value": "monochrome"
+          },
+          {
+            "label": "Sandstone",
+            "value": "sandstone"
+          },
+          {
+            "label": "Emerald",
+            "value": "emerald"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "While Windows is light",
+      "words": "day light"
+    },
+    {
+      "default": "obsidian",
+      "description": "The theme for the night.",
+      "group": "Theme",
+      "key": "appearance.nightTheme",
+      "kind": {
+        "options": [
+          {
+            "label": "Obsidian",
+            "value": "obsidian"
+          },
+          {
+            "label": "Glacier",
+            "value": "glacier"
+          },
+          {
+            "label": "Eclipse",
+            "value": "eclipse"
+          },
+          {
+            "label": "Inferno",
+            "value": "inferno"
+          },
+          {
+            "label": "Titanium",
+            "value": "titanium"
+          },
+          {
+            "label": "Aurora",
+            "value": "aurora"
+          },
+          {
+            "label": "Royal",
+            "value": "royal"
+          },
+          {
+            "label": "Spectre",
+            "value": "spectre"
+          },
+          {
+            "label": "Nebula",
+            "value": "nebula"
+          },
+          {
+            "label": "Monochrome",
+            "value": "monochrome"
+          },
+          {
+            "label": "Sandstone",
+            "value": "sandstone"
+          },
+          {
+            "label": "Emerald",
+            "value": "emerald"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "While Windows is dark",
+      "words": "night dark"
+    },
+    {
+      "default": false,
+      "description": "Instead of the one that belongs to the theme.",
+      "group": "Accent",
+      "key": "appearance.ownAccent",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "Use an accent of my own",
+      "words": "colour highlight"
+    },
+    {
+      "default": "#dddee3",
+      "description": "The colour of anything that is switched on. VANTA makes it a little lighter or darker where words on it couldn't be read.",
+      "group": "Accent",
+      "key": "appearance.accent",
+      "kind": {
+        "type": "color"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "Accent",
+      "words": "colour highlight"
+    },
+    {
+      "default": "metal",
+      "description": "What lies behind a new tab. It answers your pointer.",
+      "group": "Wallpaper",
+      "key": "appearance.wallpaper",
+      "kind": {
+        "options": [
+          {
+            "label": "Turned metal",
+            "value": "metal"
+          },
+          {
+            "label": "Liquid silver",
+            "value": "silver"
+          },
+          {
+            "label": "Smoked glass",
+            "value": "glass"
+          },
+          {
+            "label": "Iron filings",
+            "value": "filings"
+          },
+          {
+            "label": "Aurora",
+            "value": "aurora"
+          },
+          {
+            "label": "None",
+            "value": "none"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "Wallpaper",
+      "words": "background picture new tab live animated"
+    },
+    {
+      "default": [],
+      "description": "How strong each part of it is.",
+      "group": "Wallpaper",
+      "key": "appearance.wallpaperOptions",
+      "kind": {
+        "placeholder": "metal.grain=1",
+        "type": "list"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "Fine tuning of the wallpaper",
+      "words": "grain lamp speed background"
+    },
+    {
+      "default": "minimal",
+      "description": "Minimal is the wallpaper, the search field and the clock. Productive adds your widgets.",
+      "group": "New tab page",
+      "key": "appearance.newTab",
+      "kind": {
+        "options": [
+          {
+            "label": "Minimal",
+            "value": "minimal"
+          },
+          {
+            "label": "Productive",
+            "value": "productive"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "Arrangement",
+      "words": "layout widgets start page home"
+    },
+    {
+      "default": true,
+      "description": "The day as a dial above the search field.",
+      "group": "New tab page",
+      "key": "appearance.clock",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "Show the clock",
+      "words": "time date dial"
+    },
+    {
+      "default": [
+        "closed wide",
+        "spaces small"
+      ],
+      "description": "What stands on the productive page, and in which order.",
+      "group": "New tab page",
+      "key": "appearance.widgets",
+      "kind": {
+        "placeholder": "closed wide",
+        "type": "list"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "Widgets",
+      "words": "recently closed spaces cards"
+    },
+    {
+      "default": 35.0,
+      "description": "How much of the material you see. All of it is as much as the words can take.",
+      "group": "Window",
+      "key": "appearance.seeThrough",
+      "kind": {
+        "max": 100.0,
+        "min": 0.0,
+        "step": 5.0,
+        "type": "number",
+        "unit": "%"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "See-through",
+      "words": "transparency opacity glass"
+    },
+    {
+      "default": 7.0,
+      "description": "0 is square, and gives the page every pixel.",
+      "group": "Window",
+      "key": "appearance.corners",
+      "kind": {
+        "max": 16.0,
+        "min": 0.0,
+        "step": 1.0,
+        "type": "number",
+        "unit": "px"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "Page corners",
+      "words": "radius round"
+    },
+    {
+      "default": "32",
+      "description": "Compact also makes the icons of tabs smaller.",
+      "group": "Window",
+      "key": "appearance.rows",
+      "kind": {
+        "options": [
+          {
+            "label": "Compact",
+            "value": "28"
+          },
+          {
+            "label": "Normal",
+            "value": "32"
+          },
+          {
+            "label": "Roomy",
+            "value": "36"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "Size of tabs and lists",
+      "words": "compact density row height"
+    },
+    {
+      "default": "full",
+      "description": "Full: light follows the pointer and things move with weight. Calm: they answer without extras. Off: they change at once.",
+      "group": "Movement",
+      "key": "appearance.life",
+      "kind": {
+        "options": [
+          {
+            "label": "Full",
+            "value": "full"
+          },
+          {
+            "label": "Calm",
+            "value": "calm"
+          },
+          {
+            "label": "Off",
+            "value": "off"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "How alive VANTA is",
+      "words": "animation motion reflections effects"
+    },
+    {
+      "default": 1.0,
+      "description": "1 is normal, 2 is twice as quick.",
+      "group": "Movement",
+      "key": "appearance.speed",
+      "kind": {
+        "max": 2.0,
+        "min": 0.5,
+        "step": 0.25,
+        "type": "number",
+        "unit": "×"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "Speed",
+      "words": "animation motion fast slow"
+    },
+    {
+      "default": "horizontal",
+      "description": "Tabs across the top or in a list at the side.",
+      "group": "Tab bar",
+      "key": "tabs.layout",
+      "kind": {
+        "options": [
+          {
+            "label": "Across the top",
+            "value": "horizontal"
+          },
+          {
+            "label": "Down the side",
+            "value": "vertical"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "tabs",
+      "title": "Where tabs are",
+      "words": "vertical horizontal sidebar position"
+    },
+    {
+      "default": "end",
+      "description": "Where a new tab goes.",
+      "group": "Opening and closing",
+      "key": "tabs.newTab",
+      "kind": {
+        "options": [
+          {
+            "label": "After the last tab",
+            "value": "end"
+          },
+          {
+            "label": "Next to the current tab",
+            "value": "next"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "tabs",
+      "title": "New tabs open",
+      "words": ""
+    },
+    {
+      "default": "close",
+      "description": "What happens to a window without tabs.",
+      "group": "Opening and closing",
+      "key": "tabs.lastTab",
+      "kind": {
+        "options": [
+          {
+            "label": "Close the window",
+            "value": "close"
+          },
+          {
+            "label": "Open a new tab",
+            "value": "newTab"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "tabs",
+      "title": "When you close the last tab",
+      "words": ""
+    },
+    {
+      "default": "order",
+      "description": "The order Ctrl+Tab follows.",
+      "group": "Opening and closing",
+      "key": "tabs.ctrlTab",
+      "kind": {
+        "options": [
+          {
+            "label": "The next tab in order",
+            "value": "order"
+          },
+          {
+            "label": "The tab you used last",
+            "value": "recent"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "tabs",
+      "title": "Ctrl+Tab goes to",
+      "words": "switch recent mru"
+    },
+    {
+      "default": true,
+      "description": "A sleeping tab stops working in the background and continues where it was when you open it. Tabs that play sound, are in a call or download something stay awake.",
+      "group": "Memory",
+      "key": "tabs.sleep",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "tabs",
+      "title": "Let unused tabs sleep",
+      "words": "suspend freeze memory saver battery"
+    },
+    {
+      "default": 1.0,
+      "description": "How long a tab has to be unused.",
+      "group": "Memory",
+      "key": "tabs.sleepAfter",
+      "kind": {
+        "max": 240.0,
+        "min": 1.0,
+        "step": 1.0,
+        "type": "number",
+        "unit": "minutes"
+      },
+      "restart": false,
+      "section": "tabs",
+      "title": "Sleep after",
+      "words": ""
+    },
+    {
+      "default": "4",
+      "description": "An unloaded tab uses no memory and loads again when you open it. Pinned tabs and tabs with text you typed are never unloaded.",
+      "group": "Memory",
+      "key": "tabs.unload",
+      "kind": {
+        "options": [
+          {
+            "label": "Never",
+            "value": "never"
+          },
+          {
+            "label": "After 6 hours",
+            "value": "6"
+          },
+          {
+            "label": "After 4 hours",
+            "value": "4"
+          },
+          {
+            "label": "After 2 hours",
+            "value": "2"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "tabs",
+      "title": "Unload tabs",
+      "words": "discard memory saver ram"
+    },
+    {
+      "default": [],
+      "description": "Tabs on these sites never sleep and are never unloaded.",
+      "group": "Memory",
+      "key": "tabs.keep",
+      "kind": {
+        "placeholder": "example.com",
+        "type": "list"
+      },
+      "restart": false,
+      "section": "tabs",
+      "title": "Always keep these sites awake",
+      "words": "exception whitelist allow active"
+    },
+    {
+      "default": "google",
+      "description": "Used when you type words in the address bar.",
+      "group": "Search engine",
+      "key": "search.engine",
+      "kind": {
+        "type": "engine"
+      },
+      "restart": false,
+      "section": "search",
+      "title": "Search with",
+      "words": "google bing duckduckgo brave default"
+    },
+    {
+      "default": [],
+      "description": "Any site with a search page can be one. Type its keyword and then your words to search there.",
+      "group": "Search engine",
+      "key": "search.engines",
+      "kind": {
+        "type": "engines"
+      },
+      "restart": false,
+      "section": "search",
+      "title": "Your search engines",
+      "words": "add custom keyword shortcut site search"
+    },
+    {
+      "default": false,
+      "description": "Sends what you type in the address bar to your search engine. Never in a Ghost window.",
+      "group": "Address bar",
+      "key": "search.suggest",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "search",
+      "title": "Suggest searches while you type",
+      "words": "autocomplete predictions"
+    },
+    {
+      "default": true,
+      "description": "Fills in the rest of an address you have been to before.",
+      "group": "Address bar",
+      "key": "search.inline",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "search",
+      "title": "Complete addresses",
+      "words": "autocomplete url"
+    },
+    {
+      "default": "system",
+      "description": "Less movement replaces slides and zooms with short fades.",
+      "group": "Sight and motion",
+      "key": "accessibility.motion",
+      "kind": {
+        "options": [
+          {
+            "label": "Same as Windows",
+            "value": "system"
+          },
+          {
+            "label": "Less",
+            "value": "less"
+          },
+          {
+            "label": "All of it",
+            "value": "full"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "accessibility",
+      "title": "Movement",
+      "words": "reduced motion animation"
+    },
+    {
+      "default": "system",
+      "description": "More contrast makes borders and secondary text stand out.",
+      "group": "Sight and motion",
+      "key": "accessibility.contrast",
+      "kind": {
+        "options": [
+          {
+            "label": "Same as Windows",
+            "value": "system"
+          },
+          {
+            "label": "More contrast",
+            "value": "more"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "accessibility",
+      "title": "Contrast",
+      "words": "high contrast"
+    },
+    {
+      "default": false,
+      "description": "Draws a ring around the focused control, also after a click.",
+      "group": "Keyboard",
+      "key": "accessibility.focus",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "accessibility",
+      "title": "Always show what has the keyboard",
+      "words": "focus ring outline"
+    },
+    {
+      "default": {},
+      "description": "Every command with its shortcuts. Click one to change it.",
+      "group": "Shortcuts",
+      "key": "keyboard.shortcuts",
+      "kind": {
+        "type": "keys"
+      },
+      "restart": false,
+      "section": "keyboard",
+      "title": "Keyboard shortcuts",
+      "words": "keys hotkeys bindings"
+    }
+  ],
+  "values": {
+    "accessibility.contrast": "system",
+    "accessibility.focus": false,
+    "accessibility.motion": "system",
+    "accessibility.textSize": 100.0,
+    "accessibility.zoom": 100.0,
+    "appearance.accent": "#dddee3",
+    "appearance.clock": true,
+    "appearance.corners": 7.0,
+    "appearance.dayTheme": "glacier",
+    "appearance.followWindows": false,
+    "appearance.life": "full",
+    "appearance.material": "mica",
+    "appearance.newTab": "minimal",
+    "appearance.nightTheme": "obsidian",
+    "appearance.ownAccent": false,
+    "appearance.rows": "32",
+    "appearance.seeThrough": 35.0,
+    "appearance.speed": 1.0,
+    "appearance.theme": "obsidian",
+    "appearance.wallpaper": "metal",
+    "appearance.wallpaperOptions": [],
+    "appearance.widgets": [
+      "closed wide",
+      "spaces small"
+    ],
+    "downloads.ask": false,
+    "downloads.folder": "",
+    "downloads.notify": true,
+    "general.confirmClose": false,
+    "general.homeButton": false,
+    "general.homePage": "",
+    "keyboard.shortcuts": {},
+    "search.engine": "google",
+    "search.engines": [],
+    "search.inline": true,
+    "search.suggest": false,
+    "startup.checkDefault": true,
+    "startup.open": "continue",
+    "startup.pages": [],
+    "startup.signIn": false,
+    "tabs.ctrlTab": "order",
+    "tabs.duplicates": true,
+    "tabs.keep": [],
+    "tabs.lastTab": "close",
+    "tabs.layout": "horizontal",
+    "tabs.newTab": "end",
+    "tabs.previews": true,
+    "tabs.sleep": true,
+    "tabs.sleepAfter": 1.0,
+    "tabs.unload": "4"
+  }
+}
