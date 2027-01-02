@@ -11,6 +11,12 @@ serde.workspace = true
 serde_json.workspace = true
 ts-rs = { version = "12", default-features = false, features = ["serde-compat", "serde-json-impl"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
+# Addresses read the way Chromium reads them, IDN included. The two icu crates are already part of it.
+url = "2.5"
+idna = "1.1"
+icu_normalizer = "2"
+icu_properties = "2"
+sha2 = "0.11"
 
 [lints]
 workspace = true
