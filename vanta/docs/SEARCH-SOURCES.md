@@ -38,6 +38,10 @@ Several of the best free sources demand just that:
 | Open Food Facts | `AppName/Version (ContactEmail)` | taken for a bot |
 | crates.io | a name; a contact is "strongly" suggested | refused |
 
+- **Decided by the owner on 2 January 2027**: requests to the Wikimedia Foundation's sites, and to no others, carry a link to this repository's public page
+  as the contact: `open-search-client/1.0 (+https://github.com/K-I-X/Carbon-Browser)`, and for building the index `open-index-builder/1.0 (+…)` with the same link.
+  That covers Wikipedia, Wikidata, Wikimedia Commons, Wiktionary, Wikivoyage, Wikinews and `dumps.wikimedia.org`. No name or email address is sent. Transitous, Open Food
+  Facts, crates.io, Nominatim and everybody else who asks for a contact stay off: nobody has agreed to those.
 - **The simple way**: one neutral web page or mailbox of the owner that doesn't name VANTA. It becomes a single setting; an empty one keeps these sources off.
 - **Another honest way, for Wikipedia only**: the results page asks by itself, in JavaScript, as any web page may. The policy says that programs in a
   browser send the browser's agent and that this "is not a violation of policy"; they get 200 requests a minute. It would have to be checked that the
