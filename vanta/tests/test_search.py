@@ -173,6 +173,15 @@ def test_the_search_page_has_only_its_own_commands(v):
     check(v.page(f"({ASK})('search', {{ cmd: 'suggest', text: '2+3', kind: 'web' }})", opened), "no answer")
 
 
+def test_searching_in_a_tab_that_a_page_opened(v):
+    """The engine forgets filters of requests that are older than such a tab, and then nobody would answer for the search page."""
+    prepare(v)
+    go(v, "/opens")
+    v.click_page("#tab")
+    until("a tab opens", lambda: len(v.tabs()) == 2 and v.tab()["title"] == "Opened")
+    type_words(v, "otters")
+
+
 def test_a_website_cant_get_to_search(v):
     evil = "vanta://search/?q=evil"
     site.pages["/attack"] = f"""<title>Attack</title>{STYLE}<p><a id=plain href="{evil}">1</a><a id=blank target=_blank href="{evil}">2</a>

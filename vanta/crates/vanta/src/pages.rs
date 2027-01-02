@@ -181,9 +181,21 @@ pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: 
         view.core.AddScriptToExecuteOnDocumentCreated(script.ptr(), &done)
     })?;
     view.devtools("Security.enable", json!({})).await?;
-    match by {
-        Some(new) => unsafe { new.args.SetNewWindow(&view.core)? },
-        None => page.go(address)?,
+    if let Some(new) = &by {
+        unsafe { new.args.SetNewWindow(&view.core)? };
+    }
+    // Filters of requests come after that: one from before may never be asked. This one is for what documents and their own
+    // workers ask VANTA for; the map has one.
+    unsafe {
+        view.core.AddWebResourceRequestedFilterWithRequestSourceKinds(
+            windows::core::w!("vanta:*"),
+            COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+            COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_DOCUMENT,
+        )?;
+    }
+    // The engine goes on with the page of another one when `by` is dropped.
+    if by.is_none() {
+        page.go(address)?;
     }
     Ok(page)
 }
@@ -549,14 +561,6 @@ fn listen(page: &Rc<Page>) -> Result<()> {
             unsafe { args.SetCancel(true)? };
         }
     });
-    // What documents and their own workers ask for. The map has one.
-    unsafe {
-        core.AddWebResourceRequestedFilterWithRequestSourceKinds(
-            windows::core::w!("vanta:*"),
-            COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
-            COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_DOCUMENT,
-        )?;
-    }
     let me = here();
     on!(events, core, add_WebResourceRequested, remove_WebResourceRequested, WebResourceRequestedEventHandler, |args| {
         let Some(args) = args else { return Ok(()) };
@@ -767,31 +771,10 @@ fn listen(page: &Rc<Page>) -> Result<()> {
         }
         page.hear(0, &message);
     });
-    // shortcut: frames inside frames don't report, add them when a site that matters types or calls in one
     let me = here();
     on!(events, core, add_FrameCreated, remove_FrameCreated, FrameCreatedEventHandler, |args| {
         let Some(args) = args else { return Ok(()) };
-        let frame: ICoreWebView2Frame5 = unsafe { args.Frame()?.cast()? };
-        let mut id = 0;
-        unsafe { frame.FrameId(&mut id)? };
-        let (hears, leaves, mut token) = (me.clone(), me.clone(), 0);
-        unsafe {
-            // These go with the frame, which goes with its page.
-            let heard = webview2_com::FrameWebMessageReceivedEventHandler::create(Box::new(move |_, args| {
-                if let (Some(args), Some(page)) = (args, hears.upgrade()) {
-                    page.hear(id, &text(|t| args.WebMessageAsJson(t)));
-                }
-                Ok(())
-            }));
-            frame.add_WebMessageReceived(&heard, &mut token)?;
-            let gone = webview2_com::FrameDestroyedEventHandler::create(Box::new(move |_, _| {
-                if let Some(page) = leaves.upgrade() {
-                    page.said.borrow_mut().remove(&id);
-                }
-                Ok(())
-            }));
-            frame.add_Destroyed(&gone, &mut token)?;
-        }
+        follow_frame(&me, &unsafe { args.Frame()? })?;
     });
     // The engine's own word on whether the connection is safe, mixed content and bad certificates included.
     let security = unsafe { core.GetDevToolsProtocolEventReceiver(windows::core::w!("Security.visibleSecurityStateChanged"))? };
@@ -811,6 +794,43 @@ fn listen(page: &Rc<Page>) -> Result<()> {
     let handle = page.clone();
     let page = Rc::downgrade(&handle);
     input::follow(&handle.view, Target::Page(tab), move || page.upgrade()?.window())
+}
+
+/// Hears what a frame says, and the frames in it. The listeners go with the frame, which goes with its page.
+fn follow_frame(page: &Weak<Page>, frame: &ICoreWebView2Frame) -> Result<()> {
+    let frame: ICoreWebView2Frame5 = frame.cast()?;
+    let (mut id, mut token) = (0, 0);
+    let (hears, leaves, inside) = (page.clone(), page.clone(), page.clone());
+    unsafe {
+        frame.FrameId(&mut id)?;
+        let heard = webview2_com::FrameWebMessageReceivedEventHandler::create(Box::new(move |_, args| {
+            if let (Some(args), Some(page)) = (args, hears.upgrade()) {
+                page.hear(id, &text(|t| args.WebMessageAsJson(t)));
+            }
+            Ok(())
+        }));
+        frame.add_WebMessageReceived(&heard, &mut token)?;
+        let gone = webview2_com::FrameDestroyedEventHandler::create(Box::new(move |_, _| {
+            if let Some(page) = leaves.upgrade() {
+                page.said.borrow_mut().remove(&id);
+            }
+            Ok(())
+        }));
+        frame.add_Destroyed(&gone, &mut token)?;
+        // An engine from before 2025 doesn't tell of them.
+        if let Ok(frame) = frame.cast::<ICoreWebView2Frame7>() {
+            let more = webview2_com::FrameChildFrameCreatedEventHandler::create(Box::new(move |_, args| {
+                if let Some(args) = args
+                    && let Err(error) = follow_frame(&inside, &args.Frame()?)
+                {
+                    log::error("following a frame in a frame", &error);
+                }
+                Ok(())
+            }));
+            frame.add_FrameCreated(&more, &mut token)?;
+        }
+    }
+    Ok(())
 }
 
 fn security_of(url: &str, state: &str) -> Security {

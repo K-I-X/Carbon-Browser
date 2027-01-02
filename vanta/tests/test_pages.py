@@ -459,6 +459,26 @@ def test_pages_that_hold_on_to_each_other_stay(v):
     until("alone it is unloaded", lambda: v.tab(opener)["life"] == "unloaded")
 
 
+def test_words_in_a_frame_in_a_frame_keep_a_page(v):
+    """A card number is typed into the frame of a bank inside the frame of a shop's helper."""
+    full = "style='position:fixed;inset:0;width:100%;height:100%;border:0'"
+    site.pages["/deepest"] = f"<input id=field {full}>"
+    site.pages["/deeper"] = f"<iframe src='/deepest' {full}></iframe>"
+    site.pages["/shop"] = f"<title>Shop</title>{STYLE}<iframe id=pay src='/deeper' width=400 height=120></iframe>"
+    tab = go(v, "/shop")
+    v.click_page("#pay")
+    write("4111")
+    until("it is typed", lambda: v.page("pay.contentDocument.querySelector('iframe').contentDocument.getElementById('field').value") == "4111")
+    time.sleep(1)
+    v.call("tabs", cmd="open", url=None, background=False, place=None)
+    until("it is off the screen", lambda: v.page("document.visibilityState", tab) == "hidden")
+    v.ask("rest", minutes=300)
+    until("it sleeps", lambda: v.tab(tab)["life"] == "asleep")
+    v.ask("rest", minutes=300)
+    time.sleep(0.5)
+    check(v.tab(tab)["life"], "asleep")
+
+
 def test_finding_words(v):
     site.pages["/words"] = f"<title>Words</title>{STYLE}<p>An otter and an OTTER.</p><div style='height:3000px'></div><p id=last>The otters are far below.</p>"
     tab = go(v, "/words")
