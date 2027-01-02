@@ -54,6 +54,19 @@ kind of message is a line in `Heard` and a case in its test. To ask once: `page.
 the page itself, and the back button. Its requests go to `areas/search.rs` and nowhere else. Every other `vanta://` address is drawn by the
 interface and has no web view (`address::is_drawn`).
 
+- `search.rs` runs it. `Desk` is what searching needs to know about the person: one for ordinary windows, and one for Ghost windows
+  that lives in memory until the last of them closes. The engine opens the index with the first search, never at the start, and works
+  on threads of its own.
+- `Live` is the search a page shows. `first_frame` puts the results into the page when they come within 300 ms, the rest arrives as
+  `search.results`, and the search ends with its page. Going back asks nobody: the page has its results in its history entry.
+- The index is looked for at `Search\vanta-index.db` in VANTA's folder, with the map beside it (`INDEX`). **Nothing brings it there yet.**
+  Without it the sources that are switched on are asked, and the page says so.
+- What was decided about sites, lenses and shortcuts is in the table `search`, everything else is a setting `search.…`. A key for a service
+  is sealed by Windows (`sealed.rs`); a setting only says whose key there is.
+- `!` shortcuts are turned into their address where a tab gets one (`App::tabs`), in the suggestions, and when the results page sends its
+  own field. Text that begins with `?` is never one.
+- Tests: `v.ask("search", index=…, documents=[…], site="127.0.0.1:…")` makes a small index and puts a local site in place of every source.
+
 ## Test it on Windows
 
     python tests/run.py VANTA.exe [part of a test's name]      # Windows, Python with pillow and uiautomation

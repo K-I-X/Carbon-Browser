@@ -85,10 +85,10 @@ impl Engines {
     }
 
     /// Who may be asked for suggestions while this is typed, and the words. `None` when the person didn't allow it, or the text
-    /// looks like an address, a path or a password-like secret that is nobody's business.
+    /// looks like an address, a path, a sum for VANTA itself, or a password-like secret that is nobody's business.
     pub fn may_suggest<'a>(&self, text: &'a str) -> Option<(&Engine, &'a str)> {
         let (engine, words) = self.pick(text);
-        let private = words.contains("://") || words.contains('@') || words.contains('\\') || words.len() > 200;
+        let private = words.starts_with('=') || words.contains("://") || words.contains('@') || words.contains('\\') || words.len() > 200;
         (self.suggest && !words.is_empty() && !private).then_some((engine, words))
     }
 
@@ -209,7 +209,7 @@ mod tests {
         let e = Engines::from(&s);
         let url = e.suggest_url("rust & co").unwrap();
         assert!(url.ends_with("q=rust%20%26%20co"), "{url}");
-        for text in ["", "https://bank.example/?token=1", "me@example.com", "C:\\me\\taxes", "!s secret"] {
+        for text in ["=1900/12", "", "https://bank.example/?token=1", "me@example.com", "C:\\me\\taxes", "!s secret"] {
             assert_eq!(e.suggest_url(text), None, "{text}");
         }
     }
