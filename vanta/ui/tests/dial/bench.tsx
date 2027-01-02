@@ -6,6 +6,7 @@ import { call, connect } from "../../src/bridge";
 import { HOUR, SLICE, dayStart, type Planned, type Slice } from "../../src/dial/day";
 import { DayDial } from "../../src/dial/DayDial";
 import { DialTime } from "../../src/dial/DialTime";
+import type { Moment } from "../../src/dial/Moments";
 import type { Second } from "../../src/dial/ring";
 import { AssistantDial, FocusDial, Swatch } from "../../src/dial/Ring";
 import { LoadingScale, MemoryScale, type Stage } from "../../src/dial/Scale";
@@ -38,10 +39,15 @@ function Day() {
   const now = Date.now(), slices = week(now);
   const planned: Planned[] = [{ at: Math.ceil(now / HOUR) * HOUR + 2 * HOUR, minutes: 60, title: "Observing call" }, { at: Math.ceil(now / HOUR) * HOUR + 3.5 * HOUR, minutes: 30, title: "Questions for the lens shop, and the long list of things to ask" }];
   const empty = wants.has("empty");
+  const tab = (id: string, title: string) => ({ id, url: "https://example.com", title, name: null, icon: null });
+  const moments: Moment[] = ["one", "two", "three"].map((_, i) => ({
+    at: dayStart(now) + (i ? 10 * HOUR + 52 * 60_000 - (i - 1) * 130 * 60_000 : -3 * HOUR), splits: i === 1 ? [{ id: "s", tabs: ["a", "b", "c"], shape: "mainLeft" as const, at: [0.6, 0.5] }] : [],
+    tabs: [tab("a", "Drizzle: joining dithered frames"), tab("b", "משאבים לצילום אסטרונומי"), tab("c", "Invoice 0412"), ...Array.from({ length: i * 7 }, (_, n) => tab(`t${n}`, TITLES[n % TITLES.length]!))],
+  })).sort((a, b) => a.at - b.at);
   return (
     <main style="position:absolute;inset:0;background:var(--page)">
       <Wallpaper id={wants.get("w") ?? "metal"} />
-      <DayDial {...(empty ? {} : { slices, planned })} onSlice={(s) => (said.value = `opened ${s.title}`)} onPlanned={(p) => (said.value = `opened ${p.title}`)} onTurn={(t) => (said.value = `turned ${new Date(t).toISOString()}`)} {...(low.value && { top: 137, radius: 1900, band: 50, depth: 330, pointer: 50 })} />
+      <DayDial {...(empty ? {} : { slices, planned })} {...(wants.has("moments") && { moments, onRestore: (m: Moment) => (said.value = `restored ${new Date(m.at).toISOString()}`), onForget: () => (said.value = "deleted") })} onSlice={(s) => (said.value = `opened ${s.title}`)} onPlanned={(p) => (said.value = `opened ${p.title}`)} onTurn={(t) => (said.value = `turned ${new Date(t).toISOString()}`)} {...(low.value && { top: 137, radius: 1900, band: 50, depth: 330, pointer: 50 })} />
       <div style="position:absolute;left:50%;top:88px;translate:-50% 0;pointer-events:none"><DialTime /></div>
       <button id="low" style="position:absolute;right:20px;bottom:20px" onClick={() => (low.value = !low.value)}>Other layout</button>
       <output id="said" hidden>{said}</output>

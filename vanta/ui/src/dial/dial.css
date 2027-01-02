@@ -25,6 +25,16 @@
 .day-name[data-hide] { opacity: 0; }
 .day-name > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .day-name b { font: var(--base); color: var(--ink); }
+.moment { width: 300px; max-width: 100%; }
+.moment p { margin: 2px 0 0; font: var(--second); color: var(--ink2); }
+.moment ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.moment li, .moment-split > div > span { display: flex; align-items: center; gap: 8px; min-height: 26px; min-width: 0; }
+.moment li > :first-child, .moment-split span > :first-child { flex: none; }
+/* The window as it was divided. */
+.moment-split { position: relative; height: 132px; margin: 10px -2px 0; }
+.moment-split > div { position: absolute; padding: 2px; }
+.moment-split > div > span { height: 100%; justify-content: center; padding: 0 10px; border-radius: var(--r-key); background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); font: var(--second); }
+.moment footer { display: flex; gap: 6px; margin: 14px 0 8px; }
 .dial-time { text-align: center; }
 .dial-time > time { display: inline-block; font: var(--figures, var(--readout-big)); font-variant-numeric: tabular-nums; }
 .dial-time > time > span { display: inline-block; }

@@ -2,20 +2,27 @@
 // time, and the hand, the wheel and the keyboard turn it to other times. Without history it is only a clock: it can still be
 // turned for the pleasure of it, but there is nothing to read, so it takes no focus. Lies on a <Wallpaper>.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { lamp, onLamp, run, useAttached } from "../motion";
+import { openLayer, type Layer } from "../controls";
 import { theme } from "../look/look";
 import { isDark } from "../look/theme";
+import { lamp, onLamp, run, useAttached } from "../motion";
 import { onWallpaper } from "../wallpaper";
 import { forced, useCanvas } from "./canvas";
 import { angle, browsed, dayStart, daysAway, HOUR, type Planned, SLICE, type Slice, sliceAt, spell, step, ticks, timeAt } from "./day";
 import { dialTime } from "./DialTime";
 import { Mark, SHAPE } from "./Mark";
+import { inWords, type Moment, MomentCard } from "./Moments";
 import { arriving, type Place, Turn } from "./turn";
 import "./dial.css";
 
-interface Props<S extends Slice, P extends Planned> extends Partial<Place> {
+interface Props<S extends Slice, P extends Planned, M extends Moment> extends Partial<Place> {
   slices?: readonly S[];
   planned?: readonly P[];
+  /** What was open at earlier times. Only when the person has switched that on, and only real ones. */
+  moments?: readonly M[];
+  /** Into a new Space; what is open now stays. Without one of these its key isn't drawn. */
+  onRestore?(moment: M): void;
+  onForget?(moment: M): void;
   /** How far back there is anything to turn to. Without it, as far as `slices` goes. */
   since?: number;
   /** Called with the time under the pointer when another day comes up and when the dial has come to rest, to fetch that day. */
@@ -36,11 +43,11 @@ const REACH = 150;
 const radiusFor = (width: number) => (width > 2900 ? 3000 : width > 2000 ? 1900 : 1180);
 const bell = (x: number, wide: number) => Math.exp(-((x / wide) ** 2));
 
-export function DayDial<S extends Slice, P extends Planned>(props: Props<S, P>) {
-  const { slices = [], planned = [], onTurn, onSlice, onPlanned, top = 276, band = 54, depth = 640, pointer = 60, stay = false } = props;
+export function DayDial<S extends Slice, P extends Planned, M extends Moment>(props: Props<S, P, M>) {
+  const { slices = [], planned = [], moments = [], onTurn, onSlice, onPlanned, onRestore, onForget, top = 276, band = 54, depth = 640, pointer = 60, stay = false } = props;
   const root = useRef<HTMLDivElement>(null), names = useRef<HTMLDivElement>(null), dial = useRef<Turn>(null);
   const [[width, height], resize] = useState([0, 0]);
-  const [chosen, choose] = useState<S | P | null>(null);
+  const [chosen, choose] = useState<S | P | M | null>(null);
   const [holding, hold] = useState(false);
   /** To the minute, for the words: what the pointer shows, and where the dial is going. */
   const [time, tell] = useState(() => Math.floor(Date.now() / 60_000) * 60_000);
@@ -49,10 +56,11 @@ export function DayDial<S extends Slice, P extends Planned>(props: Props<S, P>) 
   /** From the film it comes from further down, and its drawing has to reach there. */
   const from = useRef(arriving.from?.top ?? 0).current;
   const now = Date.now();
-  const since = Math.min(now, props.since ?? slices[0]?.at ?? now), last = planned.reduce((end, p) => Math.max(end, p.at), now);
-  const alive = since < now - HOUR || slices.length > 0 || planned.length > 0;
-  const entries = [...slices.filter((s) => s.minutes > 0), ...planned] as (S | P)[];
-  const isPlanned = (entry: S | P): entry is P => (planned as readonly (S | P)[]).includes(entry);
+  const since = Math.min(now, props.since ?? slices[0]?.at ?? now, moments[0]?.at ?? now), last = planned.reduce((end, p) => Math.max(end, p.at), now);
+  const alive = since < now - HOUR || slices.length > 0 || planned.length > 0 || moments.length > 0;
+  const entries = [...slices.filter((s) => s.minutes > 0), ...planned, ...moments] as (S | P | M)[];
+  const isPlanned = (entry: S | P | M): entry is P => (planned as readonly (S | P | M)[]).includes(entry);
+  const isMoment = (entry: S | P | M): entry is M => "tabs" in entry;
 
   const at = (moment: number, r: number, middle = dial.current!.middle) => {
     const { cx, cy } = dial.current!.where, a = angle(moment, middle);
@@ -119,7 +127,7 @@ export function DayDial<S extends Slice, P extends Planned>(props: Props<S, P>) 
     stroke(mark, 0.72, 1.6, () => {
       for (const s of slices) if (s.minutes > 0 && s !== chosen && Math.abs(angle(s.at, middle)) < half) bar(s);
     });
-    if (chosen && !isPlanned(chosen)) stroke(mark, 1, 3, () => bar(chosen as S));
+    if (chosen && !isPlanned(chosen) && !isMoment(chosen)) stroke(mark, 1, 3, () => bar(chosen as S));
     for (const p of planned) {
       const a = angle(p.at, middle), b = angle(p.at + p.minutes * 60_000, middle);
       if (b < -half || a > half) continue;
@@ -127,9 +135,21 @@ export function DayDial<S extends Slice, P extends Planned>(props: Props<S, P>) 
       const [x, y] = at(p.at, radius + 7, middle);
       stroke(plan, 1, 1, () => (g.moveTo(Math.round(x) + 0.5, y), g.lineTo(Math.round(x) + 0.5, y - 34)));
     }
+    // A moment is a stone set into the rim.
+    for (const m of moments) {
+      if (Math.abs(angle(m.at, middle)) > half) continue;
+      const [x, y] = at(m.at, radius, middle), size = m === chosen ? 5 : 3.5;
+      g.globalAlpha = 1;
+      for (const [r, colour] of [[size + 2.5, token("--bg")], [size, token("--point")]] as const) {
+        g.fillStyle = colour;
+        g.beginPath();
+        g.arc(x, y, r, 0, 2 * Math.PI);
+        g.fill();
+      }
+    }
     // Turned away, now has a mark of its own.
     if (Math.abs(turn.shown - now) > 60_000) stroke(token("--point"), 1, 2, () => line(angle(now, middle), radius + 9, radius - 24));
-  }, [width, height, slices, planned, chosen]);
+  }, [width, height, slices, planned, moments, chosen]);
 
   // The same engraving once more, only where the lamp is: brighter the nearer it is.
   const shine = useCanvas((g, _w, _h, token) => {
@@ -194,7 +214,7 @@ export function DayDial<S extends Slice, P extends Planned>(props: Props<S, P>) 
     if (dayStart(turn.middle) !== day.current) onTurn?.(((day.current = dayStart(turn.middle)), turn.middle));
     return false;
   };
-  const under = (moment: number) => planned.find((p) => moment >= p.at - SLICE && moment <= p.at + Math.max(5, p.minutes) * 60_000) ?? sliceAt(slices, moment);
+  const under = (moment: number) => moments.find((m) => Math.abs(m.at - moment) < 1.5 * 60_000) ?? planned.find((p) => moment >= p.at - SLICE && moment <= p.at + Math.max(5, p.minutes) * 60_000) ?? sliceAt(slices, moment);
   /** The mouse or the keyboard has chosen something; until it leaves, the dial doesn't choose. */
   const pointed = useRef(false);
 
@@ -214,10 +234,12 @@ export function DayDial<S extends Slice, P extends Planned>(props: Props<S, P>) 
   useLayoutEffect(() => {
     const turn = dial.current!;
     turn.go({ top, radius, band, depth, pointer });
-    if (width) turn.fit(width);
+    turn.fit(width);
   }, [width, top, radius, band, depth, pointer]);
   useLayoutEffect(() => void Object.assign(dial.current!, alive ? { since, until: last } : { since: now - 24 * HOUR, until: now + 12 * HOUR }));
-  useLayoutEffect(() => void (dial.current!.width && run(() => latest.current.picture(), "draw")), [slices, planned, chosen]);
+  useLayoutEffect(() => void (dial.current!.width && run(() => latest.current.picture(), "draw")), [slices, planned, moments, chosen]);
+  const card = useRef<Layer>(undefined);
+  useEffect(() => () => card.current?.close(), []);
   useEffect(() => {
     dial.current!.stay = stay;
     if (!stay) dial.current!.later(600);
@@ -250,8 +272,20 @@ export function DayDial<S extends Slice, P extends Planned>(props: Props<S, P>) 
     const spot = point(event);
     return spot?.scale ? under(spot.time) : null;
   };
-  const open = (entry: S | P | null) => entry && (isPlanned(entry) ? onPlanned?.(entry) : onSlice?.(entry as S));
-  const can = (entry: S | P | null) => !!entry && !!(isPlanned(entry) ? onPlanned : onSlice);
+  /** Turned to, and what was open then under the pointer. The dial waits there until the card has gone. */
+  const look = (moment: M) => {
+    const turn = dial.current!, { left, top: y } = root.current!.getBoundingClientRect(), when = `${date.format(moment.at)}, ${clock.format(moment.at)}`;
+    const ends = (act?: (moment: M) => void) => act && (() => (card.current?.close(), act(moment)));
+    turn.to(moment.at);
+    turn.stay = true;
+    card.current = openLayer({
+      kind: "popover", at: { x: left + width / 2, y: y + top + band }, align: "center", gap: 10,
+      closed: () => ((turn.stay = stay), choose(null), (pointed.current = false), turn.later(200)),
+      body: () => <div class="v-pop scroll" role="dialog" aria-label={`${when}. ${inWords(moment)}`}><MomentCard moment={moment} when={when} restore={ends(onRestore)} forget={ends(onForget)} /></div>,
+    });
+  };
+  const open = (entry: S | P | M | null) => entry && (isMoment(entry) ? look(entry) : isPlanned(entry) ? onPlanned?.(entry) : onSlice?.(entry as S));
+  const can = (entry: S | P | M | null) => !!entry && (isMoment(entry) || !!(isPlanned(entry) ? onPlanned : onSlice));
 
   const down = (event: PointerEvent) => {
     const spot = point(event), turn = dial.current!;
@@ -304,9 +338,10 @@ export function DayDial<S extends Slice, P extends Planned>(props: Props<S, P>) 
     if (!dial.current!.held) dial.current!.later(700);
   };
 
-  const about = (entry: S | P) => (isPlanned(entry) && entry.note) || `${dayStart(entry.at) === dayStart(now) ? "" : `${otherDay.format(entry.at)}, `}${clock.format(entry.at)}, ${spell(entry.minutes)}`;
+  const about = (entry: S | P | M) => (isPlanned(entry) && entry.note) || `${dayStart(entry.at) === dayStart(now) ? "" : `${otherDay.format(entry.at)}, `}${clock.format(entry.at)}${isMoment(entry) ? "" : `, ${spell(entry.minutes)}`}`;
+  const called = (entry: S | P | M) => (isMoment(entry) ? inWords(entry) : entry.title || "A page without a name");
   const reading = `${date.format(time)}, ${clock.format(time)}`;
-  const words = chosen ? `${chosen.title}. ${about(chosen)}` : slices.length ? `${reading}. ${spell(browsed(slices, time))} of browsing that day.` : `${reading}.`;
+  const words = chosen ? `${called(chosen)}. ${about(chosen)}` : slices.length ? `${reading}. ${spell(browsed(slices, time))} of browsing that day.` : `${reading}.`;
   const tall = Math.min(height, Math.max(top, from) + radius - Math.sqrt(Math.max(0, radius * radius - (width / 2) ** 2)) + band + 8);
   return (
     <div
@@ -341,7 +376,7 @@ export function DayDial<S extends Slice, P extends Planned>(props: Props<S, P>) 
       <div class="day-arm" style="opacity:0"><i class="day-bead" /></div>
       <div ref={names} aria-hidden="true">
         {[...planned].sort((a, b) => a.at - b.at).map((p) => <p class="day-name" key={p.at} data-at={p.at}><b dir="auto">{p.title}</b><span dir="auto">{about(p)}</span></p>)}
-        {chosen && !isPlanned(chosen) && <p class="day-name" key="tip" data-tip data-at={chosen.at + SLICE / 2}><b dir="auto">{chosen.title || "A page without a name"}</b><span dir="auto">{about(chosen)}</span></p>}
+        {chosen && !isPlanned(chosen) && <p class="day-name" key="tip" data-tip data-at={isMoment(chosen) ? chosen.at : chosen.at + SLICE / 2}><b dir="auto">{called(chosen)}</b><span dir="auto">{about(chosen)}</span></p>}
       </div>
     </div>
   );

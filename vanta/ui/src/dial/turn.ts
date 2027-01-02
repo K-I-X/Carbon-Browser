@@ -51,6 +51,7 @@ export class Turn {
   /** Out of sight: nothing moves by itself. */
   private quiet = false;
   private stops: () => void;
+  private told = dialPlace.peek();
 
   /** `changed`: something has to be drawn, `rested`: it has come to rest. */
   constructor(arm: HTMLElement, bead: HTMLElement, place: Place, changed: () => void, rested: () => void) {
@@ -125,9 +126,11 @@ export class Turn {
     clearTimeout(this.back);
     if (ms !== null && this.away) this.back = window.setTimeout(() => this.home(), ms);
   }
+  /** Nothing for a page that isn't on the screen. Coming back, it runs to now again. */
   fit(width: number) {
     const first = !this.width;
     this.width = width;
+    if (!width) return void this.runs.splice(0).forEach((run) => run.cancel());
     if (first) this.home();
     this.moved();
   }
@@ -142,7 +145,7 @@ export class Turn {
   private moved() {
     if (!this.width) return;
     const { top, radius, band, depth, pointer, cx } = this.where;
-    dialPlace.value = { x: cx, top, radius, band, depth };
+    dialPlace.value = this.told = { x: cx, top, radius, band, depth };
     Object.assign(this.arm.style, { top: `${top}px`, transformOrigin: `0 ${radius}px` });
     Object.assign(this.bead.style, { top: `${top + band}px`, transformOrigin: `0 ${radius - band}px` });
     this.hand.style.scale = String(pointer / 60);
@@ -213,7 +216,8 @@ export class Turn {
     this.stops();
     for (const timer of [this.minute, this.back, this.asleep]) clearTimeout(timer);
     for (const run of this.runs) run.cancel();
-    dialPlace.value = null;
+    // Another page's dial may have taken over.
+    if (dialPlace.peek() === this.told) dialPlace.value = null;
     seen = Date.now();
   }
 }

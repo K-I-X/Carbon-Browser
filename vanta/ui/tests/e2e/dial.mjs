@@ -119,6 +119,32 @@ await settle();
 assert.ok(Number(await dial.getAttribute("aria-valuenow")) >= Number(await dial.getAttribute("aria-valuemin")) - 1);
 await page.close();
 
+// A moment: pointed at it says how much was open; opened, the dial goes there and waits while one decides.
+const past = await open("moments");
+const day = past.getByRole("slider", { name: "Your day" }), told = () => past.evaluate(() => document.querySelector("#said").textContent);
+await past.clock.runFor(4000);
+await day.focus();
+for (let i = 0; i < 60 && !/tabs/.test(await day.getAttribute("aria-valuetext")); i++) await past.keyboard.press("ArrowLeft");
+assert.match(await day.getAttribute("aria-valuetext"), /^10 tabs, 3 side by side\. 10:52/);
+await past.keyboard.press("Enter");
+await past.clock.runFor(5000);
+const card = past.getByRole("dialog", { name: /10:52/ });
+assert.equal(await past.locator(".dial-time time").getAttribute("aria-label"), "10:52 AM", "it stays there");
+assert.equal(await card.locator(".moment-split > div").count(), 3);
+assert.equal(await past.evaluate(() => document.activeElement.textContent), "Open in a new Space");
+await past.keyboard.press("Escape");
+await past.clock.runFor(4000);
+assert.equal(await past.locator(".dial-time time").getAttribute("aria-label"), "2:30 PM");
+assert.equal(await past.evaluate(() => document.activeElement.role), "slider", "the keyboard comes back");
+assert.doesNotMatch(await told(), /restored|deleted/);
+for (let i = 0; i < 60 && !/tabs/.test(await day.getAttribute("aria-valuetext")); i++) await past.keyboard.press("ArrowLeft");
+await past.keyboard.press("Enter");
+await past.clock.runFor(300);
+await card.getByRole("button", { name: "Open in a new Space" }).click();
+assert.match(await told(), /^restored .*T/);
+await card.waitFor({ state: "detached" });
+await past.close();
+
 // With no history it is a clock: a picture with a name, no focus, nothing to turn.
 const empty = await open("empty");
 assert.match(await empty.getByRole("img", { name: /^Clock/ }).getAttribute("aria-label"), /2:30/);
