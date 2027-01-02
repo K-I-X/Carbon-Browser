@@ -66,9 +66,9 @@ const MOST = 8;
 const inSight = signal<ReadonlySet<string>>(new Set());
 const running = computed(() => new Set(!landed.value ? [] : tabs.value.tabs.filter((t) => inSight.value.has(t.id) && t.life === "awake" && !isOwnPage(t.url)).sort((a, b) => b.lastActive - a.lastActive).slice(0, MOST).map((t) => t.id)));
 
-const LEAST = 176, SPACE = 14;
+const LEAST = 176, SPACE = 14, SIDES = 36;
 export function Overview() {
-  const text = useSignal(""), lights = useSignal<Lights>("all"), width = useSignal(0), list = useRef<HTMLDivElement>(null), scroll = useRef<HTMLDivElement>(null), head = useRef<HTMLDivElement>(null), front = useRef(tabs.value.active);
+  const text = useSignal(""), lights = useSignal<Lights>("all"), width = useSignal(innerWidth - insets.peek()[0] - insets.peek()[2] - SIDES), list = useRef<HTMLDivElement>(null), scroll = useRef<HTMLDivElement>(null), head = useRef<HTMLDivElement>(null), front = useRef(tabs.value.active);
   const { value: state } = tabs, held = carrying.value;
   const rows: Row[] = [...pinsOf(state, state.space), ...rowsOf(state, state.space, "all").filter((r) => r.kind !== "folder")], grouped = rows.some((r) => r.path.length || r.tabs[0]!.pinned);
   const all = rows.flatMap((r) => r.tabs.map((tab) => ({ tab, row: r, run: tab.pinned ? "pins" : (r.path.at(-1)?.id ?? "") })));
@@ -94,16 +94,12 @@ export function Overview() {
   // Its page is where it was, and becomes a card.
   useLayoutEffect(() => {
     leaving = landed.value = false;
-    width.value = list.current!.clientWidth;
     head.current!.querySelector("input")!.focus({ preventScroll: true });
     const sized = new ResizeObserver(() => void (width.value = list.current?.clientWidth ?? 0));
     sized.observe(list.current!);
     return () => sized.disconnect();
   }, []);
-  const arrived = useRef(false);
   useLayoutEffect(() => {
-    if (arrived.current || !width.value) return;
-    arrived.current = true;
     const id = front.current, card = id ? cardOf(id) : null;
     card?.scrollIntoView({ block: "nearest" });
     const at = card && boxOf(card), view = innerHeight;
@@ -119,7 +115,7 @@ export function Overview() {
       if (box.top < view) pic.animate([{ opacity: 0, scale: "0.94" }, { opacity: 1, scale: "1" }], { duration: ms(200), delay: ms(50 + Math.min(150, far * 0.12)), easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
     }
     remeasure();
-  }, [width.value]);
+  }, []);
   useEffect(() => {
     const seen = new Set<string>(), watch = new IntersectionObserver((entries) => {
       for (const e of entries) e.intersectionRatio >= 0.99 ? seen.add((e.target as HTMLElement).dataset.tab!) : seen.delete((e.target as HTMLElement).dataset.tab!);

@@ -91,7 +91,7 @@ function List({ size }: { size: number }) {
   useLayoutEffect(() => plate.current?.show(all.current!.querySelector<HTMLElement>(".t-row[data-on]")));
   // The tab in front is always to be seen, without moving the list more than needed.
   useEffect(() => void (held || all.current!.querySelector(".t-row[data-on], .t-row[data-front]")?.scrollIntoView({ block: "nearest" })), [book.active, book.space]);
-  const stop = stopAt(rows.map((r) => r.tabs.map((t) => t.id))), at = spot.value;
+  const stop = stopAt(rows.map((r) => r.tabs.map((t) => t.id)));
   return (
     <div class="t-crowd">
       <div class="t-scroll scroll" ref={scroll} onScroll={remeasure}>
@@ -99,7 +99,7 @@ function List({ size }: { size: number }) {
           <Pins rows={text ? pins.filter((r) => fits(r, text)) : pins} size={size} grid={!narrow} />
           <div class="t-list" ref={ref} role="group">
             {draw(rows, "side", size, stop)}
-            {at && <div class="t-land" style={{ top: `${at.top}px`, height: `${at.height}px`, "--d": `${at.depth}`, "--c": act.colourOf(at.folder && act.folderOf(at.folder)?.color) }} />}
+            <Land />
           </div>
         </div>
         {text && !rows.length && !pins.some((r) => fits(r, text)) && <p class="t-none second">No tab is called that</p>}
@@ -108,6 +108,11 @@ function List({ size }: { size: number }) {
       <Spine list={all} />
     </div>
   );
+}
+/** Where the carried row would land. By itself, because it changes with every frame and the list doesn't. */
+function Land() {
+  const at = spot.value;
+  return at && <div class="t-land" style={{ top: `${at.top}px`, height: `${at.height}px`, "--d": `${at.depth}`, "--c": act.colourOf(at.folder && act.folderOf(at.folder)?.color) }} />;
 }
 function NewTab({ size }: { size: number }) {
   const now = line("tabs.new") || undefined;

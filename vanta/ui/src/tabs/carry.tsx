@@ -53,8 +53,7 @@ function look(list: HTMLElement) {
   });
   if (at < 0 && all.length > rows.length) (at = rows.length), (top = end);
   if (at < 0) return null;
-  const order = rowsOf(now(), now().space), free = rows.flatMap((r) => order.find((o) => o.id === r.id) ?? []);
-  const goal = carrying.peek()?.kind === "folder" ? landing(free, at, deep(list)) : landing(free, at, deep(list));
+  const order = new Map(rowsOf(now(), now().space).map((r) => [r.id, r])), goal = landing(rows.flatMap((r) => order.get(r.id) ?? []), at, deep(list));
   return { top: top + (at ? 1 : 0), height, depth: goal.depth, folder: goal.folder };
 }
 
@@ -100,7 +99,8 @@ export function carryWish(list: () => HTMLElement | null, axis: SortWish["axis"]
         const element = document.elementFromPoint(hand.x, hand.y);
         overPage.value = !!carrying.peek() && !!element?.closest(".w-stage, .w-pane, .t-over");
         const home = list();
-        spot.value = carrying.peek() && home && !pins && axis === "y" && document.documentElement.dataset.carrying !== "landing" ? look(home) : null;
+        const next = carrying.peek() && home && !pins && axis === "y" && document.documentElement.dataset.carrying !== "landing" ? look(home) : null;
+        if (JSON.stringify(next) !== JSON.stringify(spot.peek())) spot.value = next;
         return carrying.peek() !== null;
       });
     },

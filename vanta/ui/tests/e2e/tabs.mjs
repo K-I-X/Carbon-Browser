@@ -85,11 +85,11 @@ const folder = (state, name) => state.folders.find((f) => f.name === name);
   await page.waitForTimeout(500);
   const wide = await page.locator(".t-strip .t-list .t-row").nth(2).boundingBox();
   await page.mouse.move(wide.x + 20, 18);
-  const sizes = await page.locator(".t-strip .t-list .t-row").evaluateAll((all) => all.map((r) => r.offsetWidth));
+  const widths = () => page.locator(".t-strip .t-list .t-row:not([data-leaving])").evaluateAll((all) => all.map((r) => r.offsetWidth)), sizes = await widths();
   await page.mouse.click(wide.x + 20, 18, { button: "middle" });
-  await page.waitForTimeout(500);
-  const after = await page.locator(".t-strip .t-list .t-row").evaluateAll((all) => all.map((r) => r.offsetWidth));
-  assert.equal(after.length, sizes.length - 1);
+  await until("closed", async () => (await widths()).length === sizes.length - 1);
+  await page.waitForTimeout(400);
+  const after = await widths();
   assert.equal(after[2], sizes[3], "the next one has come under the mouse, as wide as it was");
   await page.close();
 }
