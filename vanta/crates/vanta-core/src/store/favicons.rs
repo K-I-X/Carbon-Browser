@@ -5,7 +5,7 @@ use rusqlite::OptionalExtension;
 use sha2::{Digest, Sha256};
 
 /// More than any real icon. A page decides what it sends here, so there has to be an end.
-const LARGEST: usize = 256 * 1024;
+pub const LARGEST: usize = 256 * 1024;
 
 /// The name of an icon.
 pub fn hash(bytes: &[u8]) -> String {
