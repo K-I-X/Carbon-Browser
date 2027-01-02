@@ -72,6 +72,7 @@ def test_every_mouse_button(v):
     stopped = v.page("scrollY")
     time.sleep(0.3)
     check(v.page("scrollY"), stopped)
+    v.page("scrollTo(0, 0)")
     v.click(x, y, button="right")
     until("the right button", lambda: "contextmenu:2:" in v.page("seen"))
     time.sleep(0.5)
@@ -292,6 +293,8 @@ def test_sleep_and_unload(v):
     second = go(v, "/two")
     press("ctrl+t")
     until("a third tab", lambda: v.tab()["url"] == "vanta://newtab")
+    # The page one just left is still on for a moment, for its last picture, and then it can't sleep.
+    until("the other pages are off the screen", lambda: {v.page("document.visibilityState", t) for t in (first, second)} == {"hidden"})
     v.ask("rest", minutes=2)
     until("unused tabs sleep", lambda: v.tab(first)["life"] == v.tab(second)["life"] == "asleep")
     v.ask("rest", minutes=300)

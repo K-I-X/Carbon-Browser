@@ -2,7 +2,7 @@ use super::*;
 
 /// Read by the program when a page opens that has no zoom of its own.
 pub const ZOOM: Key<f64> = key("accessibility.zoom", 100.0);
-/// Read by the interface.
+/// Read by the program, which draws the interface larger.
 pub const TEXT_SIZE: Key<f64> = key("accessibility.textSize", 100.0);
 /// Read by the interface.
 pub const MOTION: Key<&str> = key("accessibility.motion", "system");

@@ -33,8 +33,7 @@ jobs:
           persist-credentials: false
       - name: The interface
         timeout-minutes: 5
-        # Without the type check, which doesn't say anything about the program.
-        run: npm ci --no-audit --no-fund && npx vite build
+        run: npm ci --no-audit --no-fund && npm run build
         working-directory: vanta/ui
       - uses: Swatinem/rust-cache@v2
         with:

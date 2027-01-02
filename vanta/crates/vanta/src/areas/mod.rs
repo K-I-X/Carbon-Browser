@@ -6,6 +6,8 @@ use std::rc::Rc;
 use vanta_core::api::Request;
 
 mod address;
+mod bookmarks;
+mod history;
 mod keys;
 mod settings;
 mod spaces;
@@ -23,6 +25,8 @@ pub async fn run(from: &Rc<Window>, request: Request) -> Result<Value> {
         "spaces" => spaces::run(from, read(args)?).await,
         "settings" => settings::run(from, read(args)?).await,
         "keys" => keys::run(from, read(args)?).await,
+        "history" => history::run(from, read(args)?).await,
+        "bookmarks" => bookmarks::run(from, read(args)?).await,
         "address" => address::run(from, read(args)?).await,
         other => bail!("There is no area called {other}"),
     }

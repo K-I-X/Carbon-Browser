@@ -10,6 +10,11 @@ impl App {
             self.book.borrow_mut().apply(cmd, &ask)
         };
         let done = done.map_err(anyhow::Error::msg)?;
+        match cmd {
+            TabsCmd::Navigate { tab, .. } => _ = self.arrivals.borrow_mut().insert(tab.clone(), true),
+            TabsCmd::Open { .. } => _ = self.arrivals.borrow_mut().insert(done.reply.as_str().unwrap_or_default().into(), false),
+            _ => {}
+        }
         self.apply(done.changes);
         Ok(done.reply)
     }
@@ -33,6 +38,7 @@ impl App {
         }
         for id in &changes.closed {
             self.pictures.borrow_mut().remove(id);
+            self.arrivals.borrow_mut().remove(id);
             self.drop_page(id);
         }
         for (tab, step) in changes.pages {

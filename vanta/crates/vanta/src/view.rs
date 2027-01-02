@@ -93,6 +93,7 @@ pub struct View {
     pub events: Events,
     place: Cell<Edges>,
     shown: Cell<bool>,
+    scale: Cell<f64>,
     closed: Cell<bool>,
 }
 
@@ -128,6 +129,7 @@ impl View {
                 events: Events::default(),
                 place: Cell::default(),
                 shown: Cell::new(true),
+                scale: Cell::default(),
                 closed: Cell::default(),
             })
         }
@@ -171,7 +173,10 @@ impl View {
     }
 
     pub fn scale(&self, scale: f64) -> Result<()> {
-        Ok(unsafe { self.controller.SetRasterizationScale(scale) }?)
+        if self.scale.replace(scale) != scale {
+            unsafe { self.controller.SetRasterizationScale(scale)? };
+        }
+        Ok(())
     }
 
     /// A point in the window as the view counts it.

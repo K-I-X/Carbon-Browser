@@ -269,7 +269,8 @@ pub fn apply(cmd: &KeysCmd, settings: &mut Settings) -> Result<Change, String> {
     let mut own = settings.get(&keyboard::SHORTCUTS);
     let known = |id: &str| commands().find(|c| c.id == id).ok_or_else(|| format!("There is no command called “{id}”."));
     match cmd {
-        KeysCmd::List => return Ok(Change::default()),
+        // The program's own work.
+        KeysCmd::List | KeysCmd::Record { .. } | KeysCmd::Run { .. } => return Ok(Change::default()),
         KeysCmd::Reset { command: None } => own.clear(),
         KeysCmd::Reset { command: Some(id) } => _ = own.remove(known(id)?.id),
         KeysCmd::Set { command, keys, take } => {

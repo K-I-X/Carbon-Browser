@@ -19,6 +19,9 @@ pub enum WindowCmd {
     ToggleFullscreen,
     /// Puts the keyboard in the page that is showing (after Escape in the address bar, say).
     FocusPage,
+    /// The interface wears another theme. Windows' material and frame turn light or dark with it, and the next start
+    /// paints the window in `page` (`#rrggbb`, the theme's page colour) until the interface is there.
+    Dress { dark: bool, page: String },
 }
 
 /// Where everything is. The program places pages, routes the mouse and answers Windows' questions about the title bar

@@ -52,6 +52,9 @@ pub fn pressed(window: &Rc<Window>, from: &Target, args: &ICoreWebView2Accelerat
     if !matches!(kind, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN | COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN) {
         return Ok(false);
     }
+    if window.recording() && matches!(from, Target::Interface) {
+        return Ok(false);
+    }
     if kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN && key == VK_SPACE.0 as u32 {
         let window = window.clone();
         exec::spawn(window.scope, async move { window.system_menu() });
@@ -92,14 +95,23 @@ pub fn pressed(window: &Rc<Window>, from: &Target, args: &ICoreWebView2Accelerat
 }
 
 /// Does a command in this window. What only the interface can do is sent on to it.
-pub async fn run(window: &Rc<Window>, command: &str) -> Result<()> {
+async fn run(window: &Rc<Window>, command: &str) -> Result<()> {
+    if !act(window, command).await? {
+        window.focus_interface()?;
+        window.send("command", &command);
+    }
+    Ok(())
+}
+
+/// Does a command in this window. False when it is one of the interface's own.
+pub async fn act(window: &Rc<Window>, command: &str) -> Result<bool> {
     let id = window.id.as_str();
     let tab = app().active_tab(id);
     let tabs = |cmd: TabsCmd| app().tabs(id, &cmd).map(|_| ());
     let page = || app().active_page(window);
     if let Some(number) = command.strip_prefix("tabs.go").and_then(|n| n.parse::<usize>().ok()) {
         let there = app().book.borrow().listed(id).get(number - 1).map(|t| t.id.clone());
-        return there.map_or(Ok(()), |tab| tabs(TabsCmd::Activate { tab }));
+        return there.map_or(Ok(()), |tab| tabs(TabsCmd::Activate { tab })).map(|()| true);
     }
     match (command, tab) {
         ("tabs.new", _) => tabs(TabsCmd::Open { url: None, background: false, place: None })?,
@@ -172,12 +184,9 @@ pub async fn run(window: &Rc<Window>, command: &str) -> Result<()> {
                 unsafe { page.view.core.OpenDevToolsWindow()? };
             }
         }
-        _ => {
-            window.focus_interface()?;
-            window.send("command", &command);
-        }
+        _ => return Ok(false),
     }
-    Ok(())
+    Ok(true)
 }
 
 fn next_zoom(now: f64, way: i32) -> f64 {

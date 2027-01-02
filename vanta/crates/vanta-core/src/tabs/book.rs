@@ -1034,8 +1034,13 @@ impl Book {
 }
 
 /// What a tab is called until its page says.
-fn title(url: &str) -> String {
-    if url == NEW_TAB { "New tab".into() } else { show_text(url) }
+pub(super) fn title(url: &str) -> String {
+    if url == NEW_TAB {
+        return "New tab".into();
+    }
+    // `vanta://settings/tabs` is one of VANTA's own pages, and its first part is the page's name.
+    let mut name = url.strip_prefix("vanta://").and_then(|rest| rest.split(['/', '?', '#']).next()).unwrap_or_default().chars();
+    name.next().map_or_else(|| show_text(url), |first| first.to_uppercase().chain(name).collect())
 }
 
 pub(super) fn short(text: Option<&str>) -> Option<String> {

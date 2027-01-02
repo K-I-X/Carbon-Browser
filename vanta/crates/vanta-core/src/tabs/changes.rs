@@ -116,6 +116,7 @@ pub(super) fn kept(tab: &Tab) -> Tab {
         camera: false,
         microphone: false,
         trouble: None,
+        stage: None,
         ..tab.clone()
     }
 }

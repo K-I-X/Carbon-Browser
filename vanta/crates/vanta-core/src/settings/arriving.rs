@@ -6,24 +6,15 @@ pub const SETTINGS: &[&str] = &[
     "general.homeButton",
     "startup.signIn",
     "startup.checkDefault",
-    "appearance.material",
-    "tabs.previews",
     "tabs.duplicates",
     "downloads.folder",
     "downloads.ask",
     "downloads.notify",
     "accessibility.zoom",
-    "accessibility.textSize",
 ];
 
 /// The same for commands: `keys::COMMANDS` holds them all, with their shortcuts.
 pub const COMMANDS: &[&str] = &[
-    "tabs.search",
-    "tabs.overview",
-    "tabs.split",
-    "tabs.vertical",
-    "spaces.next",
-    "spaces.previous",
     "ai.open",
     "page.reader",
     "page.pictureInPicture",
@@ -35,5 +26,4 @@ pub const COMMANDS: &[&str] = &[
     "history.clear",
     "downloads.open",
     "pulse.open",
-    "menu.open",
 ];

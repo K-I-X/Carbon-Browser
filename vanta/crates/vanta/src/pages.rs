@@ -18,11 +18,13 @@ use std::{
     time::Duration,
 };
 use vanta_core::{
+    address,
     api::{
         Id,
-        tabs::{Life, Security, Trouble},
+        tabs::{Life, Security, Stage, Trouble},
     },
     route::Target,
+    store,
     tabs::{Facts, PageDo},
 };
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
@@ -42,6 +44,10 @@ pub struct Page {
     /// Somebody waits for the page to agree to being closed.
     leaving: RefCell<Option<Sender<()>>>,
     downloads: Cell<u32>,
+    /// The page that is coming is a new one, not one from before or the same again.
+    fresh: Cell<bool>,
+    /// The last address in the history, so one page isn't there twice.
+    visit: RefCell<String>,
     /// What the engine last said about the connection.
     connection: RefCell<String>,
     /// Its `https` was VANTA's guess, so `http` may be tried once.
@@ -108,6 +114,8 @@ pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: 
         said: RefCell::default(),
         leaving: RefCell::default(),
         downloads: Cell::default(),
+        fresh: Cell::default(),
+        visit: RefCell::default(),
         connection: RefCell::default(),
         guessed: Cell::default(),
         begun: Cell::new(by.is_some()),
@@ -115,7 +123,7 @@ pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: 
     });
     listen(&page)?;
     if let Some(at) = window::find(window) {
-        view.scale(at.scale())?;
+        view.scale(at.screen_scale())?;
     }
     view.show(false)?;
     if page.profile.private {
@@ -151,7 +159,6 @@ impl Page {
                 before.arrange()?;
             }
             unsafe { self.view.controller.SetParentWindow(window.handle)? };
-            self.view.scale(window.scale())?;
         }
         Ok(())
     }
@@ -243,6 +250,14 @@ impl Page {
         self.downloads.get() > 0
     }
 
+    /// It shows another address, which goes into the history once.
+    fn arrived(&self, url: &str, typed: bool) {
+        let key = address::page_key(url);
+        if self.visit.replace(key.clone()) != key {
+            app().visited(self, url.into(), typed);
+        }
+    }
+
     fn hear(&self, frame: u32, message: &str) {
         match serde_json::from_str(message) {
             Ok(Heard::Page(said)) => {
@@ -288,9 +303,12 @@ fn listen(page: &Rc<Page>) -> Result<()> {
     }
 
     let me = here();
-    on!(events, core, add_SourceChanged, remove_SourceChanged, SourceChangedEventHandler, |_| {
+    on!(events, core, add_SourceChanged, remove_SourceChanged, SourceChangedEventHandler, |args| {
         let page = still(&me)?;
         let url = page.view.source();
+        if args.is_some_and(|a| !flag(|f| unsafe { a.IsNewDocument(f) })) {
+            page.arrived(&url, false);
+        }
         if url != "about:blank" || page.begun.get() {
             page.begun.set(true);
             // The engine speaks about the connection before the address has changed.
@@ -303,6 +321,10 @@ fn listen(page: &Rc<Page>) -> Result<()> {
         let page = still(&me)?;
         let title = title_of(&text(|t| unsafe { page.view.core.DocumentTitle(t) }));
         if page.begun.get() && !title.is_empty() {
+            if !page.profile.private {
+                let (url, title) = (page.view.source(), title.clone());
+                app().keep("keeping a page's title", move |db| store::history::title(db, &url, &title));
+            }
             app().update(&page.tab, |t| t.title = title);
         }
     });
@@ -313,16 +335,37 @@ fn listen(page: &Rc<Page>) -> Result<()> {
         let forward = flag(|f| unsafe { page.view.core.CanGoForward(f) });
         app().update(&page.tab, |t| (t.can_back, t.can_forward) = (back, forward));
     });
+    let me = here();
+    on!(events, core, add_NavigationStarting, remove_NavigationStarting, NavigationStartingEventHandler, |args| {
+        let page = still(&me)?;
+        let mut kind = COREWEBVIEW2_NAVIGATION_KIND::default();
+        if let Some(args) = args {
+            unsafe { args.cast::<ICoreWebView2NavigationStartingEventArgs3>()?.NavigationKind(&mut kind)? };
+        }
+        page.fresh.set(kind == COREWEBVIEW2_NAVIGATION_KIND_NEW_DOCUMENT);
+        app().update(&page.tab, |t| (t.loading, t.stage, t.trouble) = (true, Some(Stage::Asked), None));
+    });
     let id = tab.clone();
-    on!(events, core, add_NavigationStarting, remove_NavigationStarting, NavigationStartingEventHandler, |_| {
-        app().update(&id, |t| (t.loading, t.trouble) = (true, None));
+    on!(events, core, add_DOMContentLoaded, remove_DOMContentLoaded, DOMContentLoadedEventHandler, |_| {
+        app().update(&id, |t| t.stage = Some(Stage::Readable));
     });
     let me = here();
-    on!(events, core, add_ContentLoading, remove_ContentLoading, ContentLoadingEventHandler, |_| {
+    on!(events, core, add_ContentLoading, remove_ContentLoading, ContentLoadingEventHandler, |args| {
+        let page = still(&me)?;
         // A new document: what the old one was doing is over.
-        still(&me)?.said.borrow_mut().clear();
+        page.said.borrow_mut().clear();
         app().first_page();
-        app().update(&still(&me)?.tab, |t| (t.camera, t.microphone, t.color) = (false, false, None));
+        app().update(&page.tab, |t| (t.stage, t.camera, t.microphone, t.color) = (Some(Stage::Answered), false, false, None));
+        if page.fresh.take() && !args.is_some_and(|a| flag(|f| unsafe { a.IsErrorPage(f) })) {
+            let sent = app().arrivals.borrow_mut().remove(&page.tab);
+            // The first page of a tab that nobody sent anywhere is the one it had the last time.
+            let restored = sent.is_none() && page.visit.borrow().is_empty();
+            if restored {
+                *page.visit.borrow_mut() = address::page_key(&page.view.source());
+            } else {
+                page.arrived(&page.view.source(), sent == Some(true));
+            }
+        }
     });
     let me = here();
     on!(events, core, add_NavigationCompleted, remove_NavigationCompleted, NavigationCompletedEventHandler, |args| {
@@ -352,7 +395,7 @@ fn listen(page: &Rc<Page>) -> Result<()> {
             });
             return Ok(());
         }
-        app().update(&page.tab, |t| t.loading = false);
+        app().update(&page.tab, |t| (t.loading, t.stage) = (false, Some(Stage::Complete)));
     });
     let me = here();
     on!(events, core, add_FaviconChanged, remove_FaviconChanged, FaviconChangedEventHandler, |_| {
@@ -505,6 +548,10 @@ async fn take_icon(page: &Rc<Page>) -> Result<()> {
     let stream: Option<IStream> = wait!(GetFaviconCompletedHandler, |done| core.GetFavicon(COREWEBVIEW2_FAVICON_IMAGE_FORMAT_PNG, &done))?;
     let bytes = stream.map(|s| read(&s)).transpose()?.unwrap_or_default();
     let icon = if bytes.is_empty() { None } else { Some(app().keep_icon(page, bytes)) };
+    if let Some(icon) = icon.clone().filter(|_| !page.profile.private) {
+        let url = page.view.source();
+        app().keep("keeping a page's icon", move |db| store::history::icon(db, &url, &icon));
+    }
     app().update(&page.tab, |t| t.icon = icon);
     Ok(())
 }

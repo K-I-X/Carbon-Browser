@@ -13,6 +13,11 @@ pub enum KeysCmd {
     Set { command: String, keys: Vec<String>, take: bool },
     /// Back to the default shortcuts, for one command or for all of them.
     Reset { command: Option<String> },
+    /// While on, every key goes to the interface only, so a shortcut can be recorded. It ends with `on: false`, when the
+    /// window loses the focus, and after 30 seconds.
+    Record { on: bool },
+    /// Does a command, as its shortcut would. Fails for those that only the interface can do.
+    Run { command: String },
 }
 
 /// Something a shortcut can do.

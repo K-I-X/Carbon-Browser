@@ -140,8 +140,8 @@ impl App {
         let place = size.map(|(w, h)| {
             let (scale, at) = (from.scale(), from.spot());
             // What a page asks for is the page; around it comes the window.
-            let (w, h) = (((w + 16.0) * scale) as i32, ((h + 90.0) * scale) as i32);
-            self.next_spot.set(Some(Spot { x: at.x + (at.w - w) / 2, y: at.y + (at.h - h) / 2, w, h, maximized: false }));
+            let (w, h) = ((w * from.screen_scale() + 16.0 * scale) as i32, (h * from.screen_scale() + 90.0 * scale) as i32);
+            self.next_spot.set(Some(Spot { x: at.x + (at.w - w) / 2, y: at.y + (at.h - h) / 2, w, h, maximized: false, ..at }));
             let space = self.book.borrow().tab(opener).map(|t| t.space.clone());
             let (id, changes) = self.book.borrow_mut().open_window(from.ghost, space.as_deref(), now());
             self.apply(changes);
@@ -161,7 +161,9 @@ impl App {
             let settings = self.settings.borrow();
             self.book.borrow_mut().open(&what, &Ask { window, now: now(), settings: &settings })
         };
-        self.apply(done.map_err(anyhow::Error::msg)?.changes);
+        let done = done.map_err(anyhow::Error::msg)?;
+        self.arrivals.borrow_mut().insert(done.reply.as_str().unwrap_or_default().into(), false);
+        self.apply(done.changes);
         Ok(())
     }
 
@@ -169,6 +171,7 @@ impl App {
         match done {
             Ok(mut done) => {
                 let tab = done.reply.as_str().unwrap_or_default().to_string();
+                self.arrivals.borrow_mut().insert(tab.clone(), false);
                 // Its page belongs to the page that opened it, so it isn't loaded here.
                 done.changes.pages.retain(|(id, step)| !(*id == tab && matches!(step, PageDo::Load(_))));
                 self.make_page(&tab, String::new(), Some(new));
@@ -185,14 +188,7 @@ impl App {
         let known = self.icons.borrow_mut().insert(hash.clone(), bytes.clone()).is_some();
         if !known && !page.profile.private {
             let (name, bytes) = (hash.clone(), bytes.to_vec());
-            self.store.run(
-                move |db| store::favicons::save(db, &name, &bytes),
-                |saved| {
-                    if let Err(error) = saved {
-                        log::line(&format!("keeping a site's icon: {error}"));
-                    }
-                },
-            );
+            self.keep("keeping a site's icon", move |db| store::favicons::save(db, &name, &bytes));
         }
         format!("/favicon/{hash}")
     }
@@ -221,6 +217,22 @@ impl App {
 
     pub fn picture(&self, tab: &str) -> Option<Rc<[u8]>> {
         self.pictures.borrow().get(tab).cloned()
+    }
+
+    /// The page shows another address. Ghost windows leave no trace, and a tab that was only loaded again is no visit.
+    pub fn visited(&self, page: &Page, url: String, typed: bool) {
+        if !page.profile.private {
+            self.keep("keeping a visit", move |db| store::history::record(db, &url, "", typed, now()).map(|_| ()));
+        }
+    }
+
+    /// Work on the database nobody waits for.
+    pub fn keep(&self, doing: &'static str, work: impl FnOnce(&mut store::Db) -> Result<(), store::Error> + Send + 'static) {
+        self.store.run(work, move |done| {
+            if let Err(error) = done {
+                log::line(&format!("{doing}: {error}"));
+            }
+        });
     }
 
     /// Work on the database, awaited here.

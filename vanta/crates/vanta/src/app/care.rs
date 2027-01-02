@@ -141,9 +141,10 @@ impl App {
             for window in window::all() {
                 window.destroy();
             }
-            // Its last files are written when its process ends; a second start would meet it half closed.
+            // A start right after this one is quicker when the engine has ended, but sometimes that takes seconds, and the
+            // engine writes its last files without VANTA too.
             if let Some(Ok(gone)) = gone {
-                _ = exec::within(Duration::from_secs(5), gone).await;
+                _ = exec::within(Duration::from_secs(1), gone).await;
             }
             self.store.close();
             unsafe { PostQuitMessage(0) };
@@ -157,15 +158,15 @@ impl App {
         }
         *self.keymap.borrow_mut() = Keymap::from(&self.settings.borrow());
         self.tell_all("settings.changed", &change.values);
-        let rows = change.rows;
-        self.store.run(
-            move |db| store::settings::save(db, &rows),
-            |saved| {
-                if let Err(error) = saved {
-                    log::line(&format!("saving a setting: {error}"));
+        if [settings::appearance::MATERIAL.name, settings::accessibility::TEXT_SIZE.name].iter().any(|key| change.values.contains_key(*key)) {
+            for window in window::all() {
+                if let Err(error) = window.follow_settings() {
+                    log::error("changing how the window looks", &error);
                 }
-            },
-        );
+            }
+        }
+        let rows = change.rows;
+        self.keep("saving a setting", move |db| store::settings::save(db, &rows));
     }
 
     #[cfg(feature = "qa")]

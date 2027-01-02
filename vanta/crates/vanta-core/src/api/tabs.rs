@@ -68,6 +68,24 @@ pub struct Tab {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub trouble: Option<Trouble>,
+    /// How far its page is. Missing until it loads for the first time.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub stage: Option<Stage>,
+}
+
+/// The four moments of loading a page, as the engine reports them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Stage {
+    /// The website was asked.
+    Asked,
+    /// Its answer arrives.
+    Answered,
+    /// The page can be read; pictures may still be missing.
+    Readable,
+    Complete,
 }
 
 /// The page broke. Reloading it clears this.

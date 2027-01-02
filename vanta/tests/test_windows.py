@@ -1,5 +1,8 @@
 """The window itself, tabs, and several windows."""
-import ctypes, time
+import ctypes, subprocess, time
+
+from PIL import ImageGrab
+
 from test_pages import go
 from site_pages import site
 from vanta import Failed, check, press, until, user
@@ -140,3 +143,86 @@ def test_a_screen_reader_finds_everything(v):
     for name in ("New tab", "Address", "Press", "Next page"):
         if not window.Control(searchDepth=30, Name=name).Exists(10):
             raise Failed(f"a screen reader finds no {name!r}")
+
+
+def test_recording_a_shortcut(v):
+    go(v, "/")
+    v.click_ui('[aria-label="Address"]')
+    v.ui("window.keys = []; addEventListener('keydown', e => { keys.push(e.key); e.preventDefault(); e.stopPropagation() }, true)")
+    v.call("keys", cmd="record", on=True)
+    press("ctrl+t")
+    until("the interface gets the key", lambda: "t" in v.ui("keys"))
+    time.sleep(0.5)
+    check(len(v.tabs()), 1)
+    v.call("keys", cmd="record", on=False)
+    press("ctrl+t")
+    until("and then it is a shortcut again", lambda: len(v.tabs()) == 2)
+    v.call("keys", cmd="run", command="tabs.new")
+    until("a command without its shortcut", lambda: len(v.tabs()) == 3)
+    try:
+        v.call("keys", cmd="run", command="command.open")
+        raise AssertionError("a command of the interface went in circles")
+    except Failed:
+        pass
+
+
+def test_the_interface_has_its_own_size(v):
+    go(v, "/")
+    usual, x = v.window()["scale"], v.page("devicePixelRatio")
+    v.call("settings", cmd="set", key="accessibility.textSize", value=150)
+    until("the interface is larger", lambda: v.ui("devicePixelRatio") == 1.5 * usual and v.window()["scale"] == 1.5 * usual)
+    until("the page fits", lambda: fits(v))
+    check(v.page("devicePixelRatio"), x)
+    v.click_page("#press")
+    until("clicks in the page still meet", lambda: v.page("press.textContent") == "Pressed")
+    v.shot("larger")
+    v.click_ui('[aria-label="New tab"]')
+    until("and in the interface", lambda: len(v.tabs()) == 2)
+    v.stop()
+    v.start()
+    until("it stays", lambda: v.window()["ready"] and v.ui("devicePixelRatio") == 1.5 * usual)
+
+
+def test_the_window_has_the_themes_colour_from_the_start(v):
+    until("it is ready", lambda: v.window()["ready"])
+    v.call("window", cmd="dress", dark=False, page="#2060a0")
+    time.sleep(1)
+    left, top, right, bottom = v.outside()
+    at = (left + right) // 2, (top + bottom) // 2
+    v.stop()
+    seen = []
+    v.process = subprocess.Popen([v.exe, "--profile", str(v.folder)], env=v.env)
+    end = time.time() + 15
+    while time.time() < end and (32, 96, 160) not in seen:
+        seen.append(ImageGrab.grab((at[0], at[1], at[0] + 1, at[1] + 1), all_screens=True).convert("RGB").getpixel((0, 0)))
+    v.connect()
+    v.shot("colour")
+    if (32, 96, 160) not in seen:
+        raise Failed(f"seen before the interface came: {list(dict.fromkeys(seen))}")
+
+
+def test_what_is_behind_the_interface(v):
+    until("it is ready", lambda: v.window()["state"]["backdrop"])
+    v.call("settings", cmd="set", key="appearance.material", value="none")
+    until("nothing", lambda: not v.window()["state"]["backdrop"])
+    v.call("settings", cmd="set", key="appearance.material", value="acrylic")
+    until("acrylic", lambda: v.window()["state"]["backdrop"])
+    dark, kind = ctypes.c_int(), ctypes.c_int()
+    for on in (False, True):
+        v.call("window", cmd="dress", dark=on, page="#ffffff")
+        ctypes.windll.dwmapi.DwmGetWindowAttribute(v.window()["handle"], 20, ctypes.byref(dark), 4)
+        check(bool(dark.value), on)
+    ctypes.windll.dwmapi.DwmGetWindowAttribute(v.window()["handle"], 38, ctypes.byref(kind), 4)
+    check(kind.value, 3)
+
+
+def test_the_icons_are_in_the_program(exe):
+    check(ctypes.windll.shell32.ExtractIconExW(str(exe), -1, None, None, 0), 3)
+
+
+def test_the_interface_may_paste(v):
+    go(v, "/")
+    subprocess.run("clip", input="otters", text=True, check=True)
+    v.click_ui('[aria-label="Address"]')
+    check(v.ui("navigator.clipboard.readText()"), "otters")
+    check(v.page("navigator.clipboard.readText().catch(e => e.name)"), "NotAllowedError")

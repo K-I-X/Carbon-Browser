@@ -1,5 +1,7 @@
 // Filled in by build.rs.
-1 ICON "@HERE@/vanta.ico"
+1 ICON "@BRAND@/vanta.ico"
+2 ICON "@BRAND@/page.ico"
+3 ICON "@BRAND@/pdf.ico"
 1 24 "@HERE@/vanta.manifest"
 1 VERSIONINFO
 FILEVERSION @NUMBERS@

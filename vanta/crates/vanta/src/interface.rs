@@ -118,6 +118,14 @@ pub async fn open(window: &Rc<Window>) -> Result<()> {
             unsafe { args.SetHandled(true)? };
         }
     });
+    on!(events, core, add_PermissionRequested, remove_PermissionRequested, PermissionRequestedEventHandler, |args| {
+        let Some(args) = args else { return Ok(()) };
+        let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
+        unsafe { args.PermissionKind(&mut kind)? };
+        // Paste in the menu of a text field. Nothing else is asked for.
+        let paste = kind == COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ && text(|t| unsafe { args.Uri(t) }).starts_with(ORIGIN);
+        unsafe { args.SetState(if paste { COREWEBVIEW2_PERMISSION_STATE_ALLOW } else { COREWEBVIEW2_PERMISSION_STATE_DENY })? };
+    });
     let handle = window.handle;
     on!(events, core, add_WebMessageReceived, remove_WebMessageReceived, WebMessageReceivedEventHandler, |args| {
         let (Some(args), Some(window)) = (args, window::find(handle)) else { return Ok(()) };

@@ -63,6 +63,8 @@ pub struct App {
     making: RefCell<HashMap<Id, (u64, Vec<PageDo>)>>,
     /// Sites' icons by their address in the interface. A Ghost window's are only here.
     icons: RefCell<HashMap<String, Rc<[u8]>>>,
+    /// Tabs that somebody sent to an address, and whether it was typed: their next page is a visit.
+    pub arrivals: RefCell<HashMap<Id, bool>>,
     /// The last picture of each tab's page.
     pictures: RefCell<HashMap<Id, Rc<[u8]>>>,
     /// The engine profile of the Ghost windows that are open.
@@ -174,6 +176,7 @@ fn run() -> Result<()> {
         pages: RefCell::default(),
         making: RefCell::default(),
         icons: RefCell::default(),
+        arrivals: RefCell::default(),
         pictures: RefCell::default(),
         ghost: RefCell::default(),
         ghost_data: RefCell::default(),

@@ -18,13 +18,17 @@ use std::{
     cell::{Cell, RefCell},
     rc::Rc,
     sync::Once,
+    time::{Duration, Instant},
 };
 use vanta_core::api::{
     Id, Rect,
     window::{LayoutReport, WindowState},
 };
 use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC;
-use vanta_core::route::Target;
+use vanta_core::{
+    route::Target,
+    settings::{accessibility, appearance},
+};
 use windows::Win32::{
     Foundation::*,
     Graphics::{Dwm::*, Gdi::*},
@@ -55,6 +59,23 @@ pub struct Spot {
     pub w: i32,
     pub h: i32,
     pub maximized: bool,
+    #[serde(default)]
+    pub look: Look,
+}
+
+/// What Windows needs to know of the theme the interface wears.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Look {
+    pub dark: bool,
+    /// The colour behind everything, as 0xRRGGBB.
+    pub page: u32,
+}
+
+impl Default for Look {
+    /// Obsidian, the theme VANTA comes with.
+    fn default() -> Self {
+        Self { dark: true, page: 0x09090b }
+    }
 }
 
 pub struct Window {
@@ -68,6 +89,13 @@ pub struct Window {
     pub interface: RefCell<Option<Rc<View>>>,
     /// Windows' menu for a window: move, size, close.
     menu: HMENU,
+    pub look: Cell<Look>,
+    /// The interface hasn't drawn anything yet, so the window is painted in the colour it will have.
+    bare: Cell<bool>,
+    /// How much larger than usual the interface is drawn, as the person chose it.
+    interface_size: Cell<f64>,
+    /// Since when keys are left to the interface, which records a shortcut.
+    recording: Cell<Option<Instant>>,
     /// The interface has asked for its `Boot`, so it can hear events.
     pub ready: Cell<bool>,
     pub layout: RefCell<LayoutReport>,
@@ -133,7 +161,8 @@ fn starting_place(spot: Option<Spot>) -> Spot {
         let (width, height) = (work.right - work.left, work.bottom - work.top);
         let mut spot = spot.unwrap_or_else(|| {
             let (w, h) = (pixels(1280.0, dpi).min(width * 9 / 10), pixels(820.0, dpi).min(height * 9 / 10));
-            Spot { x: work.left + (width - w) / 2, y: work.top + (height - h) / 2, w, h, maximized: false }
+            let look = all().first().map(|w| w.look.get()).unwrap_or_default();
+            Spot { x: work.left + (width - w) / 2, y: work.top + (height - h) / 2, w, h, maximized: false, look }
         });
         spot.w = spot.w.clamp(pixels(SMALLEST.0, dpi), width.max(pixels(SMALLEST.0, dpi)));
         spot.h = spot.h.clamp(pixels(SMALLEST.1, dpi), height.max(pixels(SMALLEST.1, dpi)));
@@ -192,6 +221,10 @@ impl Window {
                 scene: Scene::new(handle)?,
                 input: Input::default(),
                 interface: RefCell::default(),
+                look: Cell::new(spot.look),
+                bare: Cell::new(true),
+                interface_size: Cell::new(1.0),
+                recording: Cell::default(),
                 ready: Cell::default(),
                 layout: RefCell::default(),
                 showing: RefCell::default(),
@@ -203,7 +236,6 @@ impl Window {
                 last_state: RefCell::default(),
             });
             OPEN.with_borrow_mut(|o| o.push(window.clone()));
-            attribute(handle, DWMWA_USE_IMMERSIVE_DARK_MODE, windows::core::BOOL(1));
             window.dress();
             let target: windows::Win32::System::Ole::IDropTarget = DropTarget::new(handle).into();
             RegisterDragDrop(handle, &target).context("Nothing can be dropped on the window")?;
@@ -226,8 +258,42 @@ impl Window {
         unsafe { GetDpiForWindow(self.handle) }.max(96)
     }
 
+    /// How many pixels one of the interface's own is.
     pub fn scale(&self) -> f64 {
+        self.screen_scale() * self.interface_size.get()
+    }
+
+    /// The same for a web page, which has its own zoom.
+    pub fn screen_scale(&self) -> f64 {
         self.dpi() as f64 / 96.0
+    }
+
+    /// The interface wears another theme.
+    pub fn wear(&self, look: Look) {
+        if self.look.replace(look) != look {
+            self.dress();
+            app().window_moved(self);
+        }
+    }
+
+    /// The settings that change the window itself may have changed.
+    pub fn follow_settings(self: &Rc<Self>) -> Result<()> {
+        self.dress();
+        self.tell();
+        let interface = self.interface.borrow().clone();
+        if let Some(view) = interface {
+            view.scale(self.scale())?;
+        }
+        self.arrange()
+    }
+
+    /// Leaves every key to the interface, for half a minute at most.
+    pub fn record(&self, on: bool) {
+        self.recording.set(on.then(Instant::now));
+    }
+
+    pub fn recording(&self) -> bool {
+        self.recording.get().is_some_and(|since| since.elapsed() < Duration::from_secs(30))
     }
 
     pub fn maximized(&self) -> bool {
@@ -246,16 +312,31 @@ impl Window {
         self.fullscreen.get() || self.page_fullscreen.get()
     }
 
-    /// Rounded corners and the material behind the window.
+    /// Rounded corners, and what is behind the interface: Windows' material, or a plain colour until there is an interface.
     fn dress(&self) {
+        let (size, wish) = {
+            let settings = app().settings.borrow();
+            (settings.get(&accessibility::TEXT_SIZE), settings.get(&appearance::MATERIAL))
+        };
+        self.interface_size.set(size / 100.0);
+        let Look { dark, page } = self.look.get();
         unsafe {
+            attribute(self.handle, DWMWA_USE_IMMERSIVE_DARK_MODE, windows::core::BOOL(dark.into()));
+            // Windows counts colours the other way round.
+            let paint = if self.bare.get() { page.swap_bytes() >> 8 } else { DWMWA_COLOR_DEFAULT };
+            attribute(self.handle, DWMWA_CAPTION_COLOR, paint);
             let contrast = high_contrast();
             // Square when it covers the screen, or the corners would show what is behind.
             let corners = if self.covers_screen() { DWMWCP_DONOTROUND } else { DWMWCP_ROUND };
             attribute(self.handle, DWMWA_WINDOW_CORNER_PREFERENCE, corners);
-            let material = if contrast { DWMSBT_NONE } else { DWMSBT_MAINWINDOW };
+            let plain = contrast || wish == "none";
+            let material = match wish.as_str() {
+                _ if plain || self.bare.get() => DWMSBT_NONE,
+                "acrylic" => DWMSBT_TRANSIENTWINDOW,
+                _ => DWMSBT_MAINWINDOW,
+            };
             let set = attribute(self.handle, DWMWA_SYSTEMBACKDROP_TYPE, material);
-            self.backdrop.set(set && !contrast);
+            self.backdrop.set(set && !plain);
             // The material reaches under the whole window, not only the title bar.
             let all = MARGINS { cxLeftWidth: -1, cxRightWidth: -1, cyTopHeight: -1, cyBottomHeight: -1 };
             _ = DwmExtendFrameIntoClientArea(self.handle, &all);
@@ -315,6 +396,9 @@ impl Window {
     /// The interface says where things are.
     pub fn take_layout(self: &Rc<Self>, report: LayoutReport) -> Result<()> {
         *self.layout.borrow_mut() = report;
+        if self.bare.replace(false) {
+            self.dress();
+        }
         self.arrange()
     }
 
@@ -336,6 +420,7 @@ impl Window {
         for pane in &panes {
             // A tab that moved to another window is still in this one's last report.
             let Some(page) = app().page(&pane.tab).filter(|p| p.is_in(self)) else { continue };
+            page.view.scale(self.screen_scale())?;
             page.view.place(self.edges(&pane.rect), (pane.radius * self.scale()) as f32, pane.opacity as f32)?;
             showing.push(page);
         }
@@ -348,6 +433,7 @@ impl Window {
             let page = app().page(&pane.tab).filter(|p| p.is_in(self) && !has(&showing, p) && !has(&small, p));
             let Some(page) = page else { continue };
             let radius = (pane.radius * self.scale()) as f32;
+            page.view.scale(self.screen_scale())?;
             page.view.place_small(self.edges(&pane.rect), usual, radius, pane.opacity as f32)?;
             small.push(page);
         }
@@ -398,7 +484,7 @@ impl Window {
             if picture {
                 app().keep_picture(&page).await;
             } else {
-                exec::sleep(std::time::Duration::from_millis(300)).await;
+                exec::sleep(Duration::from_millis(300)).await;
             }
             // It may be on screen again by now, perhaps in another window.
             let used = |list: &RefCell<Vec<Rc<Page>>>| list.borrow().iter().any(|p| Rc::ptr_eq(p, &page));
@@ -509,7 +595,7 @@ impl Window {
         let (dx, dy) = (monitor.rcWork.left - monitor.rcMonitor.left, monitor.rcWork.top - monitor.rcMonitor.top);
         let maximized = placement.showCmd == SW_SHOWMAXIMIZED.0 as u32
             || placement.showCmd == SW_SHOWMINIMIZED.0 as u32 && placement.flags.contains(WPF_RESTORETOMAXIMIZED);
-        Spot { x: r.left + dx, y: r.top + dy, w: r.right - r.left, h: r.bottom - r.top, maximized }
+        Spot { x: r.left + dx, y: r.top + dy, w: r.right - r.left, h: r.bottom - r.top, maximized, look: self.look.get() }
     }
 
     /// The person's full screen (F11) and a page's (a video) are two things: leaving one leaves the other alone.
@@ -588,13 +674,13 @@ impl Window {
             }
             WM_GETMINMAXINFO => {
                 let info = unsafe { &mut *(l.0 as *mut MINMAXINFO) };
-                let dpi = self.dpi();
-                info.ptMinTrackSize = POINT { x: pixels(SMALLEST.0, dpi), y: pixels(SMALLEST.1, dpi) };
+                let least = |css: f64| (css * self.scale()).round() as i32;
+                info.ptMinTrackSize = POINT { x: least(SMALLEST.0), y: least(SMALLEST.1) };
             }
             WM_DPICHANGED => {
-                let scale = (w.0 & 0xffff) as f64 / 96.0;
-                for view in self.views() {
-                    view.scale(scale)?;
+                let interface = self.interface.borrow().clone();
+                if let Some(view) = interface {
+                    view.scale(self.scale())?;
                 }
                 let r = unsafe { *(l.0 as *const RECT) };
                 let flags = SWP_NOZORDER | SWP_NOACTIVATE;
@@ -606,6 +692,7 @@ impl Window {
             }
             WM_DISPLAYCHANGE if self.covers_screen() => self.cover_screen()?,
             WM_ACTIVATE => {
+                self.record(false);
                 let window = self.clone();
                 // Which window is in front is only settled once this message is done.
                 self.spawn("following the window's focus", async move {

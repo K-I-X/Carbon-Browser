@@ -22,11 +22,12 @@ fn main() {
     fs::write(Path::new(&out).join("files.rs"), table).expect("the list of files couldn't be written");
 
     println!("cargo:rerun-if-changed=res");
+    println!("cargo:rerun-if-changed=../../brand");
     let version = env::var("CARGO_PKG_VERSION").expect("cargo sets the version");
     let numbers = version.split(['.', '-']).take(3).collect::<Vec<_>>().join(",") + ",0";
     let here = env::var("CARGO_MANIFEST_DIR").expect("cargo sets the folder").replace('\\', "/") + "/res";
     let resources = fs::read_to_string("res/vanta.rc").expect("res/vanta.rc");
-    let resources = resources.replace("@NUMBERS@", &numbers).replace("@VERSION@", &version).replace("@HERE@", &here);
+    let resources = resources.replace("@NUMBERS@", &numbers).replace("@VERSION@", &version).replace("@HERE@", &here).replace("@BRAND@", &(here + "/../../../brand"));
     let file = Path::new(&out).join("vanta.rc");
     fs::write(&file, resources).expect("the resources couldn't be written");
     embed_resource::compile(&file, embed_resource::NONE).manifest_required().expect("the icon, version and manifest");

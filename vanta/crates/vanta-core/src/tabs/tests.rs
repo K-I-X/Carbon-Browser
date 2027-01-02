@@ -1138,3 +1138,10 @@ impl Desk {
         id(self.run(TabsCmd::Open { url: Some(url), background: true, place: None }))
     }
 }
+
+#[test]
+fn vantas_own_pages_have_names() {
+    use super::book::title;
+    let named = ["vanta://newtab", "vanta://settings/tabs", "vanta://history", "https://example.com/a"].map(title);
+    assert_eq!(named, ["New tab", "Settings", "History", "example.com/a"]);
+}
