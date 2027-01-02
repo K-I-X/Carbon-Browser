@@ -23,7 +23,7 @@ export const makeTab = (url: string, title: string, more: Partial<Tab> = {}): Ta
 });
 
 export const world: Boot = {
-  version: "0.1.0", engine: "development", firstRun: false, settings: {},
+  version: "2.0.0", engine: "development", firstRun: false, settings: {},
   window: { id: "w1", ghost: false, focused: true, maximized: false, fullscreen: false, pageFullscreen: false, backdrop: false, reducedMotion: false, highContrast: false },
   tabs: { space: "s1", active: "t1", folders: [], splits: [], tabs: [makeTab("vanta://newtab", "New tab"), makeTab("https://en.wikipedia.org/wiki/Vantablack", "Vantablack")] },
 };

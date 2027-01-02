@@ -438,6 +438,21 @@ impossible is in [LIMITATIONS.md](LIMITATIONS.md).
 - [ ] Installer functionality
 - [ ] Uninstallation
 
+## Carbon turns into VANTA
+
+How and why: [FROM-CARBON.md](FROM-CARBON.md).
+
+- [ ] Carbon 1.x updates itself into VANTA through its own updater
+- [ ] The old program path, pinned icons and links open VANTA
+- [ ] Someone who had Carbon as the default browser has VANTA as the default
+- [ ] Sign-ins, cookies, site data and extensions come over
+- [ ] Tabs, groups, Spaces, history and bookmarks come over
+- [ ] Passwords come over
+- [ ] AI chats and keys come over
+- [ ] Every Carbon profile comes over
+- [ ] Carbon's files are kept until the person deletes them
+- [ ] Carbon's own release workflow is gone
+
 ## 25. Delivery
 
 - [ ] Complete Rust source code

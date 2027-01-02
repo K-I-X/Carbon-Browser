@@ -77,7 +77,9 @@ muted it is because the program said so. An error reply is a sentence a person c
 
 ## Data
 
-`%LOCALAPPDATA%\VANTA`: one SQLite file (`vanta.db`, write-ahead log), the engine's own folder, and `errors.log`. The schema
+`%LOCALAPPDATA%\VANTA`: one SQLite file (`vanta.db`, write-ahead log), the engine's own folder (`Engine`), and `errors.log`. The
+ordinary browsing profile in it is called `Default`, because people coming from Carbon keep their sign-ins that way
+([FROM-CARBON.md](FROM-CARBON.md)). The schema
 is a list of numbered steps that only ever grows. Every feature's tables are its own. Saving is continuous, so a crash loses
 at most the last moment; the next start notices that the last one didn't end properly and offers the session back.
 
