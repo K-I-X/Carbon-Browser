@@ -1,16 +1,23 @@
-"""run.py <VANTA.exe> [part of a test's name]: runs every test in the test_*.py files here, each with a fresh VANTA."""
+"""run.py <VANTA.exe> [2/4] [part of a test's name]: runs every test in the test_*.py files here, each with a fresh VANTA. 2/4 runs only the
+second of four equal parts, so that four computers can share them."""
 import importlib, inspect, pathlib, re, sys, time, traceback
 
 from vanta import Vanta, first_start
 
 exe, only = sys.argv[1], sys.argv[2:]
+part, parts = map(int, only.pop(0).split("/")) if only and re.fullmatch(r"\d+/\d+", only[0]) else (1, 1)
+assert 1 <= part <= parts
 failed = []
+found = -1
 
 first_start(exe)
 for file in sorted(pathlib.Path(__file__).parent.glob("test_*.py")):
     module = importlib.import_module(file.stem)
     for name, test in inspect.getmembers(module, inspect.isfunction):
-        if not name.startswith("test_") or test.__module__ != module.__name__ or only and not any(part in name for part in only):
+        if not name.startswith("test_") or test.__module__ != module.__name__ or only and not any(piece in name for piece in only):
+            continue
+        found += 1
+        if found % parts != part - 1:
             continue
         start = time.time()
         v = None

@@ -42,11 +42,12 @@ jobs:
       # Last, so a wrong type somewhere doesn't keep the program from being tried.
       - run: npx tsc --noEmit
         working-directory: vanta/ui
-  windows:
+  # Three things that don't wait for each other: the checks, the program (then tried on four computers at once), the measurements.
+  checks:
     needs: interface
     if: ${{ !cancelled() }}
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,25 +63,76 @@ jobs:
         timeout-minutes: 15
         run: cargo clippy -p vanta -p vanta-core --all-targets --features vanta/qa -- -D warnings
       - name: Tests of the logic
+        if: success() || failure()
         timeout-minutes: 15
         run: cargo test -p vanta -p vanta-core
-      - name: Build
-        timeout-minutes: 20
-        run: |
+  program:
+    needs: interface
+    if: ${{ !cancelled() }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: interface
+          path: vanta/ui/dist
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vanta
+      # `built` is what people get. `qa` also listens to the tests.
+      - run: |
+          mkdir -Force programs/built, programs/qa | Out-Null
           cargo build --release -p vanta
-          mkdir -Force ../built | Out-Null
-          copy target/release/VANTA.exe ../built/VANTA.exe
+          copy target/release/VANTA.exe programs/built/VANTA.exe
           cargo build --release -p vanta --features qa
+          copy target/release/VANTA.exe programs/qa/VANTA.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: programs
+          path: vanta/programs
+          retention-days: 1
+          if-no-files-found: error
+  person:
+    name: What a person does (${{ matrix.part }} of 4)
+    needs: program
+    if: ${{ !cancelled() && needs.program.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: programs
+          path: vanta/programs
       - run: python -m pip install --quiet pillow uiautomation
         timeout-minutes: 3
-      - name: What a person does
-        timeout-minutes: 20
-        run: python tests/run.py target/release/VANTA.exe
-      - name: Measured
-        if: success() || failure()
-        timeout-minutes: 5
-        run: python tests/measure.py target/release/VANTA.exe ../built/VANTA.exe
+      - run: python tests/run.py programs/qa/VANTA.exe ${{ matrix.part }}/4
       - name: Pictures
         if: always()
         timeout-minutes: 3
         run: python tests/pictures.py
+  measured:
+    needs: program
+    if: ${{ !cancelled() && needs.program.result == 'success' }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: programs
+          path: vanta/programs
+      - run: python -m pip install --quiet pillow uiautomation
+        timeout-minutes: 3
+      - run: python tests/measure.py programs/qa/VANTA.exe programs/built/VANTA.exe
