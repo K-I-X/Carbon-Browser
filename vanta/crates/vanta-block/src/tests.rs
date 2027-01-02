@@ -187,6 +187,18 @@ fn hiding_has_exceptions_styles_and_steps() {
 }
 
 #[test]
+fn a_step_inside_has_goes_to_the_page_and_not_into_its_style() {
+    let text = "feed.example##article:has(span:has-text(Ad))\nfeed.example##p:has(> b:has-text(Ad)):style(height: 0)\nfeed.example##p:has(> b)";
+    let page = begin(of(text), "https://feed.example/");
+    assert_eq!((page["css"].as_str().unwrap(), page["steps"].as_array().unwrap().len()), ("p:has(> b){display:none!important}", 2));
+    // None of the real ones may end up where Chromium throws them away in silence.
+    for site in ["linkedin.com", "target.com", "digg.com", "priceline.com", "www.youtube.com"] {
+        let page = begin(Rules::open(&REAL.kept(), "real").unwrap(), &format!("https://{site}/"));
+        assert!(!page["css"].as_str().unwrap().contains("has-text") && !page["steps"].as_array().unwrap().is_empty(), "{site}");
+    }
+}
+
+#[test]
 fn a_page_learns_which_of_its_pictures_and_frames_were_blocked() {
     let mut guard = guard(of("||ads.example^"));
     let asked = || look(json!({ "looks": [{ "number": 1, "kind": "image", "url": "https://ads.example/1" }, { "number": 2, "kind": "frame", "url": "https://ok.example/" }] }));

@@ -215,7 +215,7 @@ fn fit<'a>(body: &'a [u8], old: Option<&str>) -> Result<&'a str, String> {
     }
     let count = rules(text).count();
     let good = rules(text).filter(|l| usable(l)).count();
-    // Of the real lists the worst has 7 in 10 that this engine can use (docs/BLOCKING.md), because the rest is meant for other programs.
+    // Of the real lists the worst has 85 in 100 that this engine can use (docs/BLOCKING.md), because the rest is meant for other programs.
     if good * 2 < count || count == 0 {
         return Err(format!("only {good} of its {count} rules can be read"));
     }
