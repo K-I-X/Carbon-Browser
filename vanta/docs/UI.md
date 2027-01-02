@@ -137,6 +137,8 @@ Everything a feature can add, and where. Nothing of it needs a change in the win
 | A line in the V's menu | `addToMenu("new" \| "library" \| "page" \| "vanta", id)` from `window/commands` |
 | A panel beside the page | `addPanel({ id, title, icon, body, width })`, then `showPanel(id)`; the same call again closes it. In a small window it lies over the page |
 | A page of VANTA's own | `addPage({ name, title, body })` from `pages`: `vanta://name` opens in a tab |
+| A Browser Tool | a command, and its id in `TOOLS` of `tools/Menu.tsx`. `openSmall(title, body)` opens something small under the three dots. What only some programs can do: `when(() => can("…"), …)` in `tools/index.ts`, so that it isn't drawn elsewhere. [TOOLS.md](TOOLS.md) says how far each is |
+| Something below what the lock says | `addSitePart(Component)` from `address` |
 | A page of settings | `addSection({ id, title, icon, body })` from `settings` |
 | Something that is remembered | `keep("area.name", otherwise, fits)` from `state/keep`: the program's setting when it has one by that name, else beside the interface |
 

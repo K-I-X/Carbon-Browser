@@ -548,25 +548,26 @@ Live results and samples are told apart. What a service prevents is written with
 ## Browser Tools
 
 One place for the everyday tools: in the menu with search, on the toolbar when pinned, and in the sidebar.
+Each tool with its state and its test is in [TOOLS.md](TOOLS.md). Here `~` also means that only the interface or only the program's side was tested.
 
-- [ ] Find, open and pin any tool; the essential ones first
-- [ ] History, bookmarks with folders, import and export
-- [ ] Downloads: progress, retry, show in folder
-- [ ] Find in page, zoom and reset, full screen
-- [ ] Print, save as PDF, save page
-- [ ] Share, copy link, QR code
-- [ ] Screenshot of a part and of the whole page
-- [ ] Translate, reader, read aloud
-- [ ] Picture-in-picture, media controls
-- [ ] Calculator and units
-- [ ] Site permissions, clear browsing data
-- [ ] Task manager, DevTools
-- [ ] Profiles, private windows, passwords and autofill
-- [ ] Extension controls, accessibility, settings
-- [ ] Right-click on pages, selections, images, links and tabs
-- [ ] Standard shortcuts, the same commands in menus, shortcuts and Ctrl+K
-- [ ] Ctrl+L selects the whole address; the real site is always shown
-- [ ] No control that does nothing
+- [~] Find, open and pin any tool; the essential ones first: tested with the stand-in, not yet on Windows
+- [~] History, bookmarks with folders, import and export: the store and the file on Windows, the pages with the stand-in
+- [~] Downloads: progress, retry, show in folder: the program's side on Windows, the page with the stand-in
+- [x] Find in page, zoom and reset, full screen: `test_ctrl_f_opens_the_find_bar`, `test_a_page_may_use_a_shortcut_first`, `test_a_page_in_full_screen`
+- [~] Print, save as PDF, save page: PDF on Windows; print and save open the engine's windows, without a test
+- [~] Share, copy link, QR code: stand-in only; whether Windows' share window opens isn't known
+- [~] Screenshot of a part and of the whole page: the pictures on Windows, choosing with the stand-in
+- [~] Translate, reader, read aloud: translating is Google's page in a new tab; the voice only with the stand-in
+- [~] Picture-in-picture, media controls: stand-in only
+- [~] Calculator and units: stand-in only
+- [~] Site permissions, clear browsing data: clearing on Windows; allowing a site something failed there
+- [~] Task manager, DevTools: figures and ending on Windows; DevTools without a test
+- [~] Profiles, private windows, passwords and autofill: no list of passwords, the engine gives none; profiles are Spaces signed in separately
+- [~] Extension controls, accessibility, settings: extensions only from a folder, not yet shown on Windows
+- [~] Right-click on pages, selections, images, links and tabs: links and selections on Windows, the rest with the stand-in
+- [~] Standard shortcuts, the same commands in menus, shortcuts and Ctrl+K: one list for all; not every shortcut was pressed on Windows
+- [~] Ctrl+L selects the whole address; the real site is always shown: stand-in only
+- [~] No control that does nothing: tested with a program that can do none of it
 
 ## Saved moments
 

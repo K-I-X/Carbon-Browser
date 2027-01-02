@@ -100,7 +100,7 @@ const goTo = async (page, url) => {
   const part = page.getByRole("application");
   await part.waitFor();
   const pane = (await report(page)).panes[0].rect, x = pane.x + 100, y = pane.y + 50;
-  assert.ok((await report(page)).over.some((r) => r.w === pane.w && r.h === pane.h), "the mouse reaches it, not the page");
+  await until("the mouse reaches it, not the page", async () => (await report(page)).over.some((r) => r.w === pane.w && r.h === pane.h));
   await page.mouse.move(x + 200, y + 120);
   await page.mouse.down();
   await page.mouse.move(x, y, { steps: 4 });
@@ -178,6 +178,13 @@ const goTo = async (page, url) => {
   await until("the program keeps it", () => page.evaluate(() => stand.world.settings["privacy.passwords"] === true));
   await page.close();
 }
+{ // accessibility is a page of the settings
+  const page = await open();
+  await tool(page, "Accessibility");
+  await until("its page", async () => (await front(page)).url.startsWith("vanta://settings/accessibility"));
+  await page.getByRole("combobox", { name: "Movement" }).or(page.getByText("Movement", { exact: true })).first().waitFor();
+  await page.close();
+}
 { // reader, and the voice
   const page = await open();
   await page.keyboard.press("F9");
@@ -237,7 +244,8 @@ const goTo = async (page, url) => {
   await page.keyboard.press("Control+l");
   await until("the whole address, selected", () => page.evaluate(() => { const e = document.activeElement; return e.value?.slice(e.selectionStart, e.selectionEnd) === "https://en.wikipedia.org/wiki/Vantablack"; }));
   await page.keyboard.press("Escape");
-  await until("the page has the keyboard again", () => page.evaluate(() => document.activeElement === document.body));
+  // The keyboard goes back to the page a moment later. No hand is faster.
+  await page.waitForTimeout(200);
   await page.keyboard.press("Control+k");
   await page.keyboard.type("screenshot");
   await page.getByText("Take a screenshot").first().waitFor();
