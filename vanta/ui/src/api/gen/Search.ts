@@ -21,13 +21,18 @@ language: string | null,
  */
 region: string | null, from: number | null, to: number | null, safe: Safe, 
 /**
- * A town, when the person gave one: `near me` means there.
+ * A town, when the person gave one, or `29.37,47.98`: two places after the point, about a kilometre, when they allowed it.
+ * `near me` means there.
  */
 near: string | null, 
 /**
  * The ranking rules chosen for this search.
  */
 lens: string | null, 
+/**
+ * This once without what the person decided about sites: weights, hidden ones and the lens.
+ */
+plain: boolean, 
 /**
  * What only one kind has, by name: `size` `shape` `colour` `type` `licence` (images), `length` (videos), `outlet` (news),
  * `order`: `date` (news, discussions, videos), `open` (maps), `price` `shop` `stock` (shopping). Unknown ones are ignored.

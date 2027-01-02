@@ -43,6 +43,8 @@ pub enum SearchCmd {
     Saved,
     /// Opens these results side by side, next to the results page or instead of it.
     Compare { urls: Vec<String>, keep_results: bool },
+    /// Bookmarks a result. Undo is `mark: false`.
+    Bookmark { url: String, title: String, mark: bool },
     /// Goes to a tab that is open already.
     Show { tab: Id },
     /// Changes one setting of this page, a key that starts with `search.`; anything else is refused.
@@ -143,10 +145,13 @@ pub struct Search {
     pub from: Option<Millis>,
     pub to: Option<Millis>,
     pub safe: Safe,
-    /// A town, when the person gave one: `near me` means there.
+    /// A town, when the person gave one, or `29.37,47.98`: two places after the point, about a kilometre, when they allowed it.
+    /// `near me` means there.
     pub near: Option<String>,
     /// The ranking rules chosen for this search.
     pub lens: Option<Id>,
+    /// This once without what the person decided about sites: weights, hidden ones and the lens.
+    pub plain: bool,
     /// What only one kind has, by name: `size` `shape` `colour` `type` `licence` (images), `length` (videos), `outlet` (news),
     /// `order`: `date` (news, discussions, videos), `open` (maps), `price` `shop` `stock` (shopping). Unknown ones are ignored.
     pub filters: BTreeMap<String, String>,
