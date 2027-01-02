@@ -686,6 +686,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "vanta-index"
+version = "2.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "vanta-core",
+ "vanta-search",
+]
+
+[[package]]
+name = "vanta-search"
+version = "2.0.0"
+dependencies = [
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "vanta-core",
+]
+
+[[package]]
 name = "vcpkg"
 version = "0.2.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"

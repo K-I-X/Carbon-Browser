@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/vanta", "crates/vanta-core"]
+members = ["crates/vanta", "crates/vanta-core", "crates/vanta-search", "crates/vanta-index"]
 
 [workspace.package]
 version = "2.0.0"
@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 vanta-core = { path = "crates/vanta-core" }
+vanta-search = { path = "crates/vanta-search" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

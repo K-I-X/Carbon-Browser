@@ -1,0 +1,16 @@
+[package]
+name = "vanta-index"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Builds and checks VANTA's index and can serve it. Not part of what people install."
+
+[dependencies]
+vanta-core.workspace = true
+vanta-search.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

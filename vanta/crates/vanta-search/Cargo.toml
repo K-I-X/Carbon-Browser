@@ -1,0 +1,16 @@
+[package]
+name = "vanta-search"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "VANTA Search: understanding what was typed, VANTA's own index, ranking, and the sources it may ask."
+
+[dependencies]
+vanta-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rusqlite = { version = "0.37", features = ["bundled"] }
+
+[lints]
+workspace = true
