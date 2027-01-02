@@ -25,8 +25,8 @@ export interface Look {
 interface PickProps {
   label: string;
   looks: readonly Look[];
-  /** `disc` for round ones, `words` without a picture. */
-  kind?: "disc" | "words";
+  /** `disc` for round ones, `words` without a picture, `lines` with what each does beside its name. */
+  kind?: "disc" | "words" | "lines";
   labelledby?: string;
   /** Only keeps, without trying: for a choice that would move this very list from under the mouse. */
   still?: boolean;
@@ -66,6 +66,7 @@ export function Pick({ label, looks, kind, labelledby, still }: PickProps) {
         >
           {l.picture}
           <span data-words={l.name}>{l.name}</span>
+          {kind === "lines" && <small>{l.about}</small>}
         </button>
       ))}
     </div>

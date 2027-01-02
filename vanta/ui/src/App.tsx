@@ -2,6 +2,7 @@
 import { effect } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import "./command";
+import "./blocking";
 import { focusAddress } from "./address";
 import { over } from "./layout";
 import { First } from "./pages/first";

@@ -9,6 +9,7 @@ import "./spaces";
 import "./pages";
 import "./library";
 import "./tools";
+import "./blocking";
 // The files of the address bar and the settings, as soon as they are there.
 import.meta.glob(["./address.ts", "./settings.ts", "./keys.ts"], { eager: true });
 

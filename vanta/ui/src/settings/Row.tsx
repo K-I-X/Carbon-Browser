@@ -13,6 +13,7 @@ import { Engines } from "./Engines";
 import { Keys } from "./Keys";
 import { Secrets } from "./Secrets";
 import { arrangements, layouts, lives, Pick, themes, wallpapers } from "./pick";
+import { Levels, Rules } from "../blocking/Settings";
 import { Tuning } from "../pages/newtab/Change";
 
 interface ControlProps {
@@ -34,6 +35,8 @@ const OWN: Record<string, FunctionComponent<ControlProps>> = {
   "appearance.newTab": ({ named }) => <Pick label="New tab page" labelledby={named["aria-labelledby"]} looks={arrangements()} />,
   "tabs.layout": ({ named }) => <Pick label="Layout" labelledby={named["aria-labelledby"]} looks={layouts()} still />,
   "appearance.life": ({ named }) => <Pick label="How alive VANTA is" labelledby={named["aria-labelledby"]} kind="words" looks={lives} />,
+  "blocking.level": Levels,
+  "blocking.rules": ({ def, named }) => <Rules named={named} placeholder={def.kind.type === "list" ? def.kind.placeholder : ""} />,
 };
 /** Part of another one's control, or arranged by hand where it is used. */
 export const HIDDEN = new Set(["appearance.wallpaperFile", "appearance.wallpaperOptions", "appearance.widgets", "tabs.side", "tabs.width", "general.toolbar", "general.sideKeys"]);

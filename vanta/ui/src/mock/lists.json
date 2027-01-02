@@ -1942,6 +1942,74 @@
       "words": "autofill autocomplete address"
     },
     {
+      "default": "standard",
+      "description": "VANTA can't take out ads that are part of a video itself, and YouTube changes often, so ads may come back there at any time.",
+      "group": "What is stopped",
+      "key": "blocking.level",
+      "kind": {
+        "options": [
+          {
+            "label": "Off",
+            "value": "off"
+          },
+          {
+            "label": "Standard",
+            "value": "standard"
+          },
+          {
+            "label": "Strict",
+            "value": "strict"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "blocking",
+      "title": "Block ads and trackers",
+      "words": "adblock ad blocker advertising tracking privacy youtube strict home network"
+    },
+    {
+      "default": false,
+      "description": "Newsletter windows, chat bubbles and the like too. Some pages work only once their question is answered: switch blocking off for those.",
+      "group": "What is stopped",
+      "key": "blocking.annoyances",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "blocking",
+      "title": "Hide cookie questions and other notices",
+      "words": "cookie banner consent popup newsletter annoyances"
+    },
+    {
+      "default": [],
+      "description": "Their subdomains count too.",
+      "group": "Your own exceptions and rules",
+      "key": "blocking.off",
+      "kind": {
+        "placeholder": "example.com",
+        "type": "list"
+      },
+      "restart": false,
+      "section": "blocking",
+      "title": "Sites where nothing is blocked",
+      "words": "allow whitelist exception"
+    },
+    {
+      "default": [],
+      "description": "One in each line, written like the rules of uBlock Origin and Adblock Plus. A change counts from the next page on.",
+      "group": "Your own exceptions and rules",
+      "key": "blocking.rules",
+      "kind": {
+        "placeholder": "||ads.example.com^",
+        "type": "list"
+      },
+      "restart": false,
+      "section": "blocking",
+      "title": "Your own rules",
+      "words": "filter custom element hide"
+    },
+    {
       "default": 100.0,
       "description": "Makes tabs, menus and settings smaller or larger.",
       "group": "Size",

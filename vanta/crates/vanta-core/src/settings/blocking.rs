@@ -15,16 +15,16 @@ pub fn defs() -> Vec<Def> {
         LEVEL
             .def(
                 Kind::Choice { options: LEVELS },
-                "Ads and trackers",
+                "What is stopped",
                 "Block ads and trackers",
-                "Strict also stops reports that pages send to other sites, and pages that reach for devices in your home network. \
-                 A few pages may not work with it.",
+                "VANTA can't take out ads that are part of a video itself, and YouTube changes often, so ads may come back there \
+                 at any time.",
             )
-            .words("adblock ad blocker advertising tracking privacy youtube"),
+            .words("adblock ad blocker advertising tracking privacy youtube strict home network"),
         ANNOYANCES
             .def(
                 Kind::Toggle,
-                "Ads and trackers",
+                "What is stopped",
                 "Hide cookie questions and other notices",
                 "Newsletter windows, chat bubbles and the like too. Some pages work only once their question is answered: switch \
                  blocking off for those.",
@@ -32,7 +32,7 @@ pub fn defs() -> Vec<Def> {
             .words("cookie banner consent popup newsletter annoyances"),
         OFF.def(
             Kind::List { placeholder: "example.com" },
-            "Ads and trackers",
+            "Your own exceptions and rules",
             "Sites where nothing is blocked",
             "Their subdomains count too.",
         )
@@ -40,9 +40,9 @@ pub fn defs() -> Vec<Def> {
         RULES
             .def(
                 Kind::List { placeholder: "||ads.example.com^" },
-                "Ads and trackers",
+                "Your own exceptions and rules",
                 "Your own rules",
-                "One in each line, written like the rules of uBlock Origin and Adblock Plus.",
+                "One in each line, written like the rules of uBlock Origin and Adblock Plus. A change counts from the next page on.",
             )
             .words("filter custom element hide"),
     ]

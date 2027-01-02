@@ -25,6 +25,7 @@ const NAMES: Section[] = [
   { id: "tabs", title: "Tabs", icon: "tab" },
   { id: "search", title: "Search", icon: "search" },
   { id: "downloads", title: "Downloads", icon: "download", gap: true },
+  { id: "blocking", title: "Ads and trackers", icon: "shield" },
   { id: "privacy", title: "Privacy", icon: "shield" },
   { id: "accessibility", title: "Accessibility", icon: "accessibility" },
   { id: "keyboard", title: "Keyboard", icon: "keyboard" },

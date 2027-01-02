@@ -13,9 +13,9 @@ import { parts, readable } from "./show";
 import "./address.css";
 
 /** Something a page can do, at the end of the address bar. Draws an `IconKey` while it applies to the tab, otherwise nothing. */
-export type PageAction = { id: string; draw: FunctionComponent<{ tab: Tab }> };
+export type PageAction = { id: string; draw: FunctionComponent<{ tab: Tab }>; /** Stands at the very end, whatever comes later. */ last?: boolean };
 const actions = signal<PageAction[]>([]);
-export const addPageAction = (action: PageAction) => void (actions.value = [...actions.value.filter((a) => a.id !== action.id), action]);
+export const addPageAction = (action: PageAction) => void (actions.value = [...actions.value.filter((a) => a.id !== action.id), action].sort((a, b) => Number(!!a.last) - Number(!!b.last)));
 
 const KIND: Record<"secure" | "notSecure" | "broken" | "local" | "own" | "coming" | "unknown", { icon: IconName; label: string; title: string; text: string }> = {
   secure: { icon: "lock", label: "Secure connection", title: "The connection is secure", text: "What you send to this site and what it sends back is encrypted, so nobody on the way can read it. That says nothing about who runs the site." },

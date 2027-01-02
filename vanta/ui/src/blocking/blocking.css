@@ -1,0 +1,49 @@
+/* The shield in the address bar and what it opens. */
+.b-shield { height: 24px; min-width: 24px; margin-right: 2px; padding: 0 5px; border-radius: var(--r-key); display: flex; align-items: center; justify-content: center; gap: 4px; flex: none; color: var(--ink2); font: var(--second); }
+.b-shield:hover, .b-shield[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+.b-shield:active { background: var(--press); }
+.b-shield[data-failed] { color: var(--warn); }
+
+.b-panel { width: min(286px, calc(100vw - 44px)); display: grid; gap: 12px; }
+.b-panel p { color: var(--ink2); font: var(--second); }
+.b-panel h3 { font: var(--base); color: var(--ink); }
+.b-say { display: grid; gap: 2px; } .b-say > h3 { font: var(--section); }
+.b-panel > .b-many { display: flex; align-items: baseline; gap: 9px; color: var(--soft); } .b-many > b { font: var(--readout); color: var(--ink); }
+.b-panel > dl { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); } .b-panel > dl > div { padding-inline-start: 12px; border-inline-start: 1px solid var(--line); } .b-panel > dl > div:first-child { padding: 0; border: 0; }
+.b-panel dt { font: var(--second); color: var(--ink2); } .b-panel dd { margin: 0; font: var(--read); color: var(--ink); }
+.b-switch { display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--hair); } .b-switch > div { flex: 1; min-width: 0; }
+.b-long { display: grid; justify-items: start; gap: 7px; }
+.b-panel > footer { display: flex; align-items: center; gap: 8px; margin-bottom: -4px; padding-top: 8px; border-top: 1px solid var(--hair); } .b-panel > footer > p { flex: 1; } .b-panel > footer > .v-key { margin-right: -8px; }
+
+/* The settings. */
+.p-pick[data-kind="lines"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0 -7px; }
+.p-pick[data-kind="lines"] .p-look { grid-template-columns: 92px minmax(0, 1fr); justify-items: start; align-items: start; gap: 12px; padding: 7px; text-align: start; }
+.p-pick[data-kind="lines"] .p-look > span { padding: 1px 9px; } .p-pick[data-kind="lines"] small { font: var(--second); color: var(--ink2); max-width: 62ch; padding-top: 1px; text-wrap: pretty; }
+.b-not { margin-top: 8px; color: var(--warn); }
+
+.b-rules > .second { min-height: 18px; margin-top: 6px; color: var(--ink2); overflow-wrap: anywhere; }
+.b-sheet { --step: 20px; max-height: 340px; border-radius: var(--r-field); background: var(--well); box-shadow: inset 0 0 0 1px var(--edge), var(--sunk); font: 13px/20px "Cascadia Mono", Consolas, monospace; }
+.b-sheet:hover { box-shadow: inset 0 0 0 1px var(--edge-hi), var(--sunk); } .b-sheet:focus-within { box-shadow: inset 0 0 0 1.5px var(--point); }
+.b-written { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); width: max-content; min-width: 100%; min-height: calc(6 * var(--step) + 16px); padding: 8px 0; }
+.b-numbers { width: 44px; padding-right: 12px; text-align: end; white-space: pre; color: var(--ink2); }
+.b-written > textarea { field-sizing: content; resize: none; overflow: hidden; min-width: 100%; padding: 0 12px 0 0; white-space: pre; outline: 0 !important; color: var(--ink); user-select: text; cursor: text; }
+.b-written > textarea::placeholder { color: var(--ink2); opacity: 1; }
+/* What is wrong stands behind the words of its line; the line itself is only there to keep the place. */
+.b-written > p { position: absolute; left: 0; top: calc(8px + var(--at) * var(--step)); min-width: 100%; height: var(--step); display: flex; white-space: pre; pointer-events: none; background: color-mix(in srgb, var(--bad) 9%, transparent); color: var(--bad); }
+.b-written > p > b { width: 44px; padding-right: 12px; flex: none; text-align: end; font-weight: inherit; background: var(--well); } .b-written > p > span { visibility: hidden; } .b-written > p > em { font: var(--second); line-height: var(--step); padding: 0 12px 0 20px; }
+
+.b-lists .s-control { grid-column: -2; }
+.b-news { grid-column: 1 / -1; color: var(--ink2); font: var(--second); overflow-wrap: anywhere; } .b-news:empty { display: none; }
+.b-lists > ul { list-style: none; margin: 0; padding: 0; }
+.b-lists li { display: flex; gap: 20px; padding: 10px 0; border-bottom: 1px solid var(--hair); } .b-lists li > :first-child { flex: 1; min-width: 0; } .b-lists li > :last-child { flex: none; text-align: end; }
+.b-lists li h3 { font: var(--base); } .b-lists li p { font: var(--second); color: var(--ink2); overflow-wrap: anywhere; } .b-lists li > :first-child > .b-old { color: var(--warn); }
+
+/* In place of a site that wasn't opened. */
+.b-harmful { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; overflow: auto; background: var(--page); border-radius: inherit; pointer-events: auto; container-type: inline-size; }
+.b-harmful > div { width: min(460px, 100%); display: grid; gap: 10px; justify-items: start; } .b-harmful .v-icon { color: var(--warn); stroke-width: 1; }
+.b-harmful h2 { font: var(--title); } .b-host { font: var(--read); overflow-wrap: anywhere; user-select: text; }
+#b-p { display: grid; gap: 8px; color: var(--ink2); font: var(--read); text-wrap: pretty; } .b-ways { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+.b-total { padding: 4px 8px; display: grid; gap: 4px; } .b-total > b { font: var(--readout); } .b-total > p { color: var(--ink2); font: var(--second); }
+@container page (max-width: 420px) { .p-pick[data-kind="lines"] .p-look { grid-template-columns: minmax(0, 1fr); gap: 3px; } .p-pick[data-kind="lines"] small { padding-inline-start: 9px; } .b-lists li { flex-wrap: wrap; gap: 4px 20px; } .b-lists li > :last-child { text-align: start; display: flex; gap: 10px; } }
+@media (forced-colors: active) { .b-sheet { border: 1px solid ButtonBorder; } .b-sheet:focus-within { outline: 2px solid Highlight; } }

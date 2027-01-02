@@ -41,7 +41,7 @@ export async function unstar(old: Bookmark) {
   toast({ text: "Bookmark taken away", note: old.title, icon: "star", name: "star", action: { label: "Undo", run: () => tell(call("bookmarks", { cmd: "putBack", removed })) } });
 }
 addPageAction({
-  id: "star",
+  id: "star", last: true,
   draw: ({ tab }) => can(tab) ? <IconKey icon="star" size="small" class="a-star" label={starOf(tab) ? "Take the bookmark away" : "Bookmark this page"} pressed={!!starOf(tab)} onClick={() => tell(star(tab))} /> : null,
 });
 addCommands([{ id: "page.star", title: "Bookmark this page", group: "Page", icon: "star", words: "favourite favorite keep save star", on: () => !!starOf(activeTab.value), off: () => !can(activeTab.value), run: () => star(activeTab.value!) }]);
