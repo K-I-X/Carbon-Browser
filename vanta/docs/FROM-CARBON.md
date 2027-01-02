@@ -1,5 +1,7 @@
 # How Carbon turns into VANTA
 
+**Nothing of this is published until the owner says so.** Until then Carbon, its code and its releases stay as they are.
+
 Every installed Carbon 1.x updates itself into VANTA. This is what that depends on. Carbon's side is already on people's
 computers and can't be changed (`carbon/MainWindow.Updates.cs`), so VANTA has to fit it exactly.
 

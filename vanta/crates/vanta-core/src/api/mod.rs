@@ -11,6 +11,7 @@ pub mod address;
 pub mod bookmarks;
 pub mod history;
 pub mod keys;
+pub mod search;
 pub mod settings;
 pub mod spaces;
 pub mod tabs;

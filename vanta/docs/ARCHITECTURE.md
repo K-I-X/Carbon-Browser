@@ -4,6 +4,8 @@ VANTA is a Windows browser. The program is Rust; web pages are drawn by Chromium
 small TypeScript app that VANTA draws on top of the pages. Why WebView2 and not CEF: [ENGINE.md](ENGINE.md).
 
     crates/vanta-core   Logic with no operating-system code: data, storage, search, blocking, AI, sync. Tested on any system.
+    crates/vanta-search  The search engine: understanding, VANTA's index, ranking, sources. No operating-system code.
+    crates/vanta-index   Builds and checks the index, and can serve it. Not part of what people install. [SEARCH.md](SEARCH.md)
     crates/vanta        The Windows program: window, pages, input, downloads, measurements, credentials, updates.
     ui                  The interface: Preact, TypeScript, its own styles and icons.
     installer           The Inno Setup script that makes VANTA-Setup.exe.

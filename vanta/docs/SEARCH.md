@@ -1,0 +1,74 @@
+# VANTA Search
+
+VANTA's own search engine: its own index, its own ranking, its own results page. It is compared with Google Search and Bing from
+the first letter typed to the answer found. It is never a redirect to them, never reads their pages, and never shows a result it
+didn't get from a source it may use. The messages are in `crates/vanta-core/src/api/search.rs`.
+
+## One pipeline
+
+The address bar, the search field of a new tab, "Search for" on selected text, the sidebar and Ctrl+K all ask the same code.
+
+    what was typed ─ understood ─┬─ this computer: open tabs, bookmarks, history, sums, units      (never leaves it)
+                                 ├─ VANTA's own index                                              (answers at once)
+                                 └─ external sources that are switched on, each one labelled       (answer one by one)
+                                        │
+                              one list: duplicates merged, ranked by VANTA, spread over sites
+
+- **Understood** first: an address, a command, a sum, a conversion, or a search with its operators, language and place.
+- **The first results never wait for the slowest source.** VANTA's own index answers from this computer. What arrives later is
+  added below what is on the screen or into places kept for it; nothing already shown moves.
+- A newer search stops the older one. A late answer to an old question is dropped.
+
+## The results page is a page
+
+`vanta://search/?q=…&kind=…` is loaded in the tab's own web view through a scheme that only VANTA answers, so going back, the
+place on the page, find, zoom, printing, split view and restoring after a crash are the engine's own and work as on any site.
+The whole state is in the address: the words, the kind, filters, page. What is selected for comparing is kept in the page's own
+history entry. Rust puts the first results into the page before sending it, so they are in the first frame.
+
+Only the person, VANTA and that page itself can open it; a website can't link, frame or fetch it. Its commands are accepted from
+that address alone, which the engine reports, and only the commands of the area `search`. It gets no other data than it shows.
+
+## Sources
+
+Every source is public, allows this use, and is listed in [SEARCH-SOURCES.md](SEARCH-SOURCES.md) with its terms, its limits and
+what it gets to see. Each can be switched off. Each result says where it came from; VANTA's own index and external sources are
+told apart in words, not only by colour. The credit a source asks for is shown.
+
+- A source that needs a key is off until there is one, says so, and says what the key adds. Keys are never in the program.
+  There are two ways to have one: a search service (`vanta-index serve`, a small server in this repository that keeps the key on
+  its side and can be hosted by anyone), or the person's own key, which is kept in Windows' protected storage.
+- With no key at all, search is VANTA's index plus the public sources that need none. The page says plainly what that covers, and
+  offers the same words in a search engine of the person's choice, labelled as another site.
+- Ghost windows keep nothing: no history, no saved searches, no suggestions from outside.
+
+## VANTA's index
+
+`crates/vanta-index` builds it: a bounded, listed collection of documents whose licence or terms allow it. It asks each site's
+robots.txt, is slow on purpose, says honestly what it is, fetches only what changed, and keeps for each page its address, title,
+text, language, dates, place and licence. Duplicates and near-duplicates are found by content. What is in the index, how much and
+since when is part of it, and the page shows that.
+
+`crates/vanta-search` reads it: words of English and Arabic (and mixtures) brought to a common form, without losing the exact
+ones; then ranking by where the words stand and how close, the page's standing, freshness when the question asks for it, and
+nearness to the person's region; then one site may not fill the page.
+
+## Ranking rules
+
+1. What solves the task comes first: the site itself when its name is asked for; the documentation for an error message; the
+   nearest and the freshest when the words ask for that.
+2. No source buys a place, and VANTA's own index gets none it didn't earn.
+3. Every factor is in one file with its weight and the reason. A change is kept only if the fixed set of questions gets better.
+
+## Answers, questions, related searches
+
+A direct answer is worked out on this computer or taken word for word from a page that is named and linked. Questions and related
+searches come from real pages and real titles. An AI summary is something else: it is off until asked for, says it is one, links
+what it used, and never holds up the results.
+
+## Measured
+
+`search-tests/` holds the fixed questions: English and Arabic, each common, navigational, technical and local. For every question it
+says what solves it. `vanta-index check` gives how often one of the first three solves it, time to the first useful result, and
+duplicates, for each kind and language. Google and Bing may not be read by a program, so they are compared by people: the same
+questions, the same sheet, blind where possible. What hasn't been compared is written down as not compared.

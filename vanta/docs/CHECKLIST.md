@@ -438,6 +438,84 @@ impossible is in [LIMITATIONS.md](LIMITATIONS.md).
 - [ ] Installer functionality
 - [ ] Uninstallation
 
+## VANTA Search
+
+Asked for later, compared with Google Search and Bing, never with their browsers. How it works: [SEARCH.md](SEARCH.md).
+States here: `[x]` works and has a test, `[~]` in part, `[ ]` missing, `[!]` the engine or a missing key prevents it. The test is named.
+
+- [ ] VANTA Search is a real engine, the default for new profiles; earlier choices are kept; others can be picked
+- [ ] Address bar, new tab field, selected text, sidebar and Ctrl+K use one pipeline
+- [ ] Addresses, searches, sums, commands and local matches are told apart
+- [ ] Instant suggestions, labelled: open tabs, history, bookmarks, web
+- [ ] Suggestions from outside can be switched off; stale ones are dropped
+- [ ] Private windows leave nothing behind
+- [ ] Results page with an editable search field
+- [ ] Use it by keyboard alone
+- [ ] Source domain, title, snippet, date when known, visited
+- [ ] Spelling corrected, with the original one click away
+- [ ] Direct answers with their source
+- [ ] A card about the thing that was asked for
+- [ ] Related questions with sourced answers
+- [ ] Related searches
+- [ ] Web
+- [ ] Images with size, colour, type and licence filters
+- [ ] Videos with length and date filters
+- [ ] News with date and source filters
+- [ ] Maps with real places
+- [ ] Shopping with real offers
+- [ ] Date, language, region and SafeSearch
+- [ ] Exact words, left out words, site, file type
+- [ ] English and Arabic, right to left, mixed questions
+- [ ] Kuwait first when the question is local
+- [ ] Open beside the results
+- [ ] Compare selected results in split view
+- [ ] Hide this domain, with undo
+- [ ] Save this search to a Space
+- [ ] Back keeps the place, the filters and the selection
+- [ ] AI summary only when asked for, linked to its sources
+- [ ] VANTA's own index: permitted documents, renewed in steps, no duplicates
+- [ ] Broad web coverage through a licensed source
+- [ ] No key in the program; external sources labelled
+- [ ] Without a key it still searches, says what it covers and offers another engine
+- [ ] Measured with fixed English and Arabic questions
+- [ ] Compared with Google and Bing by people, blind
+
+## Browser Tools
+
+One place for the everyday tools: in the menu with search, on the toolbar when pinned, and in the sidebar.
+
+- [ ] Find, open and pin any tool
+- [ ] History, bookmarks with folders, import and export
+- [ ] Downloads: progress, retry, show in folder
+- [ ] Find in page, zoom and reset, full screen
+- [ ] Print, save as PDF, save page
+- [ ] Share, copy link, QR code
+- [ ] Screenshot of a part and of the whole page
+- [ ] Translate, reader, read aloud
+- [ ] Picture-in-picture, media controls
+- [ ] Calculator and units
+- [ ] Site permissions, clear browsing data
+- [ ] Task manager, DevTools
+- [ ] Profiles, private windows, passwords and autofill
+- [ ] Extension controls, accessibility, settings
+- [ ] Right-click on pages, selections, images, links and tabs
+- [ ] Standard shortcuts, the same commands in menus, shortcuts and Ctrl+K
+- [ ] Ctrl+L selects the whole address; the real site is always shown
+- [ ] No control that does nothing
+
+## Saved moments
+
+- [ ] The dial brings back the tabs and the split of an earlier time in a new Space
+- [ ] Off until switched on, only on this computer, can be deleted, never from private windows
+
+## Measured against Chrome and Edge on the same computer
+
+- [ ] Start to usable address bar
+- [ ] 1, 10, 50 and 100 tabs: processor, memory, switching
+- [ ] Input delay
+- [ ] Recovery after a crash
+- [ ] Gaming mode with a video, a download and an unfinished form
+
 ## Carbon turns into VANTA
 
 How and why: [FROM-CARBON.md](FROM-CARBON.md).
