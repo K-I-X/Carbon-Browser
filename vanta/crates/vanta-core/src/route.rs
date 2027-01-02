@@ -1,5 +1,5 @@
 //! Who gets the mouse, and what part of the window a point is, decided from the interface's last `LayoutReport`.
-use crate::api::{Id, window::LayoutReport};
+use crate::api::{Id, Rect, window::LayoutReport};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
@@ -27,13 +27,18 @@ pub enum Title {
 }
 
 pub fn title(report: &LayoutReport, x: f64, y: f64) -> Title {
-    let inside = |rects: &[crate::api::Rect]| rects.iter().any(|r| r.contains(x, y));
+    let holds = |over: &Rect, part: &Rect| {
+        let (right, low) = (over.x + over.w + 0.5, over.y + over.h + 0.5);
+        part.x > over.x - 0.5 && part.y > over.y - 0.5 && part.x + part.w < right && part.y + part.h < low
+    };
+    // A card over the title bar covers it. The bar itself counts as lying over the page too, and brings its parts with it.
+    let free = |part: &Rect| part.contains(x, y) && !report.over.iter().any(|over| over.contains(x, y) && !holds(over, part));
     // Clicking the title bar has to close an open menu first, so the interface must get that click.
-    if report.modal || inside(&report.over) {
+    if report.modal {
         Title::None
-    } else if report.maximize.is_some_and(|r| r.contains(x, y)) {
+    } else if report.maximize.as_ref().is_some_and(free) {
         Title::Maximize
-    } else if inside(&report.drag) && !inside(&report.no_drag) {
+    } else if report.drag.iter().any(free) && !report.no_drag.iter().any(|r| r.contains(x, y)) {
         Title::Drag
     } else {
         Title::None
@@ -143,6 +148,11 @@ mod tests {
         assert_eq!(title(&r, 60.0, 20.0), Title::None, "a tab");
         assert_eq!(title(&r, 920.0, 20.0), Title::Maximize);
         assert_eq!(title(&r, 500.0, 300.0), Title::None);
+        // The whole bar lies over the page in full screen, and can still be taken.
+        let bar = LayoutReport { over: vec![rect(0.0, 0.0, 1000.0, 76.0)], ..report() };
+        assert_eq!([500.0, 60.0, 920.0].map(|x| title(&bar, x, 20.0)), [Title::Drag, Title::None, Title::Maximize]);
+        let card = LayoutReport { over: vec![rect(400.0, 30.0, 560.0, 90.0)], ..report() };
+        assert_eq!([(500.0, 35.0), (500.0, 20.0), (920.0, 31.0)].map(|(x, y)| title(&card, x, y)), [Title::None, Title::Drag, Title::None], "a card that hangs into it");
     }
 
     #[test]
