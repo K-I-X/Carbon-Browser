@@ -16,7 +16,7 @@
 .o-aside > * { position: sticky; top: 26px; }
 @container page (max-width: 1180px) { .o-aside { display: none; } }
 @container page (max-width: 640px) {
-  .o-frame { grid-template: auto minmax(0, 1fr) / 1fr; }
+  .o-frame { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
   .o-nav { padding: 14px 14px 8px; gap: 8px; overflow: visible; }
   .o-nav > h1 { display: none; }
   .o-sections { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 2px 14px; }

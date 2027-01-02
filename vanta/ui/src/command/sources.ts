@@ -82,6 +82,9 @@ export interface Group {
 /** How much newer use weighs: 180 for a minute ago, 0 after about a month. */
 const recent = (last: number | undefined, now: number) => (last ? Math.max(0, 180 - 17 * Math.log2(1 + (now - last) / 60_000)) : 0);
 
+/** A far-fetched match (a typing mistake, letters from the middle) only when there is no better one. */
+const near = <T>(all: T[], best: number, score: (one: T) => number) => (best > 1200 ? all.filter((one) => score(one) > 900) : all);
+
 export function rank(entries: readonly Entry[], asked: Query, worth: (id: string) => number, now: number, most: number): { hits: Hit[]; rest: number } {
   const found: Hit[] = [];
   for (const entry of entries) {
@@ -89,8 +92,7 @@ export function rank(entries: readonly Entry[], asked: Query, worth: (id: string
     if (fits) found.push({ entry, score: fits + recent(entry.last, now) + (entry.learn ? worth(entry.learn) : 0), marks: [] });
   }
   found.sort((a, b) => b.score - a.score);
-  // A far-fetched match only when there is no better one.
-  const best = found[0]?.score ?? 0, good = best > 1200 ? found.filter((h) => h.score > 900) : found, hits = good.slice(0, most);
+  const good = near(found, found[0]?.score ?? 0, (h) => h.score), hits = good.slice(0, most);
   for (const hit of hits) hit.marks = marks(asked, readyOf(hit.entry));
   return { hits, rest: good.length - hits.length };
 }
@@ -111,5 +113,6 @@ export function search(text: string, only: string | null, worth: (id: string) =>
     const { hits, rest } = rank(entries(), asked, worth, now, only ? 300 : most);
     if (hits.length) groups.push({ id, name, hits, rest, best: hits[0]!.score });
   }
-  return groups.sort((a, b) => b.best - a.best);
+  groups.sort((a, b) => b.best - a.best);
+  return near(groups, groups[0]?.best ?? 0, (g) => g.best);
 }

@@ -37,11 +37,11 @@ test("what was used lately comes first among equals, and old use fades", () => {
 test("10,000 entries are searched while one types", () => {
   const words = ["moon", "harbour", "dough", "redshift", "invoice", "lens", "sailing", "الكويت", "tape", "garden"];
   const entries: Entry[] = Array.from({ length: 10_000 }, (_, i) => ({ id: `${i}`, title: `${words[i % 10]} ${words[(i * 7) % 9]} ${i}`, note: `example${i}.org/${words[i % 7]}` }));
-  // The best of five, because other programs run on the same computer.
+  // The best of five, in this program's own working time: others run on the same computer.
   const go = (text: string) => Math.min(...Array.from({ length: 5 }, () => {
-    const from = performance.now(), { hits } = rank(entries, query(text), () => 0, 0, 5);
+    const from = process.cpuUsage(), { hits } = rank(entries, query(text), () => 0, 0, 5);
     assert.equal(hits.length, 5, text);
-    return performance.now() - from;
+    return process.cpuUsage(from).user / 1000;
   }));
   const took = ["h", "har", "harbour", "harbour sail", "gardne"].map(go);
   assert.ok(Math.max(...took) < 60, `${took.map((ms) => ms.toFixed(1))} ms`);

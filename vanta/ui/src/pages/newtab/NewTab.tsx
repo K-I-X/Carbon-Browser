@@ -59,7 +59,8 @@ export function NewTab({ tab }: { tab: Tab }) {
   const get = <T,>(key: string, otherwise: T) => (settings.value[key] as T | undefined) ?? otherwise;
   const wallpaper = get<string>("appearance.wallpaper", "metal"), productive = get<string>("appearance.newTab", "minimal") === "productive", clock = get("appearance.clock", true);
   useLayoutEffect(() => {
-    const look = () => size([box.current!.clientWidth, box.current!.clientHeight]);
+    // Behind another tab it has no size, and stays as it was: what was typed in it is still there.
+    const look = () => box.current!.clientWidth && size([box.current!.clientWidth, box.current!.clientHeight]);
     look();
     const seen = new ResizeObserver(look);
     seen.observe(box.current!);

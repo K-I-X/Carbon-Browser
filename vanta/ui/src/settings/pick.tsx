@@ -31,7 +31,7 @@ interface PickProps {
 export const chosen = (looks: readonly Look[]) => looks.find((l) => Object.entries(l.values).every(([key, value]) => same(now(key), value)));
 
 export function Pick({ label, looks, kind, labelledby, still }: PickProps) {
-  const box = useRef<HTMLDivElement>(null), on = chosen(looks);
+  const box = useRef<HTMLDivElement>(null), on = chosen(looks), under = useRef("");
   // Leaving the page in the middle of trying puts everything back too.
   useEffect(() => () => attempt(null), []);
   const look = (l: Look, wait?: number) => still || attempt(l === on ? null : (l.show ?? l.values), wait);
@@ -50,12 +50,13 @@ export function Pick({ label, looks, kind, labelledby, still }: PickProps) {
   return (
     <div
       class="p-pick" role="radiogroup" aria-label={labelledby ? undefined : label} aria-labelledby={labelledby} data-kind={kind} ref={box} onKeyDown={keyDown}
-      onPointerLeave={() => attempt(null, 90)} onFocusOut={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && attempt(null)}
+      onPointerLeave={() => ((under.current = ""), attempt(null, 90))} onFocusOut={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && attempt(null)}
     >
       {looks.map((l, i) => (
         <button
           key={l.id} type="button" role="radio" class="p-look" aria-checked={l === on} aria-label={`${l.name}. ${l.about}`} tabIndex={l === on || (!on && i === 0) ? 0 : -1}
-          onPointerEnter={(e) => e.pointerType !== "touch" && look(l, 70)}
+          // Moved there, not only lying there when the list opens under the mouse.
+          onPointerMove={(e) => e.pointerType !== "touch" && under.current !== l.id && ((under.current = l.id), look(l, 70))}
           onFocus={(e) => e.currentTarget.matches(":focus-visible") && look(l)}
           onClick={() => put(l)}
         >

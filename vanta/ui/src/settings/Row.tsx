@@ -62,7 +62,7 @@ function Lines({ def, named, placeholder }: ControlProps & { placeholder: string
   );
 }
 function Scale({ def, named }: ControlProps) {
-  const kind = def.kind as Extract<Def["kind"], { type: "number" }>, now = Number(value(def)), say = (v: number) => `${v}${kind.unit && (/^[%°×x]/.test(kind.unit) ? kind.unit : ` ${kind.unit}`)}`;
+  const kind = def.kind as Extract<Def["kind"], { type: "number" }>, now = Number(value(def)), say = (v: number) => `${v}${kind.unit && (/^[%°×x]/.test(kind.unit) ? kind.unit : ` ${v === 1 ? kind.unit.replace(/s$/, "") : kind.unit}`)}`;
   return <div class="s-scale"><output>{say(now)}</output><Slider aria-labelledby={named["aria-labelledby"]} min={kind.min} max={kind.max} step={kind.step} value={now} say={say} onInput={(v) => attempt({ [def.key]: v })} onDone={(v) => void keep({ [def.key]: v }, {})} /></div>;
 }
 function Text({ def, named, placeholder }: ControlProps & { placeholder: string }) {

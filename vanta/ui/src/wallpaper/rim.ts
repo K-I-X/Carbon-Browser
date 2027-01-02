@@ -63,6 +63,8 @@ export function glass(element: HTMLElement) {
   element.addEventListener("focusout", (e) => !element.contains(e.relatedTarget as Node) && rest(), { signal });
   // Suggestions grow out of it: the rim goes with its size.
   const size = new ResizeObserver(() => {
+    // Hidden, it has no size and no rim; it is called again when it is shown.
+    if (!element.offsetWidth) return;
     for (const line of lines) (line.setAttribute("width", String(element.offsetWidth - 1)), line.setAttribute("height", String(element.offsetHeight - 1)));
   });
   size.observe(element);

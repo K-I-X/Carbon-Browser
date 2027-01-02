@@ -37,3 +37,7 @@
   .s-row:has(.v-select, .s-scale, .v-field-box, .v-choice) > .s-control { grid-column: 1 / -1; justify-self: start; margin-top: 4px; }
   .s-row:has(.v-switch) { grid-template-columns: minmax(0, 1fr) auto auto; }
 }
+@container page (max-width: 420px) {
+  .s-head, .s-add { flex-wrap: wrap; } .s-head > div { flex: 1 0 100%; } .s-add > :first-child { flex-basis: 100%; }
+  .s-key { grid-template-columns: minmax(0, 1fr) auto auto; } .s-key > .cut { grid-column: 1 / -1; } .s-key > div { justify-content: start; }
+}

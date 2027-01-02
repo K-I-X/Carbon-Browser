@@ -41,6 +41,26 @@ assert.equal(await setting(page, "appearance.theme"), "obsidian");
 await page.keyboard.press("Escape");
 await until("Escape puts it back", async () => (await wears(page)) === before);
 
+// The computer takes the graphics away: the small pictures show their still ones, in the theme worn now, and live again after.
+await page.evaluate(() => {
+  const get = OffscreenCanvas.prototype.getContext;
+  OffscreenCanvas.prototype.getContext = function (kind, ...more) {
+    const made = get.call(this, kind, ...more);
+    if (kind === "webgl2") globalThis.small = made.getExtension("WEBGL_lose_context");
+    return made;
+  };
+});
+await goes(page, "vanta://settings/tabs");
+await goes(page, "vanta://settings/appearance");
+const painted = () => page.locator("canvas.w-live").evaluateAll((all) => all.filter((c) => c.width && c.getContext("2d").getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3]).length);
+const live = await until("small pictures of every wallpaper", async () => (await painted()) > 3 && painted(), 15_000);
+await page.evaluate(() => globalThis.small.loseContext());
+await page.evaluate(async () => (await import("/src/bridge.ts")).call("settings", { cmd: "set", key: "appearance.theme", value: "glacier" }));
+await until("the still ones", async () => (await painted()) === 0);
+await page.evaluate(() => globalThis.small.restoreContext());
+await page.evaluate(async () => (await import("/src/bridge.ts")).call("settings", { cmd: "set", key: "appearance.theme", value: "obsidian" }));
+await until("and live ones again", async () => (await painted()) === live, 15_000);
+
 // Found by another word; the page link leads to where it stands.
 await page.keyboard.press("/");
 await page.keyboard.type("hotkey");
@@ -99,10 +119,20 @@ await until("gone", async () => (await order()).join() === "spaces");
 await page.getByRole("button", { name: "Undo" }).last().click();
 await until("back", async () => (await order()).length === 2);
 
+// What was typed is still there after looking at another tab.
+await page.getByRole("combobox", { name: /Search or type an address/ }).or(page.locator(".n-field input")).first().fill("half a thought");
+await page.keyboard.press("Control+Tab");
+await page.waitForTimeout(300);
+await page.keyboard.press("Control+Shift+Tab");
+await until("what was typed stays", async () => (await page.locator(".n-field input").last().inputValue()) === "half a thought" && (await page.locator(".n-field input").last().isVisible()));
+await page.locator(".n-field input").last().fill("");
+
 // Changing the page: looked at by pointing, kept by a click, Escape closes and gives the keyboard back.
 const change = page.getByRole("button", { name: "Change this page" });
 await change.click();
-const panel = page.getByRole("dialog", { name: "Change this page" });
+const panel = page.getByRole("dialog", { name: "Change this page" }), dress = await wears(page);
+await page.waitForTimeout(500);
+assert.equal(await wears(page), dress, "opening the panel under the mouse tries nothing");
 await panel.getByRole("radio", { name: "This page" }).click();
 await panel.getByRole("radio", { name: /^Minimal/ }).hover();
 await until("tried", async () => !(await widgets.count()));

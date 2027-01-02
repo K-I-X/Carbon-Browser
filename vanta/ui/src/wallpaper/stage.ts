@@ -112,17 +112,19 @@ export class Stage {
     if (alone) this.own = { x: 0, y: 0, on: 0 };
     if (!this.works) return;
     this.setUp();
+    // The small pictures share a canvas that is never on the screen, so it has no style: see `lost` in Live.tsx.
+    const show = (visibility: string) => "style" in canvas && (canvas.style.visibility = visibility);
     canvas.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
-      canvas.style.visibility = "hidden";
       halt(this.frame);
+      show("hidden");
     });
     canvas.addEventListener("webglcontextrestored", () => {
       this.made.clear();
       this.setUp();
       const scene = this.scene;
       this.scene = null;
-      if (scene) void this.show(scene, this.options).then(() => (canvas.style.visibility = ""));
+      if (scene) void this.show(scene, this.options).then(() => show(""));
     });
     if (alone) return;
     const size = new ResizeObserver(() => this.fit(canvas.clientWidth, canvas.clientHeight));
@@ -161,6 +163,8 @@ export class Stage {
   async show(scene: Scene, options: readonly number[], before?: () => void): Promise<void> {
     this.options = [...options];
     if (!this.works || this.scene === scene) return this.wake();
+    // Nothing can be made now. It is, when the graphics are back.
+    if (this.lost) return void (this.scene = scene);
     const wanted = (this.wanted = Symbol());
     let made = this.made.get(scene.id);
     if (!made) {
@@ -310,8 +314,12 @@ export class Stage {
     if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
   }
 
+  /** The computer took the graphics away, for a moment or for good. */
+  get lost() {
+    return this.works && this.gl.isContextLost();
+  }
   private wake() {
-    if (this.scene && this.works) run(this.frame, "draw");
+    if (this.scene && this.works && !this.lost) run(this.frame, "draw");
   }
   /** Only while something changes. */
   private frame = (seconds: number): boolean => {

@@ -35,6 +35,8 @@ export function Live({ id, source, options, look }: { id: string; source?: strin
       stage.after = () => owner === canvas && canvas.getContext("2d")!.drawImage(stage.canvas, 0, 0);
       stage.forget();
       stage.dress(wear.current);
+      // Without graphics what was painted goes, so that the still picture behind it is seen and not the last theme's.
+      if (stage.lost) return canvas.getContext("2d")!.clearRect(0, 0, canvas.width, canvas.height);
       await stage.show(scene, values(scene.options, options));
       if (owner !== canvas || gone) return;
       stage.fit(w * WIDER, h * WIDER, canvas.width / (w * WIDER));

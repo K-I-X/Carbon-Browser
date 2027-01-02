@@ -46,6 +46,7 @@
 @media (forced-colors: active) {
   .a-bar { border: 1px solid ButtonBorder; }
   .a-bar:has(input:focus) { outline: 2px solid Highlight; }
-  .a-line[aria-selected="true"] { forced-color-adjust: none; background: Highlight; }
-  .a-line[aria-selected="true"], .a-line[aria-selected="true"] :is(*) { color: HighlightText; }
+  .a-line[aria-selected="true"] { forced-color-adjust: none; background: Highlight; --on-plate: HighlightText; --on-plate2: HighlightText; }
+  /* Windows' colours make the words of the field itself visible again, so nothing is drawn over them. */
+  .a-at { display: none; }
 }

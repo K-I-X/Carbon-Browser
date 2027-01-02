@@ -29,4 +29,4 @@
 .c-foot kbd { font: inherit; font-weight: 650; color: var(--soft); margin-right: 3px; }
 .c-signs { margin-inline-start: auto; } .c-signs kbd:last-of-type { margin-left: 12px; }
 @media (max-width: 560px) { .c-group { grid-template-columns: minmax(0, 1fr); gap: 0; } .c-kind { text-align: start; padding-left: 10px; line-height: 24px; } .c-foot > span:nth-child(n + 3) { display: none; } }
-@media (forced-colors: active) { .c-line[aria-selected="true"] { forced-color-adjust: none; background: Highlight; } .c-line[aria-selected="true"] :is(*) { color: HighlightText !important; } }
+@media (forced-colors: active) { .c-line[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; --on-plate: HighlightText; --on-plate2: HighlightText; } }
