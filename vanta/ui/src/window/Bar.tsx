@@ -10,6 +10,7 @@ import { isDark } from "../look/theme";
 import { theme } from "../look/look";
 import { activeTab, isOwnPage, win } from "../state/store";
 import { send } from "../tabs/act";
+import { LiveDownloads, ToolsKey } from "../tools";
 import { logo, menuItems } from "./commands";
 import { atTop, bare, OPEN, RAIL, side, sideNow, sideWidth } from "./frame";
 import { useRefs } from "./refs";
@@ -63,7 +64,9 @@ export function Bar() {
       </div>
       <Ways />
       <div class="w-address" ref={blank ? undefined : noDrag}>{tab && <AddressBar tab={tab} />}</div>
+      <LiveDownloads />
       <Toolbar bar="bar" />
+      <ToolsKey />
       {!top && <Captions />}
     </header>
   );

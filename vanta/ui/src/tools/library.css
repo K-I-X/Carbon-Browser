@@ -1,0 +1,48 @@
+/* History, bookmarks and downloads: the list has the height, and the title stays above it. */
+.l-page { height: 100%; }
+.l-page .o-main { overflow: hidden; }
+.l-page .o-wide { height: 100%; padding-bottom: 0; }
+.l-page .o-middle { display: flex; flex-direction: column; flex-basis: 780px; }
+.l-page .o-aside { display: none; }
+.l-head { display: flex; align-items: center; gap: 4px; min-height: 40px; padding-bottom: 8px; border-bottom: 1px solid var(--hair); flex: none; }
+.l-head > div { flex: 1; min-width: 0; }
+.l-head h2 { font: var(--title); overflow-wrap: anywhere; }
+.l-head p { font: var(--second); color: var(--ink2); }
+.l-list { flex: 1; min-height: 0; margin: 0 -8px; }
+.l-list .v-list { padding-bottom: 20px; }
+.l-time { min-width: 62px; white-space: nowrap; flex: none; color: var(--ink2); }
+.l-name { flex: 0 1 auto; }
+.l-site { flex: 1 1 90px; font: var(--second); color: var(--ink2); }
+.v-list-line[data-under] > .l-time { color: var(--on-plate2); }
+.l-away { visibility: hidden; margin-right: -4px; }
+.v-list-line:is(:hover, [aria-selected="true"]) > .l-away { visibility: visible; }
+.v-list-line[data-under] > .l-away { color: var(--on-plate2); }
+.v-list-line[data-under] > .l-away:hover { background: color-mix(in srgb, var(--on-plate) 14%, transparent); color: var(--on-plate); }
+
+.l-files { flex: 1; min-height: 0; margin: 0 -8px; padding: 0 8px 40px; }
+.l-files h3 { font: var(--second); color: var(--ink2); padding: 16px 0 4px; }
+.l-files > .v-key { margin-top: 12px; }
+.l-file { display: flex; align-items: flex-start; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--hair); }
+.l-file > .v-icon { color: var(--ink2); flex: none; margin-top: 1px; }
+.l-file > div:nth-child(2) { flex: 1; min-width: 0; display: grid; gap: 2px; justify-items: start; }
+.l-file > div:nth-child(2) > * { max-width: 100%; }
+.l-file p { font: var(--second); color: var(--ink2); }
+.l-file[data-state="failed"] :is(p, > .v-icon) { color: var(--bad); }
+.l-file:is([data-state="cancelled"], [data-missing]) > div > span { color: var(--ink2); text-decoration: line-through; }
+.l-file .v-progress { width: 100%; margin-top: 4px; }
+.l-open { border-radius: 2px; }
+.l-open:hover { text-decoration: underline; text-decoration-color: var(--edge-hi); text-underline-offset: 3px; }
+.l-do { display: flex; gap: 2px; flex: none; }
+.l-last { width: min(340px, calc(100vw - 40px)); display: grid; gap: 8px; justify-items: start; }
+.l-last > ul { width: 100%; }
+.l-last .l-file { padding: 7px 0; gap: 10px; }
+.l-last .l-file:first-child { padding-top: 0; }
+
+.l-clear { display: grid; gap: 14px; }
+.l-clear > div:nth-child(2) { display: grid; gap: 9px; }
+.l-clear .v-tick { align-items: flex-start; height: auto; text-align: start; }
+.l-clear .v-tick b { display: block; font-weight: 600; }
+.l-clear .v-tick small { display: block; font: var(--second); color: var(--ink2); }
+.l-edit { display: grid; gap: 12px; }
+.l-edit > label { display: grid; gap: 5px; color: var(--soft); }
+@container page (max-width: 640px) { .l-page .o-wide { padding-bottom: 0; } .l-head { flex-wrap: wrap; } .l-head > div { flex-basis: 60%; } .l-list .l-site { flex-basis: 60px; } }

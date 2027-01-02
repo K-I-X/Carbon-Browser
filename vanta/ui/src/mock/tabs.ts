@@ -112,10 +112,15 @@ export const switchTo = (space: string) => (state.space = space);
 function go(id: string, typed: string) {
   const url = /^[\w-]+:/.test(typed) ? typed : /^\S+\.\S+$/.test(typed) ? `https://${typed}` : `vanta://search/?q=${encodeURIComponent(typed)}`;
   const own = url.startsWith("vanta://") && !url.startsWith("vanta://search/");
-  change(id, { url, title: own ? "New tab" : url.replace(/^\w+:\/\//, ""), icon: null, canBack: true, security: url.startsWith("https:") ? "secure" : "local" });
+  change(id, { url, title: own ? titleOf(url) : url.replace(/^\w+:\/\//, ""), icon: null, canBack: true, security: url.startsWith("https:") ? "secure" : "local" });
   if (!own) load(id);
 }
 
+/** The program calls its own pages by their first part. */
+function titleOf(url: string) {
+  const name = url.replace(/^vanta:\/\//, "").split("/")[0]!;
+  return name === "newtab" ? "New tab" : name.charAt(0).toUpperCase() + name.slice(1);
+}
 answer("tabs", (c) => {
   switch (c.cmd) {
     case "open": {

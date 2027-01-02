@@ -17,6 +17,7 @@ pub mod search;
 pub mod settings;
 pub mod spaces;
 pub mod tabs;
+pub mod tools;
 pub mod window;
 
 /// Ids are short random strings, unique across restarts and devices, so Sync never has to renumber anything.

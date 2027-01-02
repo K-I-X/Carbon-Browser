@@ -30,6 +30,9 @@ export const immersive = keep("general.immersive", false);
 export const bare = computed(() => immersive.value || !!win.value?.fullscreen);
 export const gone = computed(() => !!win.value?.pageFullscreen);
 
+/** How much a row below the bar takes: the bookmarks bar's, when it is shown. */
+export const shelf = signal(0);
+
 /** All tabs, over the page area. */
 export const overview = signal(false);
 
@@ -54,7 +57,7 @@ export const insets = computed((): [number, number, number, number] => {
   const left = bare.value ? 0 : atTop.value ? GAP : { wide: sideWidth.value, narrow: RAIL, pinned: OPEN, hidden: GAP }[sideNow.value], edge = bare.value ? 0 : GAP;
   const taken = panel.value ? (panel.value.width ?? 340) + 2 * GAP : 0;
   // A page that would become too small to read keeps its place, and the panel lies over it.
-  return [left, bare.value ? 0 : atTop.value ? STRIP + BAR : BAR, wideness.value - left - taken < 320 ? edge : taken || edge, edge];
+  return [left, bare.value ? 0 : (atTop.value ? STRIP + BAR : BAR) + shelf.value, wideness.value - left - taken < 320 ? edge : taken || edge, edge];
 });
 
 /** Something that hides and comes when pointed at. It stays while the mouse or the keyboard is in it, a menu is open or

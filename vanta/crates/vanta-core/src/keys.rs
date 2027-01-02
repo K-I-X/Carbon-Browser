@@ -79,14 +79,17 @@ const COMMANDS: &[Known] = &[
     vanta("page.devtools", "Page", "Developer tools", &["F12", "Ctrl+Shift+I", "Ctrl+Shift+J"]),
     page("page.star", "Page", "Bookmark this page", &["Ctrl+D"]),
     page("bookmarks.addAll", "Library", "Bookmark all tabs", &["Ctrl+Shift+D"]),
-    page("bookmarks.bar", "Library", "Show or hide the bookmarks bar", &["Ctrl+Shift+B"]),
+    page("bookmarks.bar", "Library", "Bookmarks bar", &["Ctrl+Shift+B"]),
     page("bookmarks.open", "Library", "Bookmarks", &["Ctrl+Shift+O"]),
+    page("bookmarks.import", "Library", "Bring in bookmarks from a file", &[]),
+    page("bookmarks.export", "Library", "Write all bookmarks to a file", &[]),
     page("history.open", "Library", "History", &["Ctrl+H"]),
     page("history.clear", "Library", "Clear browsing data", &["Ctrl+Shift+Delete"]),
     page("downloads.open", "Library", "Downloads", &["Ctrl+J"]),
     page("settings.open", "VANTA", "Settings", &["Ctrl+Comma"]),
     page("pulse.open", "VANTA", "VANTA Pulse", &["Shift+Escape"]),
     page("menu.open", "VANTA", "VANTA's menu", &["Alt+F"]),
+    page("tools.open", "VANTA", "Browser Tools", &["Alt+E"]),
 ];
 
 fn commands() -> impl Iterator<Item = &'static Known> {

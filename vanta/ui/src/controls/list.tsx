@@ -18,13 +18,15 @@ interface ListProps<T> {
   onMenu?: (item: T, e: MouseEvent) => void;
   /** Any other key on a line: Delete, say. */
   onKey?: (item: T, e: KeyboardEvent) => void;
+  /** The last lines are near: bring more. Called again only when there are other items. */
+  onEnd?: () => void;
   /** In pixels. The height of a row, when missing. */
   height?: number;
   class?: string;
 }
 
 /** The keyboard stays on the list itself and `aria-activedescendant` names the line, because a line may not exist. */
-export function List<T>({ items, id, words, label, line, heading, onOpen, onMenu, onKey, height = row.value, class: more = "" }: ListProps<T>) {
+export function List<T>({ items, id, words, label, line, heading, onOpen, onMenu, onKey, onEnd, height = row.value, class: more = "" }: ListProps<T>) {
   const box = useRef<HTMLDivElement>(null);
   const word = useRef(letters()).current;
   const [view, look] = useState({ top: 0, height: 0 });
@@ -70,6 +72,7 @@ export function List<T>({ items, id, words, label, line, heading, onOpen, onMenu
   };
   const keyDown = (e: KeyboardEvent) => {
     if (e.target !== box.current) return;
+    if (e.altKey) return void (at >= 0 && onKey?.(items[at]!, e));
     const page = Math.max(1, Math.floor(view.height / height) - 1);
     const here = at < 0 ? -1 : at;
     if (e.key === "ArrowDown") go(here + 1, 1);
@@ -88,6 +91,8 @@ export function List<T>({ items, id, words, label, line, heading, onOpen, onMenu
 
   const first = Math.max(0, Math.floor(view.top / height) - 6);
   const last = Math.min(items.length, Math.ceil((view.top + view.height) / height) + 6);
+  const end = view.height > 0 && last >= items.length;
+  useEffect(() => void (end && onEnd?.()), [end, items.length]);
   const own = (i: number) => `${label.replace(/\W/g, "")}-${i}`;
   return (
     <div

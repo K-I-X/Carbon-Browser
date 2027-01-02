@@ -446,6 +446,83 @@
     },
     {
       "changed": false,
+      "group": "Page",
+      "id": "page.star",
+      "keys": [
+        "Ctrl+D"
+      ],
+      "title": "Bookmark this page"
+    },
+    {
+      "changed": false,
+      "group": "Library",
+      "id": "bookmarks.addAll",
+      "keys": [
+        "Ctrl+Shift+D"
+      ],
+      "title": "Bookmark all tabs"
+    },
+    {
+      "changed": false,
+      "group": "Library",
+      "id": "bookmarks.bar",
+      "keys": [
+        "Ctrl+Shift+B"
+      ],
+      "title": "Bookmarks bar"
+    },
+    {
+      "changed": false,
+      "group": "Library",
+      "id": "bookmarks.open",
+      "keys": [
+        "Ctrl+Shift+O"
+      ],
+      "title": "Bookmarks"
+    },
+    {
+      "changed": false,
+      "group": "Library",
+      "id": "bookmarks.import",
+      "keys": [],
+      "title": "Bring in bookmarks from a file"
+    },
+    {
+      "changed": false,
+      "group": "Library",
+      "id": "bookmarks.export",
+      "keys": [],
+      "title": "Write all bookmarks to a file"
+    },
+    {
+      "changed": false,
+      "group": "Library",
+      "id": "history.open",
+      "keys": [
+        "Ctrl+H"
+      ],
+      "title": "History"
+    },
+    {
+      "changed": false,
+      "group": "Library",
+      "id": "history.clear",
+      "keys": [
+        "Ctrl+Shift+Delete"
+      ],
+      "title": "Clear browsing data"
+    },
+    {
+      "changed": false,
+      "group": "Library",
+      "id": "downloads.open",
+      "keys": [
+        "Ctrl+J"
+      ],
+      "title": "Downloads"
+    },
+    {
+      "changed": false,
       "group": "VANTA",
       "id": "settings.open",
       "keys": [
@@ -461,6 +538,15 @@
         "Alt+F"
       ],
       "title": "VANTA's menu"
+    },
+    {
+      "changed": false,
+      "group": "VANTA",
+      "id": "tools.open",
+      "keys": [
+        "Alt+E"
+      ],
+      "title": "Browser Tools"
     }
   ],
   "engines": [
@@ -854,6 +940,14 @@
             "value": "aurora"
           },
           {
+            "label": "Your picture",
+            "value": "picture"
+          },
+          {
+            "label": "Your video",
+            "value": "video"
+          },
+          {
             "label": "None",
             "value": "none"
           }
@@ -864,6 +958,20 @@
       "section": "appearance",
       "title": "Wallpaper",
       "words": "background picture new tab live animated"
+    },
+    {
+      "default": "",
+      "description": "VANTA's copy of the file you chose.",
+      "group": "Wallpaper",
+      "key": "appearance.wallpaperFile",
+      "kind": {
+        "placeholder": "",
+        "type": "text"
+      },
+      "restart": false,
+      "section": "appearance",
+      "title": "Your own picture or video",
+      "words": ""
     },
     {
       "default": [],
@@ -1297,6 +1405,45 @@
       "words": "autocomplete url"
     },
     {
+      "default": "",
+      "description": "Where downloads go. Empty is your Downloads folder.",
+      "group": "Saving",
+      "key": "downloads.folder",
+      "kind": {
+        "type": "folder"
+      },
+      "restart": false,
+      "section": "downloads",
+      "title": "Save files in",
+      "words": "location path directory"
+    },
+    {
+      "default": false,
+      "description": "Lets you pick the folder and name every time.",
+      "group": "Saving",
+      "key": "downloads.ask",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "downloads",
+      "title": "Ask where to save each file",
+      "words": ""
+    },
+    {
+      "default": true,
+      "description": "Shows a notification when VANTA isn't the window in front.",
+      "group": "When a download is done",
+      "key": "downloads.notify",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "downloads",
+      "title": "Tell me when a download is done",
+      "words": ""
+    },
+    {
       "default": 100.0,
       "description": "Makes tabs, menus and settings smaller or larger.",
       "group": "Size",
@@ -1411,6 +1558,7 @@
     "appearance.speed": 1.0,
     "appearance.theme": "obsidian",
     "appearance.wallpaper": "metal",
+    "appearance.wallpaperFile": "",
     "appearance.wallpaperOptions": [],
     "appearance.widgets": [
       "closed wide",

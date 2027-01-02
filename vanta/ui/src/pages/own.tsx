@@ -37,8 +37,8 @@ export function OwnPage({ tab }: { tab: Tab }) {
 export function Frame({ title, search, sections, now, go, head, children, aside }: {
   title: string;
   search?: ComponentChildren;
-  /** With `gap`, one begins a new group. */
-  sections: readonly { id: string; title: string; gap?: boolean }[];
+  /** With `gap`, one begins a new group. `level` is how deep it stands in a tree. */
+  sections: readonly { id: string; title: string; gap?: boolean; level?: number }[];
   now: string | null;
   go(id: string): void;
   head: ComponentChildren;
@@ -51,7 +51,7 @@ export function Frame({ title, search, sections, now, go, head, children, aside 
         <h1>{title}</h1>
         {search}
         <div class="o-sections">
-          {sections.map(({ id, title, gap }) => <button key={id} type="button" data-gap={gap || undefined} aria-current={id === now ? "page" : undefined} onClick={() => go(id)}>{title}</button>)}
+          {sections.map(({ id, title, gap, level }) => <button key={id} type="button" dir={level === undefined ? undefined : "auto"} style={level ? { paddingInlineStart: `${8 + Math.min(level, 6) * 13}px` } : undefined} data-gap={gap || undefined} aria-current={id === now ? "page" : undefined} onClick={() => go(id)}>{title}</button>)}
         </div>
       </nav>
       <div class="o-main scroll" tabIndex={-1}>

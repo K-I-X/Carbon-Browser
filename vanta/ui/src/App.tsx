@@ -9,6 +9,7 @@ import { activeTab, win } from "./state/store";
 import { Overview } from "./tabs/Overview";
 import { Side } from "./tabs/Side";
 import { Strip } from "./tabs/Strip";
+import { BookmarksBar, FindBar } from "./tools";
 import { Bar } from "./window/Bar";
 import { PanelBox } from "./window/Panel";
 import "./window/keyboard";
@@ -34,6 +35,7 @@ export function App() {
           <div class="w-top" ref={ref} data-away={away || undefined} data-open={(away && open) || undefined} onFocusIn={() => away && barPeek.show()}>
             {top && <Strip />}
             <Bar />
+            <BookmarksBar />
           </div>
           {away && !open && <div class="w-edge" data-side="top" ref={over} onPointerEnter={() => barPeek.near(80)} onPointerLeave={barPeek.far} />}
           {!top && <Side />}
@@ -43,6 +45,7 @@ export function App() {
       <Stage />
       {overview.value && <Overview />}
       {!gone.value && <PanelBox />}
+      <FindBar />
       <First />
     </>
   );

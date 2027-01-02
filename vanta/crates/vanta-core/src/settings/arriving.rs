@@ -15,11 +15,5 @@ pub const COMMANDS: &[&str] = &[
     "ai.open",
     "page.reader",
     "page.pictureInPicture",
-    "bookmarks.addAll",
-    "bookmarks.bar",
-    "bookmarks.open",
-    "history.open",
-    "history.clear",
-    "downloads.open",
     "pulse.open",
 ];

@@ -1,0 +1,56 @@
+/* The three dots and their menu, the find bar, the bookmarks bar, and the downloads' key. */
+.w-bar > .g-key:last-child { margin-right: 8px; }
+.g-box { width: min(316px, calc(100vw - 42px)); display: flex; flex-direction: column; gap: 8px; margin: -2px -4px -6px; min-height: 0; max-height: min(640px, calc(100vh - 90px)); }
+.v-pop:has(> .g-box) { overflow: hidden; }
+.g-zoom { display: flex; align-items: center; gap: 2px; padding-left: 8px; flex: none; }
+.g-zoom > span { flex: 1; color: var(--soft); }
+.g-zoom > i { width: 1px; height: 16px; background: var(--hair); margin: 0 5px; }
+.g-size { min-width: 46px; height: var(--key-h); border-radius: var(--r-key); text-align: center; }
+.g-size:not(:disabled):hover { background: var(--hover); }
+.g-size:not(:disabled):active { background: var(--press); }
+.g-size:disabled { color: var(--ink2); }
+.g-scroll { position: relative; flex: 1; min-height: 0; margin: 0 -6px; padding: 0 6px 6px; border-top: 1px solid var(--hair); }
+.g-name { font: var(--fine); color: var(--ink2); padding: 9px 8px 3px; }
+.g-line { position: relative; display: flex; align-items: center; gap: 9px; height: max(28px, var(--row-menu)); padding: 0 32px 0 8px; border-radius: var(--r-key); white-space: nowrap; scroll-margin: 30px 6px; }
+.g-line > .v-icon { color: var(--soft); flex: none; }
+.g-line > .cut { flex: 1; }
+.g-line > kbd { font: var(--fine); color: var(--ink2); }
+.g-line > i { position: absolute; right: 9px; display: flex; color: var(--ink2); }
+.g-line[data-under] { color: var(--on-plate); } .g-line[data-under] > .v-icon { color: var(--on-plate); } .g-line[data-under] > :is(kbd, i) { color: var(--on-plate2); }
+.g-line[aria-disabled] > * { color: var(--off); } .g-line[aria-disabled][data-under] > * { color: var(--on-plate2); }
+.g-pin { position: absolute; right: 8px; height: max(28px, var(--row-menu)); display: flex; align-items: center; }
+.g-pin > .v-icon-key { height: 24px; width: 24px; color: var(--on-plate2); }
+.g-pin > .v-icon-key:is(:hover, [aria-expanded="true"], [data-pinned]) { color: var(--on-plate); }
+.g-pin > .v-icon-key:is(:hover, [aria-expanded="true"]) { background: color-mix(in srgb, var(--on-plate) 14%, transparent); box-shadow: none; }
+.g-pin > .v-icon-key[data-pinned] > .v-icon { fill: currentColor; }
+.g-none { padding: 20px; text-align: center; color: var(--ink2); }
+
+.f-bar { position: fixed; z-index: 2; height: 42px; display: flex; align-items: center; gap: 2px; padding: 0 7px; background: var(--up); border: 1px solid var(--rim); border-top: 0; border-radius: 0 0 var(--r-menu) var(--r-menu); box-shadow: var(--lit), var(--sh-menu); }
+.f-field { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 9px; margin-right: 4px; border-radius: var(--r-field); background: var(--well); box-shadow: inset 0 0 0 1px var(--edge), var(--sunk); cursor: text; }
+.f-field:focus-within { box-shadow: inset 0 0 0 1.5px var(--point); }
+.f-bar[data-none] > .f-field { box-shadow: inset 0 0 0 1.5px var(--bad); }
+.f-field > .v-icon { color: var(--ink2); flex: none; }
+.f-field > input { flex: 1; min-width: 0; height: 100%; outline: 0 !important; user-select: text; cursor: text; }
+.f-field > input::placeholder { color: var(--ink2); opacity: 1; }
+.f-field > output { font: var(--fine); color: var(--ink2); white-space: nowrap; }
+.f-bar[data-none] output { color: var(--bad); }
+.f-wish { width: 26px; height: 24px; border-radius: var(--r-key); font: var(--second); color: var(--ink2); }
+.f-wish:hover { background: var(--hover); color: var(--ink); }
+.f-wish[aria-pressed="true"] { background: var(--face); box-shadow: var(--glint); color: var(--on-plate); font-weight: 650; }
+
+.b-bar { position: absolute; top: 100%; right: 0; height: 32px; display: flex; align-items: center; gap: 2px; padding: 0 6px 4px; overflow: hidden; }
+.w-top[data-away] > .b-bar { background: var(--bg); } .w-top[data-away]:not([data-open]) > .b-bar { visibility: hidden; }
+.b-one { display: flex; align-items: center; gap: 7px; height: 26px; max-width: 190px; padding: 0 8px; border-radius: var(--r-key); color: var(--soft); flex: none; }
+.b-one:is(:hover, [data-under], [aria-expanded="true"]) { color: var(--ink); } .b-one > .v-icon { color: var(--ink2); flex: none; }
+.b-one:is(:active, [aria-expanded="true"]) { background: var(--press); }
+.b-bar > p { padding: 0 8px; }
+.b-rest { margin-left: auto; }
+
+.l-key > i { position: absolute; left: 5px; right: 5px; bottom: 2px; height: 2px; border-radius: 1px; background: linear-gradient(90deg, var(--point) calc(var(--v) * 100%), var(--edge) 0); }
+.l-key[data-busy] { color: var(--ink); }
+.l-key[data-fresh]::after { content: ""; position: absolute; right: 5px; top: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--point); }
+
+@media (forced-colors: active) {
+  .g-line[aria-selected="true"] { forced-color-adjust: none; background: Highlight; } .g-line[aria-selected="true"] > * { color: HighlightText; }
+  .f-bar, .f-field { border: 1px solid ButtonBorder; } .f-wish[aria-pressed="true"] { outline: 2px solid Highlight; }
+}

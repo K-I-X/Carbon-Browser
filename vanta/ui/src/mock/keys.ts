@@ -34,7 +34,7 @@ addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLElement && e.target.matches(".v-shortcut[data-on]")) return;
   const shortcut = pressed(e), command = shortcut && list().find((c) => c.keys.includes(shortcut));
   // In the program these are done before the interface hears of them; here the interface does them itself.
-  if (!command || command.id.startsWith("page.find") || (PROGRAM.test(command.id) && /page\.(print|save|source|openFile|devtools)/.test(command.id))) return;
+  if (!command || (PROGRAM.test(command.id) && /page\.(print|save|source|openFile|devtools)/.test(command.id))) return;
   e.preventDefault();
   e.stopPropagation();
   tell("command", command.id);
