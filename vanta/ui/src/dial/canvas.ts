@@ -2,22 +2,20 @@
 import { signal } from "@preact/signals";
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import { run } from "../motion";
 
 /** Windows' high contrast: its few colours and no others. */
 const contrast = matchMedia("(forced-colors: active)");
 export const forced = signal(contrast.matches);
 
 const drawers = new Set<() => void>();
-let queued = false;
-/** Draw every canvas again, once, before the next frame: the theme or the typeface changed. */
-export function lookChanged() {
-  if (queued) return;
-  queued = true;
-  requestAnimationFrame(() => {
-    queued = false;
-    for (const draw of [...drawers]) draw();
-  });
-}
+const again = () => {
+  for (const draw of [...drawers]) draw();
+  // While a new theme fades in, the canvases fade with it.
+  return document.documentElement.getAnimations().some((a) => a.playState === "running");
+};
+/** Draw every canvas again before the next frame: the theme or the typeface changed. */
+export const lookChanged = () => run(again, "draw");
 
 contrast.addEventListener("change", () => {
   forced.value = contrast.matches;
@@ -32,8 +30,6 @@ function follow(canvas: HTMLCanvasElement, draw: () => void) {
     watching = true;
     new MutationObserver(lookChanged).observe(document.documentElement, { attributes: true });
     document.fonts.addEventListener("loadingdone", lookChanged);
-    // Colours fade from theme to theme; draw once more when they have arrived.
-    document.documentElement.addEventListener("transitionend", (event) => event.target === document.documentElement && lookChanged());
   }
   drawers.add(draw);
   const size = new ResizeObserver(draw);
@@ -55,9 +51,10 @@ const tokens = (canvas: HTMLCanvasElement): Token => {
 
 /** Draws in CSS pixels. `px` is the size of one real pixel, for lines that must be sharp. */
 export type Draw = (g: CanvasRenderingContext2D, width: number, height: number, token: Token, px: number) => void;
-/** `deps`: what the drawing depends on, besides its size and the theme. */
-export function useCanvas(draw: Draw, deps: readonly unknown[]): RefObject<HTMLCanvasElement | null> {
-  const ref = useRef<HTMLCanvasElement>(null);
+/** `deps`: what the drawing depends on, besides its size and the theme. What moves by itself calls `.draw()` instead. */
+export function useCanvas(draw: Draw, deps: readonly unknown[]): RefObject<HTMLCanvasElement | null> & { draw(): void } {
+  const ref = useRef(null as HTMLCanvasElement | null) as ReturnType<typeof useCanvas>;
+  ref.draw ??= () => redraw.current();
   const redraw = useRef(() => {});
   useLayoutEffect(() => {
     const canvas = ref.current!;

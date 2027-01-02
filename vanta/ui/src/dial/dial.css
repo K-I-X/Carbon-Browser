@@ -2,21 +2,34 @@
 .dial-metal { opacity: 0; transition: opacity var(--t-page) var(--ease); pointer-events: none; }
 .dial-metal[data-ready] { opacity: 1; }
 
-.day { position: absolute; inset: 0; overflow: hidden; outline: 0; cursor: default; }
+.day { position: absolute; inset: 0; overflow: hidden; outline: 0; cursor: default; touch-action: pan-y; }
 .day[data-can] { cursor: pointer; }
-.day-face { position: absolute; left: 50%; }
-.day-scale { position: absolute; left: 0; top: 0; width: 100%; }
-.day-hand { position: absolute; left: 50%; transform: translateX(-50%); border-radius: var(--r-key); }
+.day[data-held] { cursor: grabbing; }
+.day-scale { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
+/* On a picture the scale needs a ground of its own: as much as makes its figures readable, which is measured. */
+.day-band { position: absolute; inset: 0 0 auto; font: var(--fine); color: var(--ink2); pointer-events: none; }
+.day-band::before { content: ""; position: absolute; inset: 0; opacity: var(--shade, 0); background: radial-gradient(circle at var(--x) var(--y), #0000 calc(var(--r) - var(--b) - .5px), var(--page) calc(var(--r) - var(--b) + .5px) calc(var(--r) + 20px), #0000 calc(var(--r) + 64px)); }
+/* A point on the rim and nothing else: turned round the dial's middle it carries what stands on it along the curve. */
+.day-arm { position: absolute; left: 50%; width: 0; height: 0; pointer-events: none; }
+.day-hand { position: absolute; left: -30px; top: -60px; width: 60px; height: 60px; transform-origin: 50% 97%; border-radius: var(--r-key); }
 .day-hand > * { display: block; }
+/* The pointer catches the lamp on its metal, not on its box. */
+.day-hand[data-lamp]::before { padding: 0; mask: var(--mark-shape); background: radial-gradient(circle 46px at var(--lamp-x) var(--lamp-y), #fff, rgb(255 255 255 / .5) 45%, #0000); }
 .day:focus-visible .day-hand { outline: 1.5px solid var(--point); outline-offset: 5px; }
-.day-plan, .day-tip { position: absolute; margin: 0; font: var(--fine); color: var(--ink2); pointer-events: none; }
-.day-tip { transform: translateY(-100%); }
-.day-plan > *, .day-tip > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.day-plan b, .day-tip b { font: var(--base); color: var(--ink); }
-.day-back { position: absolute; left: 50%; transform: translateX(-50%); height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-key); background: none; color: var(--ink); font: var(--second); white-space: nowrap; }
-.day-back b { margin-left: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgb(from currentColor r g b / .5); }
-.day-back:hover { background: var(--hover); }
-.day-back:active { background: var(--press); }
+/* A bead of light on the inner edge, the light it drags along, and what of it falls on the metal. */
+.day-bead { position: absolute; left: -2.5px; top: -2.5px; width: 5px; height: 5px; border-radius: 50%; background: var(--point); }
+.day-bead::before { content: ""; position: absolute; right: 2.5px; top: 1.75px; width: 74px; height: 1.5px; background: linear-gradient(90deg, #0000, var(--point)); }
+.day-bead::after { content: ""; position: absolute; left: -38px; top: 2.5px; width: 81px; height: 48px; background: radial-gradient(50% 100% at 50% 0, rgb(from var(--point) r g b / .3), #0000); }
+.day-name { position: absolute; left: 0; top: 0; max-width: 200px; margin: 0; font: var(--fine); color: var(--ink2); pointer-events: none; transition: opacity var(--t-fade) linear; }
+.day-name[data-tip] { max-width: 260px; }
+.day-name[data-hide] { opacity: 0; }
+.day-name > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-name b { font: var(--base); color: var(--ink); }
+.dial-time { text-align: center; }
+.dial-time > time { display: inline-block; font: var(--figures, var(--readout-big)); font-variant-numeric: tabular-nums; }
+.dial-time > time > span { display: inline-block; }
+.dial-time > p { width: fit-content; margin: 8px auto 0; color: var(--ink2); }
+.dial-time b { font-weight: inherit; color: var(--ink); }
 
 .ring { position: relative; flex: none; }
 .ring > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -46,6 +59,6 @@
 
 /* High contrast: no metal behind words. A swatch is a picture of a theme and stays one. */
 @media (forced-colors: active) {
-  .day-face, .ring > .disc { display: none; }
+  .ring > .disc, .day-bead::after { display: none; }
   .swatch { forced-color-adjust: none; }
 }

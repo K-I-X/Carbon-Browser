@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { angle, browsed, dayStart, daysAway, HOUR, SLICE, sliceAt, spell, step, ticks, timeAt } from "../src/dial/day.ts";
+import { angle, away, browsed, dayStart, daysAway, ends, home, HOUR, shownAt, SLICE, sliceAt, spell, step, ticks, timeAt } from "../src/dial/day.ts";
 import { ARC, BELOW, FLAT, reach } from "../src/dial/mark.ts";
 import { countdown, minute } from "../src/dial/ring.ts";
 
@@ -10,6 +10,23 @@ const noon = new Date(2026, 4, 12, 12).getTime(), slice = (at: number, minutes =
 test("five degrees are an hour, both ways", () => {
   assert.ok(Math.abs(angle(noon + HOUR, noon) - (5 * Math.PI) / 180) < 1e-12);
   assert.ok(Math.abs(timeAt(angle(noon - 7 * HOUR, noon), noon) - (noon - 7 * HOUR)) < 1);
+});
+
+test("the dial rests between two marks, and the pointer shows now there and the turned time elsewhere", () => {
+  const now = noon + 3 * 60_000;
+  assert.equal(home(now), noon + SLICE / 2);
+  assert.equal(shownAt(home(now), now), now);
+  assert.equal(shownAt(now - 2 * HOUR, now), now - 2 * HOUR);
+  // Going over from one to the other it never runs backwards.
+  let last = -Infinity;
+  for (let off = -30; off <= 30; off += 0.25) {
+    const shown = shownAt(now + off * 60_000, now);
+    assert.ok(shown >= last, `${off} minutes`);
+    last = shown;
+  }
+  assert.ok(ends(noon - HOUR, noon, now) > noon - HOUR && ends(noon - HOUR, noon, now) < noon);
+  assert.equal(away(now - 200 * 60_000, now), "3 h 20 min ago");
+  assert.equal(away(now + 2 * HOUR, now), "2 h from now");
 });
 
 test("marks: twelve an hour, long on the hour, and a day with a clock change has its real length", () => {

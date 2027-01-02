@@ -1,0 +1,219 @@
+// What turns the day dial: the hand, the wheel, the keyboard and time itself. At rest nothing here runs: the pointer and the
+// bead are carried by the graphics card, and a timer looks once a minute.
+import { effect, untracked } from "@preact/signals";
+import { awake, life, NEEDLE, Spring, type Feel } from "../motion";
+import { dialPlace, dialTurn } from "../wallpaper";
+import { angle, ends, home, HOUR, shownAt, timeAt } from "./day.ts";
+
+/** Under the hand, by the wheel or a key, let go, and one mark further every five minutes. */
+const HAND: Feel = { quick: 70, damp: 1 }, WHEEL: Feel = { quick: 15, damp: 1 }, SWING: Feel = { quick: 5.4, damp: 0.74 }, MARK: Feel = { quick: 2.2, damp: 1 };
+/** The dial itself going somewhere else in the page. */
+const PAGE: Feel = { quick: 10.5, damp: 0.92 };
+
+/** In pixels: where the rim is highest, its radius, how wide the scale is, how deep the metal reaches, how large the pointer is. */
+export interface Place {
+  top: number;
+  radius: number;
+  band: number;
+  depth: number;
+  pointer: number;
+}
+const list = (p: Place) => [p.top, p.radius, p.band, p.depth, p.pointer];
+
+/** Where the first-launch film left its own dial. The next dial that appears begins there and goes to its place. */
+export const arriving: { from: Place | null } = { from: null };
+/** Hours are counted from here, so that the numbers stay small. */
+const BASE = home(Date.now());
+/** When a dial was last seen in this window: that is how far a new one has to run. */
+let seen = 0;
+
+export class Turn {
+  readonly arm: HTMLElement;
+  readonly bead: HTMLElement;
+  width = 0;
+  since = 0;
+  until = 0;
+  /** Keep it where it is turned to. */
+  stay = false;
+  held = false;
+  /** How much of the seconds' scale is there, 0 to 1. */
+  readonly seconds = new Spring([0], { quick: 9, damp: 1 }, ([v]) => ((this.bead.style.opacity = v!.toFixed(3)), this.changed()), 0.01);
+  private spring = new Spring([0], SWING, () => this.turned(), 0.0006);
+  private place: Spring;
+  private tilt = new Spring([0], { ...NEEDLE, damp: 0.5 }, ([v]) => (this.hand.style.rotate = v ? `${v.toFixed(2)}deg` : ""), 0.03);
+  private hand: HTMLElement;
+  private changed: () => void;
+  private rested: () => void;
+  private runs: Animation[] = [];
+  private minute = 0;
+  private back = 0;
+  private asleep = 0;
+  /** Out of sight: nothing moves by itself. */
+  private quiet = false;
+  private stops: () => void;
+
+  /** `changed`: something has to be drawn, `rested`: it has come to rest. */
+  constructor(arm: HTMLElement, bead: HTMLElement, place: Place, changed: () => void, rested: () => void) {
+    [this.arm, this.bead, this.changed, this.rested] = [arm, bead, changed, rested];
+    this.hand = arm.firstElementChild as HTMLElement;
+    const now = Date.now(), from = arriving.from;
+    this.place = new Spring(list(from ?? place), PAGE, () => this.moved(), 0.04);
+    // From the film it starts on the hour, as the scale there does. Otherwise it has the time to catch up since it was last seen.
+    const start = from ? Math.floor(now / HOUR) * HOUR - HOUR : now - Math.max(40 * 60_000, Math.min(6 * HOUR, now - seen));
+    arriving.from = null;
+    this.spring.jump([(start - BASE) / HOUR]);
+    this.go(place);
+    const look = () => {
+      clearTimeout(this.asleep);
+      // A window in the background runs on for a minute, a hidden one not at all.
+      if (document.hidden) this.still();
+      else if (awake.value) this.wake();
+      else this.asleep = window.setTimeout(() => this.still(), 60_000);
+    };
+    const end = effect(() => (void life.value, void awake.value, untracked(look)));
+    document.addEventListener("visibilitychange", look);
+    this.stops = () => (end(), document.removeEventListener("visibilitychange", look));
+  }
+
+  get middle() {
+    return BASE + this.spring.at[0]! * HOUR;
+  }
+  /** Where it is going. */
+  get goal() {
+    return BASE + this.spring.goal[0]! * HOUR;
+  }
+  /** What the pointer shows. */
+  get shown() {
+    return shownAt(this.middle, Date.now());
+  }
+  /** Turned to another time, or on the way there. */
+  get away() {
+    return Math.abs(this.goal - home(Date.now())) > 4 * 60_000;
+  }
+  get moving() {
+    return this.spring.moving || this.place.moving;
+  }
+  get where(): Place & { cx: number; cy: number } {
+    const [top, radius, band, depth, pointer] = this.place.at as [number, number, number, number, number];
+    return { top, radius, band, depth, pointer, cx: this.width / 2, cy: top + radius };
+  }
+  /** Radians from the top of the window's piece of the dial. */
+  angleAt(x: number, y: number) {
+    const { cx, cy } = this.where;
+    return Math.atan2(x - cx, cy - y);
+  }
+
+  go(place: Place) {
+    this.place.to(list(place));
+  }
+  /** The time at `x, y` when it was taken comes along with the hand. */
+  drag(time: number, x: number, y: number) {
+    this.to(ends(time - timeAt(this.angleAt(x, y), 0), this.since, this.until), HAND);
+  }
+  wheel(by: number) {
+    this.to(Math.max(this.since, Math.min(this.until, this.goal + by)));
+  }
+  to(time: number, feel = WHEEL) {
+    clearTimeout(this.back);
+    this.spring.to([(time - BASE) / HOUR], feel);
+  }
+  home() {
+    if (!this.held && !this.stay) this.to(home(Date.now()), SWING);
+  }
+  /** Home in a while, unless it is turned again. */
+  later(ms: number | null) {
+    clearTimeout(this.back);
+    if (ms !== null && this.away) this.back = window.setTimeout(() => this.home(), ms);
+  }
+  fit(width: number) {
+    const first = !this.width;
+    this.width = width;
+    if (first) this.home();
+    this.moved();
+  }
+
+  private turned() {
+    const speed = this.spring.speed[0]!;
+    // The marks take the pointer's tip along a little.
+    this.tilt.to([life.peek() === "full" && this.spring.moving ? Math.max(-13, Math.min(13, speed * 1.1)) : 0]);
+    dialTurn.value = angle(this.middle, BASE);
+    this.follow();
+  }
+  private moved() {
+    if (!this.width) return;
+    const { top, radius, band, depth, pointer, cx } = this.where;
+    dialPlace.value = { x: cx, top, radius, band, depth };
+    Object.assign(this.arm.style, { top: `${top}px`, transformOrigin: `0 ${radius}px` });
+    Object.assign(this.bead.style, { top: `${top + band}px`, transformOrigin: `0 ${radius - band}px` });
+    this.hand.style.scale = String(pointer / 60);
+    this.follow();
+  }
+  private follow() {
+    if (!this.width) return;
+    if (this.moving) this.halt();
+    else this.settle();
+    this.changed();
+  }
+  /** By hand, while the dial moves, and where nothing moves by itself. */
+  private halt() {
+    for (const run of this.runs.splice(0)) run.cancel();
+    this.arm.style.rotate = `${angle(this.shown, this.middle)}rad`;
+    if (this.away || this.place.moving) this.seconds.to([0]);
+  }
+  private settle() {
+    this.halt();
+    this.rested();
+    const now = Date.now();
+    if (this.away || life.peek() !== "full" || this.quiet) return void this.seconds.to([0]);
+    // From here on the graphics card moves both, and no script runs.
+    const TEN = 600_000, a = this.span();
+    const pointer = this.arm.animate({ rotate: [now, now + TEN].map((t) => `${angle(t, this.middle)}rad`) }, { duration: TEN });
+    const bead = this.bead.animate({ rotate: [`${-a}rad`, `${a}rad`] }, { duration: 60_000, iterations: Infinity });
+    // Under the pointer on the full minute.
+    bead.currentTime = (now + 30_000) % 60_000;
+    this.runs = [pointer, bead];
+    this.seconds.to([1]);
+  }
+  /** Half of the seconds' scale: a little more than what is in the window. */
+  span() {
+    const { radius, band } = this.where;
+    return Math.asin(Math.min(1, (this.width / 2 + 40) / (radius - band)));
+  }
+
+  private still() {
+    this.quiet = true;
+    for (const run of this.runs.splice(0)) run.cancel();
+    this.arm.style.rotate = `${angle(this.shown, this.middle)}rad`;
+    this.seconds.to([0]);
+  }
+  private wake() {
+    this.quiet = false;
+    seen = Date.now();
+    this.tick();
+    if (this.width && !this.moving) this.follow();
+  }
+  /** Once a minute: the figures change, and every five the dial goes one mark further. */
+  private tick = () => {
+    clearTimeout(this.minute);
+    if (document.hidden) return;
+    const now = Date.now();
+    seen = now;
+    if (this.width && !this.held && !this.away && this.goal !== home(now)) this.to(home(now), Math.abs(this.goal - now) < 2 * 300_000 ? MARK : SWING);
+    else if (this.width && !this.moving) this.resync(now);
+    this.minute = window.setTimeout(this.tick, 60_000 - (now % 60_000) + 8);
+  };
+  /** The graphics card counts by itself; after the computer slept it is behind. */
+  private resync(now: number) {
+    const bead = this.runs[1], off = bead ? Math.abs(Number(bead.currentTime) % 60_000 - ((now + 30_000) % 60_000)) : 1e9;
+    if (off > 200 && off < 59_800) this.follow();
+    else this.changed();
+  }
+
+  stop() {
+    this.stops();
+    for (const timer of [this.minute, this.back, this.asleep]) clearTimeout(timer);
+    for (const run of this.runs) run.cancel();
+    dialPlace.value = null;
+    seen = Date.now();
+  }
+}

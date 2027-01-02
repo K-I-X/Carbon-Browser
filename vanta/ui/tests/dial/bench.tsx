@@ -2,12 +2,14 @@
 import { signal } from "@preact/signals";
 import { render } from "preact";
 import { useState } from "preact/hooks";
-import { connect } from "../../src/bridge";
+import { call, connect } from "../../src/bridge";
 import { HOUR, SLICE, dayStart, type Planned, type Slice } from "../../src/dial/day";
 import { DayDial } from "../../src/dial/DayDial";
+import { DialTime } from "../../src/dial/DialTime";
 import type { Second } from "../../src/dial/ring";
 import { AssistantDial, FocusDial, Swatch } from "../../src/dial/Ring";
 import { LoadingScale, MemoryScale, type Stage } from "../../src/dial/Scale";
+import { Wallpaper } from "../../src/wallpaper";
 import { trying } from "../../src/look/look";
 import { THEMES } from "../../src/look/themes";
 import { mock } from "../../src/mock/host";
@@ -16,6 +18,7 @@ import { start } from "../../src/state/store";
 connect(mock);
 await start();
 const wants = new URLSearchParams(location.search);
+for (const [key, value] of wants) if (key.includes(".")) await call("settings", { cmd: "set", key, value });
 trying.value = THEMES.find((t) => t.id === wants.get("theme")) ?? null;
 
 const seeded = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -29,7 +32,7 @@ function week(now: number): Slice[] {
         slices.push({ at: t, minutes: Math.max(0.5, Math.min(5, random() * 3.6 + 1.4)), title: TITLES[Math.floor(random() * TITLES.length)]! });
   return slices;
 }
-const said = signal("");
+const said = signal(""), low = signal(wants.has("low"));
 
 function Day() {
   const now = Date.now(), slices = week(now);
@@ -37,7 +40,10 @@ function Day() {
   const empty = wants.has("empty");
   return (
     <main style="position:absolute;inset:0;background:var(--page)">
-      <DayDial {...(empty ? {} : { slices, planned })} onSlice={(s) => (said.value = `opened ${s.title}`)} onPlanned={(p) => (said.value = `opened ${p.title}`)} onTurn={(t) => (said.value = `turned ${new Date(t).toISOString()}`)} {...(wants.has("low") && { top: 137, radius: 1900, band: 50, depth: 330, pointer: 50 })} />
+      <Wallpaper id={wants.get("w") ?? "metal"} />
+      <DayDial {...(empty ? {} : { slices, planned })} onSlice={(s) => (said.value = `opened ${s.title}`)} onPlanned={(p) => (said.value = `opened ${p.title}`)} onTurn={(t) => (said.value = `turned ${new Date(t).toISOString()}`)} {...(low.value && { top: 137, radius: 1900, band: 50, depth: 330, pointer: 50 })} />
+      <div style="position:absolute;left:50%;top:88px;translate:-50% 0;pointer-events:none"><DialTime /></div>
+      <button id="low" style="position:absolute;right:20px;bottom:20px" onClick={() => (low.value = !low.value)}>Other layout</button>
       <output id="said" hidden>{said}</output>
     </main>
   );

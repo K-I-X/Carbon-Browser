@@ -10,6 +10,9 @@ const source = (onLight: boolean) => {
   return url;
 };
 
+/** The mark's shape as a CSS picture, to cut light out with. */
+export const SHAPE = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="${FLAT}"/></svg>`)}")`;
+
 interface Props {
   size: number;
   /** One colour, the text's own. In high contrast it always is, unless this is false. */

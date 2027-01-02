@@ -11,35 +11,48 @@ async function open(query = "") {
   await page.routeWebSocket(/./, () => {});
   // Counts what is drawn, and when.
   await page.addInitScript(() => {
-    window.drawn = { lines: 0, metal: 0, frames: 0 };
-    const { stroke, putImageData } = CanvasRenderingContext2D.prototype, frame = window.requestAnimationFrame;
-    CanvasRenderingContext2D.prototype.stroke = function (...a) { window.drawn.lines++; window.drawn.first ??= performance.now(); return stroke.apply(this, a); };
-    CanvasRenderingContext2D.prototype.putImageData = function (...a) { window.drawn.metal++; window.drawn.metalAt ??= performance.now(); return putImageData.apply(this, a); };
+    window.drawn = { lines: 0, frames: 0 };
+    const { stroke } = CanvasRenderingContext2D.prototype, frame = window.requestAnimationFrame;
+    CanvasRenderingContext2D.prototype.stroke = function (...a) { window.drawn.lines++; return stroke.apply(this, a); };
     window.requestAnimationFrame = (f) => (window.drawn.frames++, frame(f));
   });
   // Half past two in the afternoon, so that there is a past and a future.
   await page.clock.install({ time: new Date(2026, 4, 12, 14, 30) });
-  await page.goto(`${base}tests/dial/bench.html?${query}`);
-  await page.waitForFunction(() => window.drawn.metal > 0);
+  // Without the living metal: here it is painted by the processor, and a minute of the clock would take one.
+  await page.goto(`${base}tests/dial/bench.html?w=none&${query}`);
+  await page.waitForFunction(() => window.drawn.lines > 0);
   return page;
 }
 const page = await open();
 const dial = page.getByRole("slider", { name: "Your day" }), text = () => dial.getAttribute("aria-valuetext");
 const said = () => page.evaluate(() => document.querySelector("#said").textContent);
 const press = (key) => page.keyboard.press(key);
-const settle = () => page.clock.runFor(1500);
+const settle = () => page.clock.runFor(4000);
+/** The bead and the pointer: how many run by themselves. */
+const running = (p = page) => p.evaluate(() => document.querySelector(".day").getAnimations({ subtree: true }).filter((a) => a.playState === "running").length);
+const figures = () => page.locator(".dial-time time").getAttribute("aria-label");
+const away = () => page.locator(".dial-time b").count();
 
-const order = await page.evaluate(() => window.drawn);
-assert.ok(order.first < order.metalAt, "the scale doesn't wait for the metal");
-
-// At rest nothing is drawn: a minute passes and the hand moves once.
+// It opens somewhere else and runs to now.
+assert.notEqual(await figures(), "2:30 PM");
 await settle();
+assert.equal(await figures(), "2:30 PM");
+assert.equal(await away(), 0);
+
+// At rest no script runs: the graphics card carries the pointer and the bead.
+assert.equal(await running(), 2);
 const before = await page.evaluate(() => ({ ...window.drawn }));
 await page.clock.runFor(20_000);
 assert.deepEqual(await page.evaluate(() => ({ ...window.drawn })), before, "nothing runs while nothing changes");
+// The next minute, and the dial's next mark with the pointer back at its other side.
+await page.clock.runFor(36_000);
+assert.equal(await figures(), "2:31 PM");
+await page.clock.runFor(4 * 60_000 + 4000);
+assert.equal(await figures(), "2:35 PM");
+assert.equal(await running(), 2);
 
 await dial.focus();
-assert.match(await text(), /12 May.*2:30|May 12.*2:30/);
+assert.match(await text(), /12 May.*2:35|May 12.*2:35/);
 await press("ArrowLeft");
 const first = await text();
 await press("ArrowLeft");
@@ -57,18 +70,49 @@ assert.match(await said(), /^turned 2026-05-11/);
 await press("Home");
 await settle();
 assert.match(await text(), /12 May|May 12/);
-assert.equal(await page.locator(".day-back").count(), 0);
+assert.equal(await away(), 0);
 
-// The wheel turns it, and there is a way back for the mouse.
-const box = await dial.boundingBox();
-await page.mouse.move(box.x + box.width / 2, box.y + 500);
+// The wheel turns it, and after a while it swings back.
+const box = await dial.boundingBox(), middle = box.x + box.width / 2;
+await page.mouse.move(middle, box.y + 500);
 await page.mouse.wheel(0, 400);
+await page.clock.runFor(1200);
+assert.match(await page.locator(".dial-time b").textContent(), /h.* ago$/);
+assert.equal(await running(), 0, "the bead is only there when it shows now");
 await settle();
-const back = page.locator(".day-back");
-assert.match(await back.textContent(), /Back to now/);
-await back.click();
+assert.equal(await away(), 0);
+assert.equal(await running(), 2);
+
+// The hand: what was taken stays under it, and let go it swings back. Taken again halfway, it follows at once.
+const shown = async () => Number(await dial.getAttribute("aria-valuenow"));
+const now = await shown();
+await page.mouse.down();
+await page.mouse.move(middle + 200, box.y + 500, { steps: 5 });
+await page.clock.runFor(600);
+const there = await shown();
+assert.ok(there < now - 60, `the day before comes from the left: ${now - there} minutes`);
+await page.clock.runFor(5000);
+assert.equal(await shown(), there, "it stays in the hand");
+await page.mouse.up();
+await page.clock.runFor(120);
+const swinging = await shown();
+assert.ok(swinging > there && swinging < now, "it is on its way");
+await page.mouse.down();
+await page.mouse.move(middle + 260, box.y + 500, { steps: 3 });
+await page.clock.runFor(600);
+assert.ok((await shown()) < swinging, "caught on the way");
+await page.mouse.up();
 await settle();
-assert.equal(await back.count(), 0);
+assert.ok(Math.abs((await shown()) - now) < 2);
+
+// Another layout: it goes there, and comes to rest exactly there.
+await page.locator("#low").evaluate((b) => b.click());
+await page.clock.runFor(100);
+const top = () => page.evaluate(() => parseFloat(document.querySelector(".day-arm").style.top));
+assert.ok((await top()) < 276 && (await top()) > 137, "on the way");
+await settle();
+assert.equal(await top(), 137);
+
 // It doesn't turn past what there is.
 for (let i = 0; i < 30; i++) await page.mouse.wheel(0, 2000);
 await settle();
@@ -80,6 +124,15 @@ const empty = await open("empty");
 assert.match(await empty.getByRole("img", { name: /^Clock/ }).getAttribute("aria-label"), /2:30/);
 assert.equal(await empty.getByRole("slider").count(), 0);
 await empty.close();
+
+// Calm has no bead; off goes everywhere at once; high contrast keeps its marks and words.
+for (const [life, count] of [["calm", 0], ["off", 0]]) {
+  const quiet = await open(`appearance.life=${life}`);
+  await quiet.clock.runFor(life === "off" ? 50 : 4000);
+  assert.equal(await running(quiet), count, life);
+  assert.equal(await quiet.locator(".dial-time time").getAttribute("aria-label"), "2:30 PM");
+  await quiet.close();
+}
 
 // The others say what they show.
 const others = await open("dials");

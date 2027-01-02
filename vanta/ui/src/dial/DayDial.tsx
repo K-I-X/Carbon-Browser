@@ -1,291 +1,348 @@
-// The day as one large dial. Left of the pointer, minutes browsed in each five; right of it, what is planned. It can turn
-// back to earlier days. Without history it is only a clock, and then it takes no focus and does not turn.
+// The day as one large dial. Left of the pointer, minutes browsed in each five; right of it, what is planned. It runs in real
+// time, and the hand, the wheel and the keyboard turn it to other times. Without history it is only a clock: it can still be
+// turned for the pleasure of it, but there is nothing to read, so it takes no focus. Lies on a <Wallpaper>.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { calm, ms, theme } from "../look/look";
-import { isDark, metalOf } from "../look/theme";
-import { useCanvas, usePixels } from "./canvas";
-import { angle, browsed, daysAway, HOUR, type Planned, SLICE, type Slice, sliceAt, spell, step, ticks, timeAt } from "./day";
-import { Mark } from "./Mark";
-import { FAN, fan } from "./metal";
-import { useNow } from "./now";
+import { lamp, onLamp, run, useAttached } from "../motion";
+import { theme } from "../look/look";
+import { isDark } from "../look/theme";
+import { onWallpaper } from "../wallpaper";
+import { forced, useCanvas } from "./canvas";
+import { angle, browsed, dayStart, daysAway, HOUR, type Planned, SLICE, type Slice, sliceAt, spell, step, ticks, timeAt } from "./day";
+import { dialTime } from "./DialTime";
+import { Mark, SHAPE } from "./Mark";
+import { arriving, type Place, Turn } from "./turn";
 import "./dial.css";
 
-interface Props<S extends Slice, P extends Planned> {
+interface Props<S extends Slice, P extends Planned> extends Partial<Place> {
   slices?: readonly S[];
   planned?: readonly P[];
   /** How far back there is anything to turn to. Without it, as far as `slices` goes. */
   since?: number;
-  /** Called with the time under the pointer when the dial has turned, so the page can fetch that day. */
+  /** Called with the time under the pointer when another day comes up and when the dial has come to rest, to fetch that day. */
   onTurn?(middle: number): void;
   onSlice?(slice: S): void;
   onPlanned?(planned: P): void;
-  /** Where the rim is highest, its radius, the width of the scale, how deep the metal reaches, and the pointer's size. */
-  top?: number;
-  radius?: number;
-  band?: number;
-  depth?: number;
-  pointer?: number;
+  /** Stays where it is turned to, as long as this is true. */
+  stay?: boolean;
 }
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const date = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" });
+const otherDay = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
 const shortDay = new Intl.DateTimeFormat(undefined, { weekday: "short" });
-const pen = new OffscreenCanvas(1, 1).getContext("2d")!;
-/** About how wide a label is. */
-const wide = (text: string) => {
-  pen.font = '500 13px "National Park", sans-serif';
-  return pen.measureText(text).width;
-};
-const px = (n: number) => `${n}px`;
 const twelve = clock.resolvedOptions().hour12;
+/** How far from the lamp the engraving still catches it. */
+const REACH = 150;
+const radiusFor = (width: number) => (width > 2900 ? 3000 : width > 2000 ? 1900 : 1180);
+const bell = (x: number, wide: number) => Math.exp(-((x / wide) ** 2));
 
 export function DayDial<S extends Slice, P extends Planned>(props: Props<S, P>) {
-  const { slices = [], planned = [], onTurn, onSlice, onPlanned, top = 276, band = 54, depth = 640, pointer = 60 } = props;
-  const now = useNow();
-  const root = useRef<HTMLDivElement>(null);
+  const { slices = [], planned = [], onTurn, onSlice, onPlanned, top = 276, band = 54, depth = 640, pointer = 60, stay = false } = props;
+  const root = useRef<HTMLDivElement>(null), names = useRef<HTMLDivElement>(null), dial = useRef<Turn>(null);
   const [[width, height], resize] = useState([0, 0]);
-  /** The time under the pointer, while that isn't now. */
-  const [turned, turn] = useState<number | null>(null);
   const [chosen, choose] = useState<S | P | null>(null);
-  const [byKey, setByKey] = useState(false);
-  const goal = useRef<number | null>(null);
-  const frame = useRef(0);
+  const [holding, hold] = useState(false);
+  /** To the minute, for the words: what the pointer shows, and where the dial is going. */
+  const [time, tell] = useState(() => Math.floor(Date.now() / 60_000) * 60_000);
 
-  const radius = props.radius ?? (width > 2900 ? 3000 : width > 2000 ? 1900 : 1180);
-  const middle = turned ?? now;
-  const since = Math.min(now, props.since ?? slices[0]?.at ?? now);
-  const until = planned.reduce((last, p) => Math.max(last, p.at), now);
+  const radius = props.radius ?? radiusFor(width || innerWidth);
+  /** From the film it comes from further down, and its drawing has to reach there. */
+  const from = useRef(arriving.from?.top ?? 0).current;
+  const now = Date.now();
+  const since = Math.min(now, props.since ?? slices[0]?.at ?? now), last = planned.reduce((end, p) => Math.max(end, p.at), now);
   const alive = since < now - HOUR || slices.length > 0 || planned.length > 0;
+  const entries = [...slices.filter((s) => s.minutes > 0), ...planned] as (S | P)[];
+  const isPlanned = (entry: S | P): entry is P => (planned as readonly (S | P)[]).includes(entry);
 
-  useLayoutEffect(() => {
-    const element = root.current!, read = () => resize([element.clientWidth, element.clientHeight]);
-    read();
-    const size = new ResizeObserver(read);
-    size.observe(element);
-    return () => (size.disconnect(), cancelAnimationFrame(frame.current));
-  }, []);
-
-  /** Turns like a damped needle: fast at first, settled in a third of a second. */
-  const turnTo = (time: number) => {
-    const to = Math.max(since, Math.min(until, time)), home = Math.abs(to - now) < 60_000;
-    goal.current = to;
-    cancelAnimationFrame(frame.current);
-    let at = middle, before = performance.now();
-    const go = (moment: number) => {
-      at += (to - at) * (calm.peek() ? 1 : 1 - Math.exp(-(moment - before) / ms(65)));
-      before = moment;
-      if (Math.abs(to - at) > SLICE / 20) {
-        turn(at);
-        frame.current = requestAnimationFrame(go);
-        return;
-      }
-      goal.current = null;
-      turn(home ? null : to);
-      onTurn?.(to);
-    };
-    frame.current = requestAnimationFrame(go);
+  const at = (moment: number, r: number, middle = dial.current!.middle) => {
+    const { cx, cy } = dial.current!.where, a = angle(moment, middle);
+    return [cx + Math.sin(a) * r, cy - Math.cos(a) * r] as const;
   };
-  const latest = useRef(turnTo);
-  latest.current = turnTo;
-  const from = useRef(middle);
-  from.current = middle;
+  const halfOf = ({ cx, radius }: { cx: number; radius: number }) => Math.asin(Math.min(1, cx / radius)) + 0.03;
+
+  const scale = useCanvas((g, w, _h, token) => {
+    const turn = dial.current;
+    if (!turn?.width) return;
+    const { cx, cy, radius, band } = turn.where, { middle } = turn, now = Date.now(), half = halfOf({ cx, radius });
+    const ink = token("--ink"), ink2 = token("--ink2"), mark = token("--mark"), off = token("--mark-off"), plan = token("--warn"), face = token("--f");
+    const line = (a: number, from: number, to: number) => {
+      const x = Math.sin(a), y = -Math.cos(a);
+      g.moveTo(cx + x * from, cy + y * from);
+      g.lineTo(cx + x * to, cy + y * to);
+    };
+    const stroke = (colour: string, alpha: number, thick: number, path: () => void) => {
+      g.strokeStyle = colour;
+      g.globalAlpha = alpha;
+      g.lineWidth = thick;
+      g.beginPath();
+      path();
+      g.stroke();
+    };
+    // The two polished edges that hold the scale: brightest where the room's light is.
+    for (const [r, bright] of [[radius, 1], [radius - band, 0.6]] as const) {
+      const shine = g.createLinearGradient(0, 0, w, 0);
+      for (let i = 0; i <= 20; i++) {
+        const d = (Math.asin(Math.max(-1, Math.min(1, ((i / 20) * w - cx) / r))) * 180) / Math.PI;
+        const lit = bell(d + 5, 9) + 0.5 * bell(d - 18, 6) + 0.35 * bell(d + 31, 5);
+        shine.addColorStop(i / 20, `rgb(from ${ink} r g b / ${Math.min(1, 0.16 + 0.84 * bright * lit).toFixed(3)})`);
+      }
+      const end = Math.asin(Math.min(1, cx / r)) + 0.02;
+      stroke(shine as unknown as string, 1, bright === 1 ? 1.2 : 1, () => g.arc(cx, cy, r, -end - Math.PI / 2, end - Math.PI / 2));
+    }
+    // The seconds stand still; the bead goes over them once a minute.
+    const seconds = turn.seconds.at[0]!, span = turn.span();
+    if (seconds > 0.01) stroke(ink2, 0.75 * seconds, 1, () => {
+      for (let i = 0; i <= 60; i++) line(((i - 30) / 30) * span, radius - band + 2, radius - band + (i % 5 ? 5 : 9));
+    });
+    const all = ticks(middle, half);
+    for (const past of [true, false])
+      for (const size of [0, 1, 2] as const)
+        stroke(past ? mark : off, [0.55, 0.82, 1][size]!, size === 2 ? 1.6 : 1, () => {
+          for (const t of all) if (t.size === size && t.at <= now === past) line(angle(t.at, middle), radius - 6, radius - [11, 15, 22][size]!);
+        });
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.globalAlpha = 1;
+    for (const t of all) {
+      if (t.size < 2) continue;
+      const a = angle(t.at, middle);
+      g.save();
+      g.translate(cx + Math.sin(a) * (radius - 35), cy - Math.cos(a) * (radius - 35));
+      g.rotate(a);
+      g.fillStyle = t.at <= now ? ink : ink2;
+      // Midnight carries the name of the day that begins.
+      g.font = `${t.hour ? 500 : 600} ${t.hour ? 14 : 13}px ${face}`;
+      g.fillText(t.hour ? String(twelve ? t.hour % 12 || 12 : t.hour) : shortDay.format(t.at), 0, 1);
+      g.restore();
+    }
+    const bar = (s: S) => line(angle(s.at + SLICE / 2, middle), radius + 5, radius + 6 + Math.min(5, s.minutes) * 3.6);
+    stroke(mark, 0.72, 1.6, () => {
+      for (const s of slices) if (s.minutes > 0 && s !== chosen && Math.abs(angle(s.at, middle)) < half) bar(s);
+    });
+    if (chosen && !isPlanned(chosen)) stroke(mark, 1, 3, () => bar(chosen as S));
+    for (const p of planned) {
+      const a = angle(p.at, middle), b = angle(p.at + p.minutes * 60_000, middle);
+      if (b < -half || a > half) continue;
+      stroke(plan, 1, p === chosen ? 4 : 2, () => g.arc(cx, cy, radius + 7, a - Math.PI / 2, Math.max(b, a + 0.002) - Math.PI / 2));
+      const [x, y] = at(p.at, radius + 7, middle);
+      stroke(plan, 1, 1, () => (g.moveTo(Math.round(x) + 0.5, y), g.lineTo(Math.round(x) + 0.5, y - 34)));
+    }
+    // Turned away, now has a mark of its own.
+    if (Math.abs(turn.shown - now) > 60_000) stroke(token("--point"), 1, 2, () => line(angle(now, middle), radius + 9, radius - 24));
+  }, [width, height, slices, planned, chosen]);
+
+  // The same engraving once more, only where the lamp is: brighter the nearer it is.
+  const shine = useCanvas((g, _w, _h, token) => {
+    const turn = dial.current, box = root.current;
+    if (!turn?.width || !box || lamp.on < 0.01 || forced.peek()) return;
+    const { cx, cy, radius, band } = turn.where, { middle } = turn, { left, top } = box.getBoundingClientRect(), x = lamp.x - left, y = lamp.y - top;
+    const far = Math.hypot(x - cx, y - cy);
+    if (far < radius - band - REACH || far > radius + REACH || y > cy) return;
+    const a = Math.atan2(x - cx, cy - y), wide = REACH / radius, ink = token("--ink"), light = g.createRadialGradient(x, y, 0, x, y, REACH);
+    for (const [stop, alpha] of [[0, 1], [0.35, 0.62], [0.7, 0.16], [1, 0]] as const) light.addColorStop(stop, `rgb(from ${ink} r g b / ${alpha * lamp.on})`);
+    g.strokeStyle = light;
+    for (const [r, thick] of [[radius, 1.8], [radius - band, 1.5]] as const) {
+      g.lineWidth = thick;
+      g.beginPath();
+      g.arc(cx, cy, r, a - wide - Math.PI / 2, a + wide - Math.PI / 2);
+      g.stroke();
+    }
+    for (const size of [0, 1, 2]) {
+      g.lineWidth = size === 2 ? 2 : 1.3;
+      g.beginPath();
+      for (const t of ticks(middle + timeAt(a, 0), wide)) {
+        const b = angle(t.at, middle);
+        if (t.size !== size) continue;
+        g.moveTo(cx + Math.sin(b) * (radius - 6), cy - Math.cos(b) * (radius - 6));
+        g.lineTo(cx + Math.sin(b) * (radius - [11, 15, 22][size]!), cy - Math.cos(b) * (radius - [11, 15, 22][size]!));
+      }
+      g.stroke();
+    }
+  }, [width, height]);
+
+  /** Puts the names beside what they belong to: not outside the window, not over the pointer, not over the one before. */
+  const name = () => {
+    const turn = dial.current!, { cx, radius, pointer } = turn.where, half = halfOf(turn.where);
+    let free = 0;
+    for (const element of names.current!.children as HTMLCollectionOf<HTMLElement>) {
+      const moment = Number(element.dataset.at), [x, y] = at(moment, radius), wide = element.offsetWidth;
+      if (element.dataset.tip === undefined) {
+        const hide = x < free || x < 0 || x + 8 + wide > width - 8 || (x + wide > cx - pointer / 2 - 8 && x < cx + pointer / 2 + 8) || Math.abs(angle(moment, turn.middle)) > half;
+        element.toggleAttribute("data-hide", hide);
+        if (!hide) free = x + wide + 24;
+        element.style.translate = `${x + 8}px ${y - 43}px`;
+        continue;
+      }
+      // Beside the pointer, never over it. Right under the pointer there is no side, so it is always the same one.
+      const side = x < cx + 20 ? -1 : 1, edge = cx + side * (pointer / 2 + 10), middle = Math.max(wide / 2 + 8, Math.min(width - wide / 2 - 8, x));
+      const near = (middle - edge) * side < wide / 2;
+      element.style.textAlign = near ? (side < 0 ? "right" : "left") : "center";
+      element.style.translate = `${near ? (side < 0 ? edge - wide : edge) : middle - wide / 2}px calc(${y - 32}px - 100%)`;
+    }
+  };
+
+  const day = useRef(0);
+  const picture = () => {
+    const turn = dial.current!, { shown } = turn, far = Math.abs(shown - Date.now()) > 60_000;
+    scale.draw();
+    shine.draw();
+    name();
+    tell(Math.floor(shown / 60_000) * 60_000);
+    dialTime.value = far ? Math.floor(shown / 60_000) * 60_000 : null;
+    // Turned by the wheel or the hand, it names what the pointer passes.
+    if (!pointed.current) choose(turn.away ? under(turn.middle) : null);
+    if (dayStart(turn.middle) !== day.current) onTurn?.(((day.current = dayStart(turn.middle)), turn.middle));
+    return false;
+  };
+  const under = (moment: number) => planned.find((p) => moment >= p.at - SLICE && moment <= p.at + Math.max(5, p.minutes) * 60_000) ?? sliceAt(slices, moment);
+  /** The mouse or the keyboard has chosen something; until it leaves, the dial doesn't choose. */
+  const pointed = useRef(false);
+
+  // What the long-lived parts call is always what was drawn last.
+  const latest = useRef({ picture, rested: () => {} });
+  latest.current = { picture, rested: () => onTurn?.(dial.current!.middle) };
+  useLayoutEffect(() => {
+    const element = root.current!, [arm, bead] = element.querySelectorAll<HTMLElement>(".day-arm");
+    const draw = () => latest.current.picture();
+    const turn = (dial.current = new Turn(arm!, bead!, { top, radius, band, depth, pointer }, () => run(draw, "draw"), () => latest.current.rested()));
+    const size = new ResizeObserver(() => resize([element.clientWidth, element.clientHeight]));
+    resize([element.clientWidth, element.clientHeight]);
+    size.observe(element);
+    const light = () => shine.draw(), dark = onLamp(() => run(() => (light(), false), "draw"));
+    return () => (size.disconnect(), dark(), turn.stop(), (dialTime.value = null));
+  }, []);
+  useLayoutEffect(() => {
+    const turn = dial.current!;
+    turn.go({ top, radius, band, depth, pointer });
+    if (width) turn.fit(width);
+  }, [width, top, radius, band, depth, pointer]);
+  useLayoutEffect(() => void Object.assign(dial.current!, alive ? { since, until: last } : { since: now - 24 * HOUR, until: now + 12 * HOUR }));
+  useLayoutEffect(() => void (dial.current!.width && run(() => latest.current.picture(), "draw")), [slices, planned, chosen]);
   useEffect(() => {
-    if (!alive) return;
+    dial.current!.stay = stay;
+    if (!stay) dial.current!.later(600);
+  }, [stay]);
+  useEffect(() => {
     const element = root.current!;
     // Not through Preact: a wheel handler that may stop the page from scrolling has to say so.
     const wheel = (event: WheelEvent) => {
       if (event.ctrlKey) return;
       event.preventDefault();
-      const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 33 : 1;
-      choose(null);
-      latest.current((goal.current ?? from.current) - (event.deltaY || event.deltaX) * lines * HOUR * 0.03);
+      pointed.current = false;
+      const turn = dial.current!;
+      turn.wheel(-(event.deltaY || event.deltaX) * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 33 : 1) * HOUR * 0.006);
+      turn.later(1800);
     };
     element.addEventListener("wheel", wheel, { passive: false });
     return () => element.removeEventListener("wheel", wheel);
-  }, [alive]);
+  }, []);
 
-  const cx = width / 2, cy = top + radius;
-  const place = (time: number, r: number) => {
-    const a = angle(time, middle);
-    return [cx + Math.sin(a) * r, cy - Math.cos(a) * r] as const;
+  const inside = (event: MouseEvent) => {
+    const { left, top } = root.current!.getBoundingClientRect();
+    return [event.clientX - left, event.clientY - top] as const;
   };
-  const half = Math.asin(Math.min(1, cx / radius)) + 0.02;
-  /** The scale's drawing ends where the scale leaves the window. */
-  const tall = Math.min(height, top + radius - Math.sqrt(Math.max(0, radius * radius - cx * cx)) + band + 4);
-
-  const scale = useCanvas(
-    (g, w, _h, token) => {
-      if (!w) return;
-      const ink = token("--ink"), ink2 = token("--ink2"), mark = token("--mark"), off = token("--mark-off"), plan = token("--warn"), face = token("--f");
-      const line = (time: number, a: number, b: number, alpha: number, thick: number, colour: string) => {
-        g.strokeStyle = colour;
-        g.globalAlpha = alpha;
-        g.lineWidth = thick;
-        g.beginPath();
-        g.moveTo(...place(time, a));
-        g.lineTo(...place(time, b));
-        g.stroke();
-      };
-      const arc = (r: number, a: number, b: number) => {
-        g.beginPath();
-        g.arc(cx, cy, r, a - Math.PI / 2, b - Math.PI / 2);
-        g.stroke();
-      };
-      // The two polished edges that hold the scale: brightest where the lamp is.
-      for (const [r, bright] of [[radius, 1], [radius - band, 0.6]] as const) {
-        const shine = g.createLinearGradient(0, 0, w, 0);
-        for (let i = 0; i <= 20; i++) {
-          const d = (Math.asin(Math.max(-1, Math.min(1, ((i / 20) * w - cx) / r))) * 180) / Math.PI;
-          const lit = Math.exp(-(((d + 5) / 9) ** 2)) + 0.5 * Math.exp(-(((d - 18) / 6) ** 2)) + 0.35 * Math.exp(-(((d + 31) / 5) ** 2));
-          shine.addColorStop(i / 20, `rgb(from ${ink} r g b / ${Math.min(1, 0.16 + 0.84 * bright * lit).toFixed(3)})`);
-        }
-        g.strokeStyle = shine;
-        g.lineWidth = bright === 1 ? 1.2 : 1;
-        const end = Math.asin(Math.min(1, cx / r)) + 0.02;
-        arc(r, -end, end);
-      }
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      for (const { at, size, hour } of ticks(middle, half)) {
-        const past = at <= now;
-        line(at, radius - 6, radius - [11, 15, 22][size]!, [0.55, 0.82, 1][size]!, size === 2 ? 1.6 : 1, past ? mark : off);
-        if (size < 2) continue;
-        const [x, y] = place(at, radius - 36);
-        g.save();
-        g.translate(x, y);
-        g.rotate(angle(at, middle));
-        g.globalAlpha = 1;
-        g.fillStyle = past ? ink : ink2;
-        // Midnight carries the name of the day that begins.
-        g.font = `${hour ? 500 : 600} ${hour ? 14 : 13}px ${face}`;
-        g.fillText(hour ? String(twelve ? hour % 12 || 12 : hour) : shortDay.format(at), 0, 1);
-        g.restore();
-      }
-      for (const slice of slices) {
-        if (slice.minutes <= 0 || Math.abs(angle(slice.at, middle)) > half) continue;
-        const on = slice === chosen;
-        line(slice.at + SLICE / 2, radius + 5, radius + 6 + Math.min(5, slice.minutes) * 3.6, on ? 1 : 0.72, on ? 3 : 1.6, mark);
-      }
-      for (const p of planned) {
-        const a = angle(p.at, middle), b = angle(p.at + p.minutes * 60_000, middle);
-        if (b < -half || a > half) continue;
-        g.globalAlpha = 1;
-        g.strokeStyle = plan;
-        g.lineWidth = p === chosen ? 4 : 2;
-        arc(radius + 7, a, Math.max(b, a + 0.002));
-        const [x, y] = place(p.at, radius + 7);
-        g.lineWidth = 1;
-        g.beginPath();
-        g.moveTo(Math.round(x) + 0.5, y);
-        g.lineTo(Math.round(x) + 0.5, y - 34);
-        g.stroke();
-      }
-      if (turned !== null) line(now, radius + 9, radius - 24, 1, 2, token("--point"));
-    },
-    [width, tall, middle, now, slices, planned, chosen, radius, band, top],
-  );
-
-  const find = (event: MouseEvent): S | P | null => {
-    const box = root.current!.getBoundingClientRect();
-    const x = event.clientX - box.left - cx, y = cy - (event.clientY - box.top), r = Math.hypot(x, y);
-    if (r < radius - band || r > radius + 32 || y < 0) return null;
-    const time = timeAt(Math.atan2(x, y), middle);
-    return planned.find((p) => time >= p.at - SLICE && time <= p.at + Math.max(5, p.minutes) * 60_000) ?? sliceAt(slices, time);
+  /** The time under the mouse, if it is on the dial, and whether it is on the scale. */
+  const point = (event: MouseEvent) => {
+    const turn = dial.current!, [x, y] = inside(event), { cx, cy, radius, band } = turn.where, r = Math.hypot(x - cx, y - cy);
+    return y < cy && r < radius + 32 ? { time: timeAt(turn.angleAt(x, y), turn.middle), scale: r > radius - band } : null;
   };
-  const isPlanned = (entry: S | P): entry is P => (planned as readonly (S | P)[]).includes(entry);
+  const find = (event: MouseEvent) => {
+    const spot = point(event);
+    return spot?.scale ? under(spot.time) : null;
+  };
   const open = (entry: S | P | null) => entry && (isPlanned(entry) ? onPlanned?.(entry) : onSlice?.(entry as S));
   const can = (entry: S | P | null) => !!entry && !!(isPlanned(entry) ? onPlanned : onSlice);
 
+  const down = (event: PointerEvent) => {
+    const spot = point(event), turn = dial.current!;
+    if (event.button || !spot) return;
+    const x = event.clientX, y = event.clientY, element = root.current!;
+    let moved = false;
+    const move = (e: PointerEvent) => {
+      if (!moved && Math.hypot(e.clientX - x, e.clientY - y) < 4) return;
+      if (!moved) {
+        moved = turn.held = true;
+        pointed.current = false;
+        hold(true);
+      }
+      turn.drag(spot.time, ...inside(e));
+    };
+    const up = (e: PointerEvent) => {
+      ends.abort();
+      turn.held = false;
+      hold(false);
+      if (moved) turn.home();
+      else if (e.type === "pointerup") open(find(e));
+    };
+    const ends = new AbortController(), { signal } = ends;
+    element.setPointerCapture(event.pointerId);
+    element.addEventListener("pointermove", move, { signal });
+    for (const end of ["pointerup", "pointercancel", "lostpointercapture"] as const) element.addEventListener(end, up, { signal });
+  };
   const keys = (event: KeyboardEvent) => {
-    const way = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0, at = goal.current ?? middle;
+    const turn = dial.current!, way = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    const go = (to: number) => ((pointed.current = false), turn.to(Math.max(since, Math.min(last, to))));
     if (way) {
-      const next = step<S | P>([...slices.filter((s) => s.minutes > 0), ...planned], chosen, middle, way);
+      const next = step(entries, chosen, turn.goal, way);
       if (!next) return;
+      pointed.current = true;
       choose(next);
-      setByKey(true);
-      if (Math.abs(angle(next.at, middle)) > half - 0.06) turnTo(next.at);
-    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") turnTo(at + (event.key === "ArrowUp" ? HOUR : -HOUR));
-    else if (event.key === "PageUp" || event.key === "PageDown") turnTo(daysAway(at, event.key === "PageUp" ? -1 : 1));
-    else if (event.key === "Home") turnTo(now);
-    else if (event.key === "Escape" && chosen) choose(null);
-    else if ((event.key === "Enter" || event.key === " ") && chosen) open(chosen);
+      if (Math.abs(angle(next.at, turn.goal)) > halfOf(turn.where) - 0.08) turn.to(next.at);
+    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") go(turn.goal + (event.key === "ArrowUp" ? HOUR : -HOUR));
+    else if (event.key === "PageUp" || event.key === "PageDown") go(daysAway(turn.goal, event.key === "PageUp" ? -1 : 1));
+    else if (event.key === "Home" || (event.key === "Escape" && (chosen || turn.away))) {
+      pointed.current = false;
+      choose(null);
+      turn.home();
+    } else if ((event.key === "Enter" || event.key === " ") && chosen) open(chosen);
     else return;
     event.preventDefault();
-    if (!way && event.key !== "Enter" && event.key !== " ") choose(null);
+  };
+  const leave = () => {
+    pointed.current = false;
+    if (!dial.current!.away) choose(null);
+    if (!dial.current!.held) dial.current!.later(700);
   };
 
-  const time = (at: number) => clock.format(at);
-  const about = (entry: S | P) => (isPlanned(entry) ? (entry.note ?? `${time(entry.at)}, ${spell(entry.minutes)}`) : `${time(entry.at)}, ${spell(entry.minutes)}`);
-  const reading = `${date.format(middle)}, ${time(middle)}`;
-  const total = browsed(slices, middle);
-  const words = chosen ? `${chosen.title}. ${about(chosen)}` : slices.length ? `${reading}. ${spell(total)} of browsing that day.` : `${reading}.`;
-
-  // Names beside planned items, where there is room for one: not over the pointer, not over the one before.
-  let free = 0;
-  const named = new Set<unknown>();
-  const names = [...planned].sort((a, b) => a.at - b.at).flatMap((p) => {
-    const [x, y] = place(p.at, radius + 7), room = Math.min(190, width - x - 16);
-    if (Math.abs(angle(p.at, middle)) > half || x < free || room < 70 || (x > cx - 200 && x < cx + pointer / 2 + 8)) return [];
-    free = x + 24 + Math.min(room, Math.max(wide(p.title), wide(about(p))));
-    named.add(p);
-    return [<p class="day-plan" key={p.at} style={{ left: px(x + 8), top: px(y - 36), maxWidth: px(room) }}><b dir="auto">{p.title}</b><span dir="auto">{about(p)}</span></p>];
-  });
-
-  let tip = null;
-  if (chosen && !named.has(chosen) && Math.abs(angle(chosen.at, middle)) < half) {
-    const [x, y] = place(chosen.at + SLICE / 2, radius + 32), across = Math.min(260, cx - pointer / 2 - 16), side = x < cx ? -1 : 1;
-    // Beside the pointer, never over it, and never outside the window.
-    const edge = cx + side * (pointer / 2 + 8), centre = Math.max(across / 2 + 8, Math.min(width - across / 2 - 8, x));
-    const close = (centre - edge) * side < across / 2;
-    const left = close ? (side < 0 ? edge - across : edge) : centre - across / 2;
-    tip = (
-      <p class="day-tip" style={{ left: px(left), top: px(y), width: px(across), textAlign: close ? (side < 0 ? "right" : "left") : "center" }}>
-        <b dir="auto">{chosen.title}</b>
-        <span dir="auto">{about(chosen)}</span>
-      </p>
-    );
-  }
-
-  const inner = radius - band;
+  const about = (entry: S | P) => (isPlanned(entry) && entry.note) || `${dayStart(entry.at) === dayStart(now) ? "" : `${otherDay.format(entry.at)}, `}${clock.format(entry.at)}, ${spell(entry.minutes)}`;
+  const reading = `${date.format(time)}, ${clock.format(time)}`;
+  const words = chosen ? `${chosen.title}. ${about(chosen)}` : slices.length ? `${reading}. ${spell(browsed(slices, time))} of browsing that day.` : `${reading}.`;
+  const tall = Math.min(height, Math.max(top, from) + radius - Math.sqrt(Math.max(0, radius * radius - (width / 2) ** 2)) + band + 8);
   return (
     <div
       class="day"
       ref={root}
       data-can={can(chosen) || undefined}
-      data-keys={byKey || undefined}
+      data-held={holding || undefined}
+      onPointerDown={down}
+      onPointerMove={(event: PointerEvent) => {
+        if (holding || event.pointerType === "touch") return;
+        const entry = find(event);
+        pointed.current = !!entry;
+        if (entry || !dial.current!.away) choose(entry);
+        // What is being pointed at stays where it is.
+        dial.current!.later(entry ? null : 1800);
+      }}
+      onPointerLeave={leave}
       {...(alive
         ? {
             role: "slider", tabIndex: 0, "aria-label": "Your day", "aria-valuetext": words,
-            "aria-valuemin": Math.round(since / 60_000), "aria-valuemax": Math.round(until / 60_000), "aria-valuenow": Math.round((chosen?.at ?? middle) / 60_000),
+            "aria-valuemin": Math.round(since / 60_000), "aria-valuemax": Math.round(last / 60_000), "aria-valuenow": Math.round((chosen?.at ?? time) / 60_000),
             "aria-description": "Left and right go through what you did and planned, Enter opens it. Page up and page down change the day, Home comes back to now.",
             onKeyDown: keys,
-            onPointerMove: (event: PointerEvent) => (setByKey(false), choose(find(event))),
-            onPointerLeave: () => choose(null),
-            onBlur: () => choose(null),
-            onClick: (event: MouseEvent) => open(find(event)),
+            onBlur: leave,
           }
-        : { role: "img", "aria-label": `Clock, ${reading}` })}
+        : { role: "img", "aria-label": `Clock, ${date.format(now)}, ${clock.format(now)}` })}
     >
-      <Face radius={inner} top={top + band} depth={depth} />
-      <canvas class="day-scale" ref={scale} style={{ height: px(tall) }} aria-hidden="true" />
-      <div class="day-hand" style={{ top: px(top - 2 - pointer * 0.97) }}><Mark size={pointer} onLight={!isDark(theme.value)} /></div>
-      <div aria-hidden="true">{names}{tip}</div>
-      {turned !== null && (
-        // Its own button, so the mouse has a way back too. The keyboard has Home.
-        <button class="day-back" tabIndex={-1} style={{ top: px(top + band + 10) }} onClick={(event) => (event.stopPropagation(), turnTo(now))}>
-          {reading}<b>Back to now</b>
-        </button>
-      )}
+      <div class="day-band" ref={useAttached(onWallpaper)} style={{ height: `${tall}px`, "--x": `${width / 2}px`, "--y": `${top + radius}px`, "--r": `${radius}px`, "--b": `${band}px` }} />
+      <canvas class="day-scale" ref={scale} style={{ height: `${tall}px` }} aria-hidden="true" />
+      <canvas class="day-scale" ref={shine} style={{ height: `${tall}px` }} aria-hidden="true" />
+      <div class="day-arm"><div class="day-hand" data-lamp data-intro-mark style={{ "--mark-shape": SHAPE }}><Mark size={60} onLight={!isDark(theme.value)} /></div></div>
+      <div class="day-arm" style="opacity:0"><i class="day-bead" /></div>
+      <div ref={names} aria-hidden="true">
+        {[...planned].sort((a, b) => a.at - b.at).map((p) => <p class="day-name" key={p.at} data-at={p.at}><b dir="auto">{p.title}</b><span dir="auto">{about(p)}</span></p>)}
+        {chosen && !isPlanned(chosen) && <p class="day-name" key="tip" data-tip data-at={chosen.at + SLICE / 2}><b dir="auto">{chosen.title || "A page without a name"}</b><span dir="auto">{about(chosen)}</span></p>}
+      </div>
     </div>
   );
-}
-
-function Face({ radius, top, depth }: { radius: number; top: number; depth: number }) {
-  const metal = metalOf(theme.value);
-  const ref = usePixels(JSON.stringify([metal, radius]), (ratio) => {
-    const { data, width, height } = fan(radius * ratio, depth * ratio, metal);
-    return new ImageData(data, width, height);
-  });
-  const width = 2 * Math.sin((FAN * Math.PI) / 180) * radius;
-  return <canvas class="dial-metal day-face" ref={ref} style={{ width: px(width), height: px(depth), top: px(top), marginLeft: px(-width / 2) }} aria-hidden="true" />;
 }

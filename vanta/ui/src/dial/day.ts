@@ -20,6 +20,19 @@ export interface Planned {
 export const angle = (time: number, middle: number) => (((time - middle) / HOUR) * DEGREES * RAD);
 export const timeAt = (radians: number, middle: number) => middle + (radians / RAD / DEGREES) * HOUR;
 
+/** Where the dial rests: on the middle of the five minutes that are running. So the pointer really travels from mark to
+ * mark, and the dial follows by one mark when it has passed one. */
+export const home = (now: number) => Math.floor(now / SLICE) * SLICE + SLICE / 2;
+/** The time the pointer shows when `middle` is at the top of the dial: now, as long as that is near, and the middle when the
+ * dial is turned away. In between it goes over without a jump. */
+export function shownAt(middle: number, now: number) {
+  const off = now - middle, t = Math.max(0, Math.min(1, (Math.abs(off) / 60_000 - 4) / 16));
+  return middle + off * (1 - t * t * (3 - 2 * t));
+}
+/** Past its ends the dial gives a little. */
+export const ends = (time: number, since: number, until: number) =>
+  time < since ? since - (since - time) * 0.22 : time > until ? until + (time - until) * 0.22 : time;
+
 export interface Tick {
   at: number;
   /** 2 on the hour, 1 on the quarter, 0 on every five minutes. */
@@ -70,6 +83,12 @@ export const browsed = (slices: readonly Slice[], time: number) => {
   const from = dayStart(time), to = daysAway(from, 1);
   return Math.round(slices.reduce((sum, s) => (s.at >= from && s.at < to ? sum + s.minutes : sum), 0));
 };
+
+/** "3 h 20 min ago", for a time the dial is turned to. */
+export function away(time: number, now: number): string {
+  const minutes = Math.round(Math.abs(time - now) / 60_000), h = Math.floor(minutes / 60), m = minutes % 60;
+  return `${[h && `${h} h`, (m || !h) && `${m} min`].filter(Boolean).join(" ")} ${time < now ? "ago" : "from now"}`;
+}
 
 /** "3 hours 12 minutes" in plain English. */
 export function spell(minutes: number): string {
