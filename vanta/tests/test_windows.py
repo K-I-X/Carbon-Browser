@@ -1,11 +1,11 @@
 """The window itself, tabs, and several windows."""
 import ctypes, json, os, pathlib, socket, subprocess, threading, time
 
-from PIL import ImageGrab
+from PIL import Image, ImageGrab
 
 from test_pages import go
 from site_pages import site
-from vanta import Failed, Vanta, check, press, until, user
+from vanta import SHOTS, Failed, Vanta, check, press, until, user
 
 
 def test_twenty_tabs(v):
@@ -216,6 +216,45 @@ def test_what_is_behind_the_interface(v):
         check(bool(dark.value), on)
     ctypes.windll.dwmapi.DwmGetWindowAttribute(v.window()["handle"], 38, ctypes.byref(kind), 4)
     check(kind.value, 3)
+
+
+def test_a_page_grows_out_of_its_card_without_a_rim(v):
+    """What lies behind the window is made light here, and everything in front is dark: a rim would be a light line."""
+    site.pages["/dark"] = "<title>Dark</title><style>html{background:#301040}</style>"
+    go(v, "/dark")
+    v.call("settings", cmd="set", key="appearance.material", value="none")
+    v.call("window", cmd="dress", dark=False, page="#ffffff")
+    v.move(*v.middle())
+    time.sleep(1)
+    (left, top), (right, bottom) = v.screen(0, 80), v.screen(*v.window()["size"])
+    line = bytes([255]) * 60
+
+    def lines(picture):
+        light = picture.convert("L").point(lambda l: 255 if l > 190 else 0)
+        return sum(line in part.tobytes()[at * part.width:(at + 1) * part.width] for part in (light, light.transpose(Image.Transpose.TRANSPOSE)) for at in range(part.height))
+
+    def film(does):
+        does()
+        seen, end = [], time.time() + 0.9
+        while time.time() < end:
+            seen.append(ImageGrab.grab((left, top, right, bottom), all_screens=True).convert("RGB"))
+        return seen
+
+    worst, count, most = None, 0, 0
+    for _ in range(4):
+        for does in (lambda: v.click_ui('button[aria-label="All tabs"]'), lambda: press("esc")):
+            seen = film(does)
+            count += len(seen)
+            still = lines(seen[-1])
+            for picture in seen:
+                if (now := lines(picture) - still) > most:
+                    most, worst = now, picture
+            time.sleep(0.3)
+    print(f"      {count} pictures of pages growing and shrinking, at most {most} light lines more than at rest", flush=True)
+    if worst:
+        SHOTS.mkdir(parents=True, exist_ok=True)
+        worst.save(SHOTS / "rim.png")
+    check(most, 0)
 
 
 def test_the_icons_are_in_the_program(exe):
