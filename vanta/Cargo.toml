@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/vanta", "crates/vanta-core", "crates/vanta-search", "crates/vanta-index"]
+members = ["crates/vanta", "crates/vanta-block", "crates/vanta-core", "crates/vanta-search", "crates/vanta-index"]
 
 [workspace.package]
 version = "2.0.0"
@@ -9,6 +9,7 @@ license = "AGPL-3.0-or-later"
 publish = false
 
 [workspace.dependencies]
+vanta-block = { path = "crates/vanta-block" }
 vanta-core = { path = "crates/vanta-core" }
 vanta-search = { path = "crates/vanta-search" }
 serde = { version = "1", features = ["derive"] }

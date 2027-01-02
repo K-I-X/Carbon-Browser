@@ -1,0 +1,137 @@
+//! What goes into a page: the scripts that have to run before its own, and the answers to `watch.js`, which runs in every page.
+use crate::{Guard, rules::is_web};
+use adblock::cosmetic_filter_cache::{ProceduralOrActionFilter, UrlSpecificResources};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use url::Url;
+
+/// Put into every view when it is made, after the program's own `page.js`. Never changes.
+pub const WATCH: &str = include_str!("watch.js");
+
+/// These are in every view from the start, because for a link the engine doesn't promise to wait for a script. YouTube has its
+/// ads in the first answer, so a script that comes late is no use.
+const ALWAYS: &[&str] = &["www.youtube.com", "m.youtube.com", "music.youtube.com", "www.youtube-nocookie.com"];
+/// How many other sites' scripts stay in a view; every frame on the page is handed all of them.
+const MOST: usize = 24;
+
+/// Which scripts a view has. One for each view.
+#[derive(Default)]
+pub struct Scripts {
+    /// The sites, the newest last.
+    have: Vec<String>,
+    mark: String,
+}
+
+/// To do in this order, and for a page that VANTA opens itself to wait for before it is opened.
+#[derive(Debug, PartialEq)]
+pub enum Step {
+    /// `RemoveScriptToExecuteOnDocumentCreated`, with the id it got for this site.
+    Take { site: String },
+    /// `AddScriptToExecuteOnDocumentCreated`; keep the id for this site.
+    Put { site: String, script: String },
+}
+
+impl Scripts {
+    /// What has to change before `page` opens, or `frame` in it. `""` for a view that shows nothing yet.
+    pub fn before(&mut self, guard: &Guard, page: &str, frame: Option<&str>) -> Vec<Step> {
+        let off = guard.is_off(page);
+        let mark = if off { "off" } else { &guard.rules().mark };
+        let mut steps = vec![];
+        if self.mark != mark {
+            steps.extend(self.have.drain(..).map(|site| Step::Take { site }));
+            self.mark = mark.into();
+        }
+        if off {
+            return steps;
+        }
+        let site = host(frame.filter(|f| is_web(f)).unwrap_or(page));
+        for site in ALWAYS.iter().map(|s| s.to_string()).chain(site) {
+            if let Some(at) = self.have.iter().position(|h| *h == site) {
+                let site = self.have.remove(at);
+                self.have.push(site);
+            } else if let Some(script) = early(guard, &site) {
+                self.have.push(site.clone());
+                steps.push(Step::Put { site, script });
+            }
+        }
+        while self.have.len() > MOST + ALWAYS.len() {
+            let Some(at) = self.have.iter().position(|h| !ALWAYS.contains(&h.as_str())) else { break };
+            steps.insert(0, Step::Take { site: self.have.remove(at) });
+        }
+        steps
+    }
+}
+
+fn host(url: &str) -> Option<String> {
+    is_web(url).then(|| Url::parse(url).ok()?.host_str().map(str::to_string))?
+}
+
+/// The scripts of this site's rules, in a shell that runs them nowhere else. A frame without an address of its own, which YouTube
+/// uses to get at an untouched `fetch`, has the origin of the page around it.
+fn early(guard: &Guard, site: &str) -> Option<String> {
+    let scripts = guard.rules().page(&format!("https://{site}/")).injected_script;
+    if scripts.is_empty() {
+        return None;
+    }
+    // Not in brackets: Chromium would then compile all of it on every other site too.
+    Some(format!(
+        "{{const site = {site}; const run = function () {{const scriptletGlobals = {{}};\n{scripts}}};\n\
+         if (location.hostname === site || (!location.hostname && self.origin.replace(/^https?:\\/\\/|:\\d+$/g, \"\") === site)) run();}}",
+        site = json!(site)
+    ))
+}
+
+/// A message of `watch.js`: `{"vanta": "block", …}`. Untrusted, like everything a page says.
+#[derive(Deserialize, Default, Debug)]
+#[serde(default)]
+pub struct Look {
+    /// A page has begun.
+    start: bool,
+    classes: Vec<String>,
+    ids: Vec<String>,
+    /// Pictures that failed and frames that loaded.
+    looks: Vec<Place>,
+}
+
+#[derive(Deserialize, Debug)]
+pub(crate) struct Place {
+    pub number: u64,
+    pub kind: String,
+    pub url: String,
+}
+
+impl Look {
+    pub(crate) fn take(self) -> (bool, Vec<String>, Vec<String>, Vec<Place>) {
+        let few = |mut list: Vec<String>| {
+            list.truncate(2000);
+            list.retain(|t| t.len() <= 800);
+            list
+        };
+        let mut looks = self.looks;
+        looks.truncate(200);
+        (self.start, few(self.classes), few(self.ids), looks)
+    }
+}
+
+fn hidden(selectors: impl IntoIterator<Item = String>) -> String {
+    // One rule for each: Chromium drops a whole rule when it can't read one of its selectors.
+    selectors.into_iter().flat_map(|s| [s, "{display:none!important}".into()]).collect()
+}
+
+/// The first answer: the style of this page, and what CSS can't say.
+pub(crate) fn begin(page: UrlSpecificResources) -> Value {
+    let mut css = hidden(page.hide_selectors);
+    let mut steps = vec![];
+    for text in page.procedural_actions {
+        let Ok(rule) = serde_json::from_str::<ProceduralOrActionFilter>(&text) else { continue };
+        match rule.as_css() {
+            Some((selector, style)) => css += &format!("{selector}{{{style}}}"),
+            None => steps.extend(serde_json::to_value(rule)),
+        }
+    }
+    json!({ "vanta": "hide", "start": true, "css": css, "steps": steps, "general": !page.generichide })
+}
+
+pub(crate) fn more(selectors: Vec<String>, gone: Vec<u64>) -> Option<Value> {
+    (!selectors.is_empty() || !gone.is_empty()).then(|| json!({ "vanta": "hide", "css": hidden(selectors), "gone": gone }))
+}

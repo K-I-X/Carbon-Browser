@@ -1,0 +1,174 @@
+// Runs in every page and frame, right after page.js. It asks VANTA what to hide here, tells it the classes, ids, pictures and frames
+// that appear, and hides what comes back. The page could send the same messages; all it can learn is what is hidden on it.
+(() => {
+  const port = window.chrome?.webview;
+  if (!port?.postMessage || !/^(https?|about|blob|data):$/.test(location.protocol)) return;
+  const post = port.postMessage.bind(port);
+  const later = setTimeout.bind(window);
+  const sheet = new CSSStyleSheet();
+  let css = "", steps = [], general = true, waiting = false, busy = false;
+  const seen = new Set(), waits = new Map();
+  let classes = [], ids = [], looks = [], roots = [document], stale = true, number = 0;
+
+  // A style tag is refused by strict sites. A page that sets its own list of sheets drops this one, so it is looked after.
+  const wear = () => {
+    if (css && !document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  };
+  const hide = (element) => element.style.setProperty("display", "none", "important");
+
+  const note = (kind, name, list) => {
+    const key = kind + name;
+    if (!name || name.length > 200 || seen.has(key) || seen.size > 50000) return;
+    seen.add(key);
+    list.push(name);
+  };
+  const names = (element) => {
+    if (typeof element.id === "string") note("#", element.id, ids);
+    for (const name of element.classList) note(".", name, classes);
+  };
+
+  // What a rule says beyond CSS: [{type, arg}, …], each step from the elements of the last.
+  const pattern = (text) => {
+    const regex = /^\/(.+)\/([a-z]*)$/s.exec(text);
+    if (regex) return new RegExp(regex[1], regex[2]);
+    return { test: (value) => value.includes(text) };
+  };
+  const bare = (text) => text.replace(/^(["'])(.*)\1$/s, "$2");
+  const styled = (pseudo) => (nodes, arg) => {
+    const colon = arg.indexOf(":"), name = arg.slice(0, colon).trim(), value = bare(arg.slice(colon + 1).trim());
+    const wanted = value.startsWith("/") ? pattern(value) : { test: (v) => v === value || v === `"${value}"` };
+    return nodes.filter((n) => n instanceof Element && wanted.test(getComputedStyle(n, pseudo).getPropertyValue(name)));
+  };
+  const does = {
+    "css-selector": (nodes, arg) => nodes.flatMap((n) => {
+      if (n === document) return [...document.querySelectorAll(arg)];
+      // What follows an earlier step goes on from its elements: `:not(…)`, `> a`, ` b`, `+ c`.
+      if (/^\s*[+~]/.test(arg)) return [...(n.parentElement?.querySelectorAll(`:scope > :nth-child(${[...n.parentElement.children].indexOf(n) + 1}) ${arg}`) ?? [])];
+      if (/^[\s>]/.test(arg)) return [...n.querySelectorAll(`:scope ${arg}`)];
+      return n.matches(arg) ? [n] : [];
+    }),
+    "has-text": (nodes, arg) => { const wanted = pattern(bare(arg)); return nodes.filter((n) => wanted.test(n.textContent)); },
+    "matches-attr": (nodes, arg) => {
+      const [, name, value] = /^(\/.+?\/[a-z]*|"[^"]*"|'[^']*'|[^=]*)(?:=(.*))?$/s.exec(arg) ?? [];
+      if (!name) return [];
+      const key = bare(name), is = value === undefined ? null : pattern(bare(value));
+      const named = key.startsWith("/") ? pattern(key) : { test: (n) => n === key };
+      return nodes.filter((n) => [...n.attributes].some((a) => named.test(a.name) && (!is || is.test(a.value))));
+    },
+    "matches-css": styled(null),
+    "matches-css-before": styled("::before"),
+    "matches-css-after": styled("::after"),
+    "matches-path": (nodes, arg) => (pattern(arg).test(location.pathname + location.search) ? nodes : []),
+    "min-text-length": (nodes, arg) => nodes.filter((n) => n.textContent.length >= +arg),
+    upward: (nodes, arg) => nodes.flatMap((n) => {
+      let up = n;
+      if (/^\d+$/.test(arg)) for (let i = +arg; i > 0 && up; i--) up = up.parentElement;
+      else up = n.parentElement?.closest(arg);
+      return up && up !== document.documentElement ? [up] : [];
+    }),
+    xpath: (nodes, arg) => nodes.flatMap((n) => {
+      const found = document.evaluate(bare(arg), n, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+      return Array.from({ length: found.snapshotLength }, (_, i) => found.snapshotItem(i)).filter((e) => e instanceof Element);
+    }),
+  };
+  const act = (element, action) => {
+    if (!action) return hide(element);
+    if (action.type === "remove") element.remove();
+    else if (action.type === "remove-attr") element.removeAttribute(action.arg);
+    else if (action.type === "remove-class") element.classList.remove(action.arg);
+    else if (action.type === "style") {
+      for (const part of action.arg.split(";")) {
+        const colon = part.indexOf(":"), value = part.slice(colon + 1).trim();
+        if (colon > 0) element.style.setProperty(part.slice(0, colon).trim(), value.replace(/\s*!important$/, ""), value.endsWith("!important") ? "important" : "");
+      }
+    }
+  };
+  // Returns how long it took.
+  const run = () => {
+    const begun = performance.now();
+    stale = false;
+    steps = steps.filter((rule) => {
+      try {
+        const first = rule.selector[0]?.type === "css-selector" ? [document] : /^(matches-path|xpath)$/.test(rule.selector[0]?.type) ? [document] : [...document.querySelectorAll("*")];
+        let nodes = first;
+        for (const step of rule.selector) nodes = nodes.length ? does[step.type](nodes, step.arg) : nodes;
+        for (const node of new Set(nodes)) if (node instanceof Element) act(node, rule.action);
+        return true;
+      } catch {
+        return false; // a rule Chromium can't read would fail every time
+      }
+    });
+    return performance.now() - begun;
+  };
+
+  const flush = () => {
+    waiting = false;
+    wear();
+    let rest = 50;
+    for (const root of roots.splice(0)) {
+      if (!general) break;
+      if (root instanceof Element) names(root);
+      for (const element of root.querySelectorAll("[id],[class]")) names(element);
+    }
+    // At most a tenth of the page's time, however much the page changes.
+    if (steps.length && stale) rest = Math.max(100, run() * 10);
+    if (classes.length || ids.length || looks.length) {
+      post({ vanta: "block", classes: classes.splice(0, 2000), ids: ids.splice(0, 2000), looks: looks.splice(0, 200) });
+    }
+    busy = true;
+    later(() => {
+      busy = false;
+      if (roots.length || classes.length || ids.length || looks.length || (steps.length && stale)) soon(0);
+    }, rest);
+  };
+  const soon = (wait) => {
+    if (waiting || busy) return;
+    waiting = true;
+    later(flush, wait);
+  };
+  const changed = (records) => {
+    for (const record of records) {
+      if (record.type === "attributes") names(record.target);
+      else for (const node of record.addedNodes) if (node instanceof Element) roots.push(node);
+    }
+    // Everything at once costs less than very many pieces.
+    if (roots.length > 500) roots = [document];
+    stale = true;
+    soon(0);
+  };
+  const watcher = new MutationObserver(changed);
+  watcher.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "id"] });
+
+  // A blocked picture or frame leaves a hole. VANTA says which ones it blocked.
+  const look = (event) => {
+    const element = event.target, kind = { IMG: "image", IFRAME: "frame" }[element?.tagName];
+    const url = element?.currentSrc || element?.src;
+    if (!kind || !/^https?:/.test(url) || url.length > 8000) return;
+    waits.set(++number, new WeakRef(element));
+    looks.push({ number, kind, url });
+    soon(0);
+  };
+  addEventListener("error", look, true);
+  document.addEventListener("load", (event) => event.target?.tagName === "IFRAME" && look(event), true);
+
+  port.addEventListener("message", ({ data }) => {
+    if (data?.vanta !== "hide") return;
+    if (data.start) {
+      general = data.general;
+      steps = data.steps;
+      if (!general && !steps.length) watcher.disconnect();
+      else if (steps.length) soon(0);
+    }
+    if (data.css) {
+      css += data.css;
+      sheet.replaceSync(css);
+      wear();
+    }
+    for (const one of data.gone ?? []) {
+      const element = waits.get(one)?.deref();
+      if (element) hide(element);
+    }
+  });
+  post({ vanta: "block", start: true });
+  document.addEventListener("DOMContentLoaded", wear);
+})();
