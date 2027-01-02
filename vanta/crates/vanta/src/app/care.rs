@@ -102,7 +102,12 @@ impl App {
         loop {
             let wake = self.book.borrow().next_wake();
             let until = wake.map_or(LOOK, |at| Duration::from_millis((at - now()).clamp(0.0, LOOK.as_millis() as f64) as u64));
+            let before = now();
             exec::sleep(until.max(Duration::from_millis(50))).await;
+            // The clock went on and VANTA didn't: the computer was asleep.
+            if now() - before > until.as_millis() as f64 + 60_000.0 {
+                self.woke.set(now());
+            }
             let changes = self.book.borrow_mut().wake_due(now());
             self.apply(changes);
             self.rest().await;
@@ -112,7 +117,7 @@ impl App {
     /// Puts unused tabs to sleep, and unloads what has slept for long.
     pub(super) async fn rest(&'static self) {
         let mut policy = Policy::from(&self.settings.borrow());
-        policy.pressure = short_of_memory();
+        (policy.pressure, policy.woke) = (short_of_memory(), self.woke.get());
         let tired = self.book.borrow().tired(&policy, now());
         for tab in tired {
             self.learn(&tab).await;

@@ -394,6 +394,28 @@ def test_sleep_and_unload(v):
     until("it is as far down as before", lambda: v.page("scrollY", second) == 2400)
 
 
+def test_pages_that_hold_on_to_each_other_stay(v):
+    """A page that waits for the one it opened, a sign-in for example, must still be there when it is done."""
+    opener = go(v, "/opens")
+    v.click_page("#tab")
+    until("a tab opens", lambda: len(v.tabs()) == 2 and v.tab()["title"] == "Opened")
+    opened = v.active()
+    v.call("tabs", cmd="open", url=None, background=False, place=None)
+    until("the other pages are off the screen", lambda: {v.page("document.visibilityState", t) for t in (opener, opened)} == {"hidden"})
+    v.ask("rest", minutes=300)
+    until("they sleep", lambda: v.tab(opener)["life"] == v.tab(opened)["life"] == "asleep")
+    v.ask("rest", minutes=300)
+    time.sleep(0.5)
+    check([v.tab(opener)["life"], v.tab(opened)["life"]], ["asleep", "asleep"])
+    v.call("tabs", cmd="close", tabs=[opened])
+    v.call("tabs", cmd="activate", tab=opener)
+    until("it is awake", lambda: v.tab(opener)["life"] == "awake" and v.pane(opener))
+    v.call("tabs", cmd="open", url=None, background=False, place=None)
+    until("it is off the screen", lambda: v.page("document.visibilityState", opener) == "hidden")
+    v.ask("rest", minutes=300)
+    until("alone it is unloaded", lambda: v.tab(opener)["life"] == "unloaded")
+
+
 def test_finding_words(v):
     site.pages["/words"] = f"<title>Words</title>{STYLE}<p>An otter and an OTTER.</p><div style='height:3000px'></div><p id=last>The otters are far below.</p>"
     tab = go(v, "/words")

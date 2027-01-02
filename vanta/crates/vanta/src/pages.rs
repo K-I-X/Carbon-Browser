@@ -79,6 +79,8 @@ pub struct Page {
     failed: Cell<bool>,
     /// It has shown something, so "about:blank" is no longer just the empty start.
     begun: Cell<bool>,
+    /// The tab whose page opened it, and may still hold on to it.
+    from: Option<Id>,
     /// Something in it wants the whole screen, a video for example.
     pub full: Cell<bool>,
     /// How far down it was when it was last asked what it is doing.
@@ -111,6 +113,7 @@ struct Said {
 
 /// A page that another page opens: its view must be handed to the engine before anything loads in it.
 pub struct NewWindow {
+    from: Id,
     args: ICoreWebView2NewWindowRequestedEventArgs,
     deferral: ICoreWebView2Deferral,
 }
@@ -155,6 +158,7 @@ pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: 
         failed: Cell::default(),
         begun: Cell::new(by.is_some()),
         asked_key: RefCell::default(),
+        from: by.as_ref().map(|new| new.from.clone()),
         full: Cell::default(),
         scrolled: Cell::default(),
     });
@@ -321,6 +325,10 @@ impl Page {
         if let Some(Ok(Ok(scrolled))) = answer.map(|said| said.map(serde_json::from_value)) {
             self.scrolled.set(scrolled);
         }
+        let mut tied = self.holds_opener().await;
+        for page in app().all_pages().iter().filter(|p| p.from.as_ref() == Some(&self.tab)) {
+            tied = tied || page.holds_opener().await;
+        }
         let said = self.said.borrow();
         let any = |is: fn(&Said) -> bool| said.values().any(is);
         Facts {
@@ -331,9 +339,16 @@ impl Page {
             floating: any(|s| s.floating),
             notifies: any(|s| s.notify),
             pdf: any(|s| s.pdf),
+            tied,
             unsure: !answers,
             ..Default::default()
         }
+    }
+
+    /// Its page can still reach the page that opened it, which is open.
+    async fn holds_opener(&self) -> bool {
+        let open = self.from.as_ref().is_some_and(|from| app().page(from).is_some());
+        open && !matches!(exec::within(Duration::from_secs(1), self.view.eval("!!window.opener")).await, Some(Ok(serde_json::Value::Bool(false))))
     }
 
     pub fn downloading(&self) -> bool {
@@ -847,7 +862,7 @@ fn ask_new_window(page: &Page, args: ICoreWebView2NewWindowRequestedEventArgs) -
             features.Height(&mut h)?;
         }
         let size = sized.then_some((w as f64, h as f64));
-        let new = NewWindow { deferral: args.GetDeferral()?, args };
+        let new = NewWindow { from: page.tab.clone(), deferral: args.GetDeferral()?, args };
         let opener = page.tab.clone();
         // The engine waits for the answer, which starts from the loop: making a view inside its event would hang.
         exec::spawn(exec::PROGRAM, async move { app().page_opens(&opener, size, new) });

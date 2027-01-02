@@ -1,7 +1,7 @@
-//! Which tabs may sleep or be unloaded, and when. Sleeping keeps the page as it is and mostly frees working memory;
-//! unloading frees all of it, and the page loads again when it is opened. The rules come from measurements made for
-//! Carbon: sleep after a minute, unload after four hours or when the computer runs out of memory, and never touch a tab
-//! that is doing something for the person.
+//! Which tabs may sleep or be unloaded, and when. Sleeping keeps the page as it is and saves the processor's time, but
+//! hardly any memory (tests/measure.py); unloading gives all of it back, and the page loads again when it is opened. So:
+//! sleep after a minute, unload after an hour or when the computer runs out of memory, and never touch a tab that is
+//! doing something for the person.
 use super::{Book, Changes, GONE, changes::has_page};
 use crate::{
     api::{
@@ -38,6 +38,8 @@ pub struct Facts {
     /// It uses a USB, Bluetooth, serial or HID device.
     pub device: bool,
     pub pdf: bool,
+    /// Its page and the page of another open tab hold on to each other, as a sign-in and what asked for it do.
+    pub tied: bool,
     /// The developer tools are open on it.
     pub devtools: bool,
     /// VANTA Intelligence is working in it, or a running chat depends on it.
@@ -60,6 +62,8 @@ pub struct Policy {
     pub keep: Vec<String>,
     /// Less than a tenth of the computer's memory is free.
     pub pressure: bool,
+    /// When the computer last woke up. The hours it slept don't count, or every tab would go the moment it is opened.
+    pub woke: Millis,
 }
 
 impl Policy {
@@ -70,7 +74,12 @@ impl Policy {
             unload_after: hours.map(|h| h * 60.0 * MINUTE),
             keep: settings.get(&settings::tabs::KEEP),
             pressure: false,
+            woke: 0.0,
         }
+    }
+
+    fn unused(&self, tab: &Tab, now: Millis) -> Millis {
+        now - tab.last_active.max(self.woke)
     }
 
     fn keeps(&self, url: &str) -> bool {
@@ -113,7 +122,7 @@ impl Book {
         for tab in tabs {
             let Some(goal) = self.goal(tab, policy, now) else { continue };
             let Some(facts) = self.facts_of(tab, now) else { continue };
-            let in_time = policy.unload_after.is_some_and(|after| now - tab.last_active >= after);
+            let in_time = policy.unload_after.is_some_and(|after| policy.unused(tab, now) >= after);
             if goal == Life::Unloaded && self.may(tab, Life::Unloaded, Some(facts), now).is_ok() && (in_time || for_memory < AT_ONCE) {
                 for_memory += usize::from(!in_time);
                 steps.push((tab.id.clone(), Life::Unloaded));
@@ -166,7 +175,7 @@ impl Book {
 
     /// What a tab has been unused long enough for.
     fn goal(&self, tab: &Tab, policy: &Policy, now: Millis) -> Option<Life> {
-        let unused = now - tab.last_active;
+        let unused = policy.unused(tab, now);
         let past = |after: Option<Millis>| after.is_some_and(|after| unused >= after);
         if past(policy.unload_after) || policy.pressure && unused >= MINUTE {
             Some(Life::Unloaded)
@@ -199,6 +208,7 @@ impl Book {
             (f.typed, "You typed something in this tab that isn't sent yet."),
             (f.notifies, "This tab may send you notifications."),
             (f.pdf, "This tab shows a PDF."),
+            (f.tied, "This tab belongs together with another open one."),
             (self.is_ghost(&tab.window), "A Ghost tab can't be loaded again as it was."),
             (self.split_of(&tab.id).is_some(), "This tab is in a split."),
         ];

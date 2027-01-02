@@ -590,7 +590,7 @@ fn a_fresh_start_offers_the_old_windows_back_and_keeps_snoozed_tabs() {
     assert!(d.book.windows().is_empty(), "nothing waits, so there is nothing to show");
 }
 
-/// The sleeping rules with their defaults: a minute, then four hours.
+/// The sleeping rules with their defaults: a minute, then an hour.
 struct Night {
     d: Desk,
     a: Id,
@@ -613,15 +613,24 @@ impl Night {
 }
 
 #[test]
-fn a_quiet_tab_sleeps_after_a_minute_and_unloads_after_four_hours() {
+fn a_quiet_tab_sleeps_after_a_minute_and_unloads_after_an_hour() {
     let mut n = Night::new();
     assert_eq!(n.after(0.01, Facts::default()), Life::Awake);
     assert!(n.d.book.tired(&n.policy, n.d.now + 0.02 * HOUR) == [n.a.clone()]);
     assert_eq!(n.after(0.02, Facts::default()), Life::Asleep);
-    assert_eq!(n.after(3.9, Facts::default()), Life::Asleep);
-    assert_eq!(n.after(4.1, Facts::default()), Life::Unloaded);
+    assert_eq!(n.after(0.9, Facts::default()), Life::Asleep);
+    assert_eq!(n.after(1.1, Facts::default()), Life::Unloaded);
     n.d.go(&n.a.clone());
     assert_eq!(n.d.book.tab(&n.a).unwrap().life, Life::Awake);
+}
+
+#[test]
+fn the_hours_the_computer_sleeps_dont_count() {
+    let mut n = Night::new();
+    n.policy.woke = n.d.now + 8.0 * HOUR;
+    assert_eq!(n.after(8.01, Facts::default()), Life::Awake);
+    assert_eq!(n.after(8.9, Facts::default()), Life::Asleep);
+    assert_eq!(n.after(9.1, Facts::default()), Life::Unloaded);
 }
 
 /// What a page is doing, and the fact that says so.
@@ -661,7 +670,9 @@ fn a_tab_that_does_something_stays_awake() {
 
 #[test]
 fn a_tab_that_would_lose_something_sleeps_but_is_never_unloaded() {
-    let precious: [Busy; 3] = [("typed text", |f| f.typed = true), ("notifications", |f| f.notifies = true), ("a PDF", |f| f.pdf = true)];
+    let precious: [Busy; 4] = [
+        ("tied to another", |f| f.tied = true),
+        ("typed text", |f| f.typed = true), ("notifications", |f| f.notifies = true), ("a PDF", |f| f.pdf = true)];
     for (what, set) in precious {
         let mut n = Night::new();
         let mut facts = Facts::default();
@@ -679,12 +690,12 @@ fn a_tab_that_would_lose_something_sleeps_but_is_never_unloaded() {
 fn sound_counts_for_a_minute_after_it_stops() {
     let mut n = Night::new();
     let a = n.a.clone();
-    let now = n.d.now + HOUR;
+    let now = n.d.now + 0.5 * HOUR;
     n.d.book.update(&a, now, |t| t.audible = true);
-    assert_eq!(n.after(1.0, Facts::default()), Life::Awake);
+    assert_eq!(n.after(0.5, Facts::default()), Life::Awake);
     n.d.book.update(&a, now, |t| t.audible = false);
-    assert_eq!(n.after(1.01, Facts::default()), Life::Awake);
-    assert_eq!(n.after(1.02, Facts::default()), Life::Asleep, "one ding doesn't keep a tab awake for good");
+    assert_eq!(n.after(0.51, Facts::default()), Life::Awake);
+    assert_eq!(n.after(0.52, Facts::default()), Life::Asleep, "one ding doesn't keep a tab awake for good");
 }
 
 #[test]
@@ -722,7 +733,7 @@ fn sleeping_can_be_turned_off() {
     let mut n = Night::new();
     n.d.settings.set("tabs.sleep", &json!(false)).unwrap();
     n.policy = Policy::from(&n.d.settings);
-    assert_eq!(n.after(1.0, Facts::default()), Life::Awake);
+    assert_eq!(n.after(0.9, Facts::default()), Life::Awake);
     assert_eq!(n.after(5.0, Facts::default()), Life::Unloaded, "that is a setting of its own");
     n.d.go(&n.a.clone());
     n.d.open("other.com");

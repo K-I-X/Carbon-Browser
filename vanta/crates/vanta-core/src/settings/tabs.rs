@@ -17,7 +17,7 @@ pub const SLEEP: Key<bool> = key("tabs.sleep", true);
 /// Read by `vanta-core/src/tabs/rest.rs`.
 pub const SLEEP_AFTER: Key<f64> = key("tabs.sleepAfter", 1.0);
 /// Read by `vanta-core/src/tabs/rest.rs`.
-pub const UNLOAD: Key<&str> = key("tabs.unload", "4");
+pub const UNLOAD: Key<&str> = key("tabs.unload", "1");
 /// Read by `vanta-core/src/tabs/rest.rs`.
 pub const KEEP: Key<&[&str]> = key("tabs.keep", &[]);
 
@@ -41,6 +41,8 @@ const UNLOADS: &[Choice] = &[
     choice("6", "After 6 hours"),
     choice("4", "After 4 hours"),
     choice("2", "After 2 hours"),
+    choice("1", "After 1 hour"),
+    choice("0.5", "After 30 minutes"),
 ];
 
 pub fn defs() -> Vec<Def> {
@@ -89,8 +91,8 @@ pub fn defs() -> Vec<Def> {
                 Kind::Choice { options: UNLOADS },
                 "Memory",
                 "Unload tabs",
-                "An unloaded tab uses no memory and loads again when you open it. Pinned tabs and tabs with text you typed are \
-                 never unloaded.",
+                "An unloaded tab gives its memory back. When you open it, it loads again and scrolls to where you were. Pinned tabs, \
+                 tabs with text you typed and tabs that are doing something for you are never unloaded.",
             )
             .words("discard memory saver ram"),
         KEEP.def(
