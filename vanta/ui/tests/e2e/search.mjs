@@ -146,6 +146,55 @@ const asked = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("s
   assert.match(await page.locator(".s-spelling").innerText(), /Did you mean/);
   await page.context().close();
 }
+{ // What one can do with a result: hide its site with undo, weigh it, see why, judge, compare, keep.
+  const page = await open("?q=kuwait+towers"), all = await titles(page);
+  const menu = async (n, name) => (await page.locator(".s-found .s-more").nth(n).click(), page.getByRole("menuitem", { name, exact: true }).click());
+  await page.locator(".s-found h2 a").nth(1).focus();
+  await page.keyboard.press("h");
+  await until("its results are gone", async () => (await titles(page)).length === all.length - 1);
+  assert.equal((await state(page)).at, all[2], "the keyboard goes on with the next result");
+  await page.getByRole("button", { name: "Undo" }).click();
+  assert.deepEqual(await titles(page), all, "undo brings them to the very same places");
+  await until("the program knows", async () => assert.deepEqual((await asked(page)).filter((a) => a.cmd === "hide").map((a) => a.hide), [true, false]) ?? true);
+
+  await menu(0, "Show kuwait-towers.example higher");
+  await page.getByText("From the next search on.").waitFor();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await until("the weight is as before", async () => assert.deepEqual((await asked(page)).filter((a) => a.cmd === "weigh").map((a) => a.weight), [1, 0]) ?? true);
+
+  await page.locator(".s-found h2 a").nth(0).focus();
+  await page.keyboard.press("w");
+  const why = page.getByRole("dialog", { name: "Why it is here" });
+  await why.getByText("Your words are in the title").waitFor();
+  assert.match(await why.innerText(), /42%[^]*-6%/);
+  await page.keyboard.press("Escape");
+
+  await menu(2, "Say what you think");
+  await page.getByText("It is out of date").click();
+  assert.match(await page.getByRole("dialog").innerText(), /stays on this computer/);
+  await page.getByRole("button", { name: "Keep it" }).click();
+  await until("it is kept", async () => (await asked(page)).some((a) => a.cmd === "judge" && !a.good && a.note === "old"));
+
+  for (const n of [0, 2, 4]) await page.locator(".s-axis [role=checkbox], .s-axis input").nth(n).click();
+  await page.getByRole("button", { name: "Compare side by side" }).click();
+  await until("three go side by side", async () => (await asked(page)).find((a) => a.cmd === "compare")?.urls.length === 3);
+  await page.getByRole("button", { name: "Save this search" }).click();
+  await page.getByRole("menuitem", { name: "Night sky" }).click();
+  await page.getByText("Saved to Night sky").waitFor();
+  const saved = (await asked(page)).find((a) => a.cmd === "save");
+  assert.deepEqual([saved.space, saved.search.text], ["night", "kuwait towers"]);
+  await page.context().close();
+}
+{ // Signs of the search language nobody knows are named, and one's own rules can be left out once.
+  const page = await open("?q=kuwait+towers+inanchor%3Avisit");
+  assert.match(await page.locator(".s-top").innerText(), /inanchor:visit.* isn't a search sign/);
+  await page.getByRole("link", { name: "Show without them" }).click();
+  await page.waitForURL(/rules=0/);
+  await page.getByText("Shown without your rules.").waitFor();
+  await page.getByRole("link", { name: "Use them again" }).click();
+  await page.waitForURL((url) => !url.search.includes("rules"));
+  await page.context().close();
+}
 { // Arabic: the whole page turns, each piece of text keeps its own direction, and nothing sticks out at any width.
   const page = await open(`?q=${encodeURIComponent("أبراج الكويت")}`);
   assert.deepEqual(await page.evaluate(() => [document.documentElement.dir, document.documentElement.lang]), ["rtl", "ar"]);

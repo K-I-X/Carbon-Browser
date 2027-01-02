@@ -47,7 +47,7 @@ const en = {
   best: "Best first", use: "Use", fromPrice: "From", toPrice: "To",
 
   choose: (site: string) => `Choose the result from ${site}`, chosen: many("1 chosen", "# chosen"), compare: "Compare side by side", most: "Four pages fit side by side.", oneMore: "Choose one more to compare",
-  more: "More about this result", openBeside: "Open beside the results", openBehind: "Open in the background", copyLink: "Copy link", copied: "Copied",
+  more: "More about this result", openBeside: "Open beside the results", openBehind: "Open in the background", copyLink: "Copy link", copied: "Copied", noCopy: "Windows didn't let VANTA copy this.",
   addCompare: "Choose to compare", dropCompare: "Don't compare", bookmark: "Bookmark", bookmarked: "Bookmarked", unmarked: "Bookmark removed",
   raise: (site: string) => `Show ${site} higher`, lower: (site: string) => `Show ${site} lower`, hide: (site: string) => `Hide ${site}`, asIs: (site: string) => `Show ${site} as it comes`,
   raised: (site: string) => `${site} will stand higher`, lowered: (site: string) => `${site} will stand lower`, hidden: (site: string) => `${site} is hidden`, unhidden: (site: string) => `${site} is shown again`, undo: "Undo",
@@ -117,7 +117,7 @@ const ar: Said = {
   best: "الأنسب أولاً", use: "تطبيق", fromPrice: "من", toPrice: "إلى",
 
   choose: (site) => `اختر نتيجة ${site}`, chosen: counted("اخترت نتيجة واحدة", "اخترت نتيجتين", "اخترت # نتائج", "اخترت # نتيجة"), compare: "قارن جنباً إلى جنب", most: "تتسع المقارنة لأربع صفحات.", oneMore: "اختر نتيجة أخرى للمقارنة",
-  more: "المزيد عن هذه النتيجة", openBeside: "افتح بجانب النتائج", openBehind: "افتح في الخلفية", copyLink: "انسخ الرابط", copied: "نُسخ",
+  more: "المزيد عن هذه النتيجة", openBeside: "افتح بجانب النتائج", openBehind: "افتح في الخلفية", copyLink: "انسخ الرابط", copied: "نُسخ", noCopy: "لم يسمح Windows بالنسخ.",
   addCompare: "اختر للمقارنة", dropCompare: "أزل من المقارنة", bookmark: "أضف إشارة مرجعية", bookmarked: "أضيفت الإشارة المرجعية", unmarked: "أزيلت الإشارة المرجعية",
   raise: (site) => `ارفع ${site}`, lower: (site) => `أنزل ${site}`, hide: (site) => `أخفِ ${site}`, asIs: (site) => `أعد ${site} إلى ترتيبه`,
   raised: (site) => `سيظهر ${site} أعلى`, lowered: (site) => `سيظهر ${site} أدنى`, hidden: (site) => `أُخفي ${site}`, unhidden: (site) => `عاد ${site} إلى النتائج`, undo: "تراجع",

@@ -26,7 +26,7 @@ export const compare = () => {
   tell(call("search", { cmd: "compare", urls: chosen.value.map((f) => f.url), keepResults: false }));
 };
 
-export const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast({ text: say.value.copied, icon: "check", name: "copied" }), () => toast({ text: "Windows didn't let VANTA copy this.", bad: true, icon: "warning" }));
+export const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast({ text: say.value.copied, icon: "check", name: "copied" }), () => toast({ text: say.value.noCopy, bad: true, icon: "warning" }));
 
 export function bookmark(found: Found, mark = true) {
   tell(call("search", { cmd: "bookmark", url: found.url, title: plain(found.title), mark }).then(() =>
@@ -37,7 +37,7 @@ export function bookmark(found: Found, mark = true) {
 export function hideSite(site: string) {
   const before = main.value, held = chosen.value;
   batch(() => {
-    main.value = before.filter((b) => b.is !== "found" || b.found.shown.host !== site);
+    main.value = before.flatMap((b) => (b.is === "found" ? (b.found.shown.host === site ? [] : b) : b.is === "group" ? { ...b, group: { ...b.group, items: b.group.items.filter((f) => f.shown.host !== site) } } : b));
     chosen.value = held.filter((f) => f.shown.host !== site);
   });
   const undo = () => {
