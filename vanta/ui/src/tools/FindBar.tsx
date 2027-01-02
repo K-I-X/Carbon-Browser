@@ -1,6 +1,7 @@
 // Find in the page. It lies over the page's upper corner; the program marks the words and says how many there are.
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import type { FindCmd } from "../api/gen/FindCmd";
 import type { InPage } from "../api/gen/InPage";
 import { call, on } from "../bridge";
 import { command } from "../command/commands";
@@ -11,8 +12,12 @@ import { activeSplit, activeTab, isOwnPage } from "../state/store";
 import { insets, overview, panel, wideness } from "../window/frame";
 import { useRefs } from "../window/refs";
 import { placeOf } from "../window/Stage";
-import { canFind } from "./can";
 
+declare module "../bridge" {
+  interface Areas {
+    find: FindCmd;
+  }
+}
 interface Wish {
   text: string;
   matchCase: boolean;
@@ -44,7 +49,6 @@ export function find() {
   const tab = activeTab.value;
   if (!tab) return;
   if (isOwnPage(tab.url)) return [...document.querySelectorAll<HTMLInputElement>(".o-page input[type=search]")].find((f) => f.checkVisibility())?.select();
-  if (!canFind.value) return;
   if (!wishes.value.has(tab.id)) {
     wishes.value = put(wishes.value, tab.id, last);
     if (last.text) start(tab.id, last);

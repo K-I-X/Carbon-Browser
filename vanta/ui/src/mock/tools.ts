@@ -1,6 +1,6 @@
 // The stand-in's engine for the Browser Tools: words found on the pretend pages, downloads that take their time, pictures,
 // permissions, players and processes. Its figures are made up, and only ever seen here.
-// `?plain` is a program that knows none of it: then no tool that needs it may be drawn.
+// `?plain` is a program that knows neither the area `tools` nor downloads: then no tool that needs them may be drawn.
 import type { Article } from "../api/gen/Article";
 import type { Download } from "../api/gen/Download";
 import type { Extension } from "../api/gen/Extension";
@@ -115,7 +115,7 @@ setInterval(() => {
 }, 1000);
 
 let first = true;
-const process = (pid: number, kind: Process["kind"], memory: number, tabs: string[] = []): Process => ({ pid, kind, tabs, memory: memory * MB, cpu: null, canEnd: kind === "page" });
+const process = (pid: number, kind: Process["kind"], memory: number, tabs: string[] = []): Process => ({ pid, kind, tabs, memory: memory * MB, cpu: null, canEnd: kind !== "vanta" && kind !== "interface" && kind !== "engine" });
 const awake = world.tabs.tabs.filter((t) => t.life === "awake");
 let list: Process[] = [
   process(4120, "vanta", 41), process(4388, "interface", 118), process(5204, "engine", 96), process(5310, "graphics", 164), process(5322, "service", 38),
@@ -135,6 +135,14 @@ export function menu(about: { link?: string; image?: string; selection?: string;
   tell("tools.menu", { id: "m1", tab: world.tabs.active, x: 300, y: 300, link: null, image: null, selection: null, editable: false, ...about, entries });
 }
 
+answer("find", (c) => {
+  const tab = tabOf(c.tab).id;
+  if (c.cmd === "start" && c.text) return look(tab, c.text, c.matchCase, c.wholeWord), null;
+  if (c.cmd === "start" || c.cmd === "stop") return (found = null), show(), null;
+  if (found?.tab !== tab || !found.ranges.length) return null;
+  found.at = ((found.at - 1 + (c.cmd === "next" ? 1 : -1) + found.ranges.length) % found.ranges.length) + 1;
+  return show(), null;
+});
 if (!asked.has("plain")) {
   answer("tools", (c) => {
     log.push(c);
@@ -167,14 +175,6 @@ if (!asked.has("plain")) {
       case "removeExtension": return (extensions = extensions.filter((e) => e.id !== c.id)), null;
       case "menu": return null;
     }
-  });
-  answer("find", (c) => {
-    const tab = tabOf(c.tab).id;
-    if (c.cmd === "start" && c.text) return look(tab, c.text, c.matchCase, c.wholeWord), null;
-    if (c.cmd === "start" || c.cmd === "stop") return (found = null), show(), null;
-    if (found?.tab !== tab || !found.ranges.length) return null;
-    found.at = ((found.at - 1 + (c.cmd === "next" ? 1 : -1) + found.ranges.length) % found.ranges.length) + 1;
-    return show(), null;
   });
   answer("downloads", (c) => {
     if (c.cmd === "list") return world.window.ghost ? [] : downloads;

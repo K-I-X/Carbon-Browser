@@ -28,20 +28,21 @@
 
   const blocks = [];
   const add = (kind, text) => text && blocks.length < MOST && blocks.push({ kind, text: text.slice(0, LONGEST) });
-  const walk = (e) => {
+  // `within` is the quote or the item that the paragraphs stand in.
+  const walk = (e, within) => {
     if (e.matches(AWAY) || !seen(e)) return;
-    const kind = KINDS[e.tagName];
+    const is = KINDS[e.tagName], kind = (is === "text" && within) || is, inner = kind === "quote" || kind === "item" ? kind : within;
     if (kind === "code") return add(kind, e.innerText.replace(/\s+$/, ""));
     if (e.tagName === "TR") return add(kind, [...e.cells].map((c) => clean(c.textContent)).filter(Boolean).join(" | "));
     if (kind && (kind !== "item" && kind !== "quote" || !e.querySelector(OWN))) return add(kind, clean(e.innerText ?? e.textContent));
     // Words between boxes are a paragraph of their own.
     let loose = "";
-    const end = () => (add(kind ?? "text", clean(loose)), (loose = ""));
+    const end = () => (add(inner ?? "text", clean(loose)), (loose = ""));
     for (const child of e.childNodes) {
       if (child.nodeType === 3) loose += child.nodeValue;
       else if (child.nodeType !== 1) continue;
       else if (child.tagName === "BR") child.nextElementSibling?.tagName === "BR" ? end() : (loose += " ");
-      else if (child.matches(OWN) || child.querySelector(OWN)) end(), walk(child);
+      else if (child.matches(OWN) || child.querySelector(OWN)) end(), walk(child, inner);
       else if (!child.matches(AWAY) && seen(child)) loose += child.textContent;
     }
     end();

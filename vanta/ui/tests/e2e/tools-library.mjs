@@ -57,7 +57,7 @@ const inBox = async (box, { x, y, width, height }) => box.x >= x && box.y >= y &
   const page = await open("plain");
   await page.keyboard.press("Alt+e");
   const names = (await page.getByRole("dialog", { name: "Browser Tools" }).getByRole("option").allInnerTexts()).join("\n");
-  assert.ok(!/Downloads|Find on/.test(names), names);
+  assert.ok(!/Downloads/.test(names), names);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+h");
   await at(page, "history");

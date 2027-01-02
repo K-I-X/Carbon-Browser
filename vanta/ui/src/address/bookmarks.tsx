@@ -25,7 +25,9 @@ boot.subscribe((now) => {
   asked = true;
   void read();
 });
-on("bookmarks.changed", () => void read());
+// A file with a thousand bookmarks changes them a thousand times: they are read again at most every 40 ms.
+let waiting: ReturnType<typeof setTimeout> | undefined;
+on("bookmarks.changed", () => void (waiting ??= setTimeout(() => ((waiting = undefined), void read()), 40)));
 
 const starOf = (tab?: Tab) => bookmarks.value.find((b) => b.url === tab?.url);
 /** A website, in a window that may leave something behind. */

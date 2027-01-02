@@ -200,6 +200,37 @@ const goTo = async (page, url) => {
   await until("the other page", async () => (await reader.count()) === 0);
   await page.close();
 }
+{ // an Arabic page reads from the right and has an Arabic voice; a page without an article says so
+  const page = await open(), { id } = await front(page);
+  const fill = (html) => page.evaluate(([id, html]) => void (document.querySelector(`#pages > [data-tab="${id}"] .page`).innerHTML = html), [id, html]);
+  await fill(`<div lang="ar" dir="rtl"><h1>ثعالب الماء</h1>${`<p>${"تنام ثعالب الماء على ظهورها وتمسك بعضها بأيدي بعض. ".repeat(6)}</p>`.repeat(3)}</div>`);
+  await page.keyboard.press("Control+Shift+u");
+  await until("it speaks", () => page.evaluate(() => said.length === 1));
+  assert.equal(await page.evaluate(() => said[0].voice.name), "Naayf");
+  assert.deepEqual(await page.locator(".r-words").evaluate((e) => [getComputedStyle(e).direction, e.lang, e.querySelector("h1").textContent]), ["rtl", "ar", "ثعالب الماء"]);
+  await page.keyboard.press("Escape");
+  await fill("<h1>Sign in</h1><input>");
+  await page.keyboard.press("F9");
+  await page.getByText("There is no article on this page.").waitFor();
+  assert.equal(await page.locator(".r-page").count(), 0);
+  await page.close();
+}
+{ // the shortcuts everybody knows, and the same commands in both menus and Ctrl+K
+  const page = await open("few"), keys = await page.evaluate(async () => {
+    const { command } = await import("/src/command/commands.ts");
+    return Object.fromEntries(["tabs.new", "tabs.close", "tabs.reopen", "page.star", "history.open", "downloads.open", "page.find", "page.print", "bookmarks.bar", "tools.tasks", "page.devtools", "address.focus"].map((id) => [id, command(id)?.keys[0]]));
+  });
+  assert.deepEqual(Object.values(keys), ["Ctrl+T", "Ctrl+W", "Ctrl+Shift+T", "Ctrl+D", "Ctrl+H", "Ctrl+J", "Ctrl+F", "Ctrl+P", "Ctrl+Shift+B", "Shift+Escape", "F12", "Ctrl+L"]);
+  await goTo(page, "wikipedia");
+  await page.locator(".w-bar").getByText("en.wikipedia.org").first().waitFor();
+  await page.keyboard.press("Control+l");
+  await until("the whole address, selected", () => page.evaluate(() => { const e = document.activeElement; return e.value?.slice(e.selectionStart, e.selectionEnd) === "https://en.wikipedia.org/wiki/Vantablack"; }));
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("screenshot");
+  await page.getByText("Take a screenshot").first().waitFor();
+  await page.close();
+}
 { // what the reader's script makes of real pages: run as the program runs it
   const page = await browser.newPage(), script = await readFile(new URL("../../../crates/vanta-core/src/tools/article.js", import.meta.url), "utf8");
   const read = async (html) => (await page.setContent(html), page.evaluate(`(${script})(document)`));
@@ -208,7 +239,7 @@ const goTo = async (page, url) => {
     <main><article><header><p>World</p><h1>Otters hold hands</h1></header><div><p>${text}</p><p style="display:none">${text} hidden</p><h2>At night</h2><ul><li>One</li><li>Two <b>bold</b></li></ul><blockquote><p>So they sleep.</p></blockquote><pre>let a = 1;\n  a += 1;</pre><p>${text}</p></div></article></main>
     <aside><p>${text} subscribe now</p></aside><footer><p>${text} footer</p></footer></body></html>`);
   assert.deepEqual([news.title, news.by, news.language, news.rightToLeft], ["Otters hold hands", "N. Salem", "en", false]);
-  assert.deepEqual(news.blocks.map((b) => b.kind), ["text", "heading", "item", "item", "text", "code", "text"]);
+  assert.deepEqual(news.blocks.map((b) => b.kind), ["text", "heading", "item", "item", "quote", "code", "text"]);
   assert.equal(news.blocks[5].text, "let a = 1;\n  a += 1;");
   assert.ok(!JSON.stringify(news).match(/hidden|subscribe|footer|section of the paper/));
   const arabic = await read(`<html lang=ar dir=rtl><body><h1>ثعالب الماء</h1><div>${"تنام ثعالب الماء على ظهورها وتمسك بعضها بأيدي بعض. ".repeat(6)}<br><br>${"ثم تستيقظ في الصباح وتبحث عن الطعام في البحر. ".repeat(6)}</div></body></html>`);
@@ -281,7 +312,7 @@ const goTo = async (page, url) => {
   await ghost.close();
 }
 { // the menu of a page
-  const page = await open(), menu = page.getByRole("menu", { name: "Page" }), ask = (about) => page.evaluate((about) => stand.menu(about), about);
+  const page = await open(), menu = page.getByRole("menu", { name: "Page" }), ask = async (about) => (await calm(page), page.evaluate((about) => stand.menu(about), about));
   const names = async () => (await menu.getByRole("menuitem").allInnerTexts()).map((t) => t.split("\n")[0]);
   await ask({ link: "https://flour.example/" });
   await menu.waitFor();

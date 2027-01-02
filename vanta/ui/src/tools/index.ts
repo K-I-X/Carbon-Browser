@@ -13,7 +13,7 @@ import { addToMenu } from "../window/commands";
 import { barShown } from "./BookmarksBar";
 import { BookmarksPage } from "./BookmarksPage";
 import { openCalculator } from "./Calculator";
-import { can, canFind } from "./can";
+import { can } from "./can";
 import { openClear } from "./Clear";
 import { canDownload } from "./downloads";
 import { DownloadsKey, DownloadsPage } from "./DownloadsPage";
@@ -56,6 +56,9 @@ addCommands([
   { id: "bookmarks.bar", icon: "tabsTop", words: "favourites toolbar show hide", on: () => barShown.value, run: () => barShown.set(!barShown.value) },
   { id: "bookmarks.import", title: "Bring in bookmarks from a file", group: "Library", icon: "upload", words: "import html chrome firefox edge favourites", run: importBookmarks },
   { id: "bookmarks.export", title: "Write all bookmarks to a file", group: "Library", icon: "download", words: "export html backup save", off: () => !bookmarks.value.some((b) => b.url), run: exportBookmarks },
+  { id: "page.find", icon: "find", words: "search text words", off: () => !activeTab.value, run: find },
+  { id: "page.findNext", icon: "down", off: noPage, run: () => step("next") },
+  { id: "page.findPrevious", icon: "up", off: noPage, run: () => step("previous") },
   { id: "page.copyLink", icon: "link", words: "address url share", off: noPage, run: copyLink },
   { id: "page.qr", icon: "qr", words: "phone code share", off: noSite, run: () => openQr() },
   { id: "page.translate", icon: "language", words: "language arabic english google", off: noSite, run: openTranslate },
@@ -76,11 +79,6 @@ when(() => canDownload.value, () => {
   addCommands([{ id: "downloads.open", icon: "download", words: "files saved", button: DownloadsKey, run: () => openPage("downloads") } satisfies NewCommand]);
   addToMenu("library", "downloads.open");
 });
-when(() => canFind.value, () => addCommands([
-  { id: "page.find", icon: "find", words: "search text words", off: () => !activeTab.value, run: find },
-  { id: "page.findNext", icon: "down", off: noPage, run: () => step("next") },
-  { id: "page.findPrevious", icon: "up", off: noPage, run: () => step("previous") },
-]));
 
 when(() => can("pdf"), () => addCommands([{ id: "page.pdf", icon: "page", words: "print file", off: noPage, run: savePdf }]));
 when(() => can("picture"), () => addCommands([{ id: "page.picture", icon: "camera", words: "screenshot capture image", off: noPage, run: openPicture }]));
