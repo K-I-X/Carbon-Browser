@@ -74,6 +74,7 @@ for (const layout of ["vertical", "horizontal"]) {
   const page = await open('set=tabs.layout:vertical&keep={"tabs.side":"narrow"}');
   const icons = () => page.locator(".t-side .t-row .t-icon").evaluateAll((all) => all.map((i) => i.getBoundingClientRect().x));
   const shut = await icons(), hole = (await report(page)).panes[0].rect;
+  for (const { w, x } of await page.locator(".t-side .t-row[data-tab]").evaluateAll((all) => all.map((r) => ({ w: r.offsetWidth, x: r.querySelector(".t-icon").getBoundingClientRect().x - r.getBoundingClientRect().x })))) assert.deepEqual([w, x], [44, 10], "a place of 44 with the icon in its middle");
   await page.mouse.move(30, 300);
   await until("open", () => page.locator(".t-side[data-lies]").count());
   const ways = [];

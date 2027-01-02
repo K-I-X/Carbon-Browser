@@ -5,7 +5,7 @@ import type { Tab } from "../src/api/gen/Tab.ts";
 import type { TabsState } from "../src/api/gen/TabsState.ts";
 import { between, landing, pinsOf, rowsOf, type Row } from "../src/tabs/rows.ts";
 import { BARE, widths, type Item } from "../src/tabs/strip.ts";
-import { later, since } from "../src/tabs/times.ts";
+import { later, since, unread } from "../src/tabs/times.ts";
 
 const tab = (id: string, more: Partial<Tab> = {}) => ({ id, space: "s", folder: null, pinned: false, snoozedUntil: null, ...more }) as Tab;
 const folder = (id: string, more: Partial<Folder> = {}): Folder => ({ id, space: "s", parent: null, name: id, color: "f1", icon: null, collapsed: false, ...more });
@@ -65,4 +65,8 @@ test("snooze: only times that are still to come and make sense", () => {
   assert.deepEqual(at("2027-01-06T10:00"), ["In three hours: 13:00", "This evening: 18:00", "Tomorrow morning: 9:00", "At the weekend: Sat 9 Jan", "Next Monday: Mon 11 Jan"]);
   assert.deepEqual(at("2027-01-08T22:30"), ["Tomorrow morning: 9:00", "Next Monday: Mon 11 Jan"], "Friday night: tomorrow is the weekend");
   for (const when of later(new Date("2027-01-10T17:45"))) assert.ok(when.until - Date.parse("2027-01-10T17:45") >= 1_800_000);
+});
+
+test("unread: the number sites put in brackets, and nothing else", () => {
+  assert.deepEqual(["Inbox (4) - me", "(12) Videos", "(99+) Chat", "Inbox", "Plan (draft)", "Report (2024)"].map(unread), [4, 12, 99, 0, 0, 0]);
 });

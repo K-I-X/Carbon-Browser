@@ -29,3 +29,7 @@ export function later(now: Date, locale?: string): Later[] {
   return all.filter(([, when, fits]) => fits && when.getTime() - now.getTime() >= HOUR / 2).sort(([, a], [, b]) => a.getTime() - b.getTime())
     .map(([label, when]) => ({ label, note: when.getDate() === now.getDate() || label === "Tomorrow morning" ? clock(when, locale) : day(when, locale), until: when.getTime() }));
 }
+
+/** How many wait to be read, as sites write it in their titles: "(3) Videos", "Inbox (4)". Asked only for pinned tabs, which hide
+ * their title, and where a number in brackets is hardly anything else. */
+export const unread = (title: string) => Number(/\((\d{1,3})\+?\)/.exec(title)?.[1] ?? 0);

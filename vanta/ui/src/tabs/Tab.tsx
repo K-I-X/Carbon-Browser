@@ -12,7 +12,7 @@ import * as act from "./act";
 import { folderTarget } from "./carry";
 import { folderMenu, tabMenu } from "./menus";
 import { between } from "./rows";
-import { since } from "./times";
+import { since, unread } from "./times";
 
 /** Drawn again only when what it is given is another: with 200 tabs, one that changes must not draw the others. */
 export function steady<P extends object>(Inner: FunctionComponent<P>) {
@@ -50,7 +50,7 @@ export function stateOf(tab: Tab): string {
 }
 
 /** One slot, one reading: what matters most first. Sound is also a button. */
-export function Reading({ tab }: { tab: Tab }) {
+export function Reading({ tab, pin }: { tab: Tab; pin?: boolean }) {
   if (tab.trouble) return <span class="t-read" data-bad><Icon name="warning" size={14} /></span>;
   if (tab.camera || tab.microphone) return <span class="t-read" data-live><Icon name={tab.camera ? "camera" : "mic"} size={14} /></span>;
   if (tab.loading) return <span class="t-read"><span class="t-loads"><i /><i /><i /></span></span>;
@@ -62,6 +62,8 @@ export function Reading({ tab }: { tab: Tab }) {
       </button>
     );
   }
+  const wait = pin && unread(tab.title);
+  if (wait) return <span class="t-read t-unread">{wait}</span>;
   if (tab.life === "awake" || isOwnPage(tab.url)) return null;
   const slept = since(tab.lastActive, minute.value);
   return <span class="t-read t-slept">{slept}</span>;
@@ -139,7 +141,7 @@ export const TabRow = steady(({ tab, on, picked, pin = false, bare = false, wher
       <Lines lines={lines} />
       <span class="t-icon"><TabIcon tab={tab} size={size} /></span>
       <Name id={tab.id} name={name} rename={rename} save={(to) => act.send({ cmd: "rename", tab: tab.id, name: to })} />
-      <Reading tab={tab} />
+      <Reading tab={tab} pin={pin} />
       <Close tab={tab} />
     </div>
   );
@@ -155,7 +157,7 @@ export const SplitRow = steady(({ split, tabs, active, where, depth, lines, stop
       {all.map((tab) => (
         <div key={tab.id} class="t-part" data-tab={tab.id} data-on={tab.id === active || undefined} data-life={tab.life} {...clicks(tab, () => act.activate(tab.id))} onContextMenu={(e) => tabMenu(e, tab.id, where)}>
           <span class="t-icon"><TabIcon tab={tab} size={size} /></span>
-          <span class="t-name"><span dir="auto">{act.nameOf(tab)}</span></span>
+          <span class="t-name" dir="auto"><span>{act.nameOf(tab)}</span></span>
           <Close tab={tab} />
         </div>
       ))}

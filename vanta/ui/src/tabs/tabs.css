@@ -76,11 +76,12 @@
 .t-spine { position: absolute; right: 1px; top: 4px; bottom: 4px; width: 12px; height: calc(100% - 8px); opacity: .55; transition: opacity var(--t-fade); touch-action: none; }
 .t-crowd:hover .t-spine { opacity: 1; }
 .t-crowd:has(.t-spine:not([hidden])) .t-scroll { padding-right: 16px; }
-.t-side .t-row, .t-new, .t-keep { width: 100%; padding: 0 6px 0 calc(8px + var(--d, 0) * 16px); gap: 9px; }
-.t-side .t-folder { padding-left: calc(6px + var(--d, 0) * 16px); gap: 4px; }
+.t-side .t-row, .t-new, .t-keep { --inset: calc(var(--d, 0) * 16px); width: calc(100% - var(--inset)); margin-left: var(--inset); padding: 0 6px 0 8px; gap: 9px; }
+/* The plate begins after the folder's line, but a click on the line is for the row as well. */
+.t-side .t-row:not(.t-folder)::after { content: ""; position: absolute; inset: 0 100% 0 calc(-1 * var(--inset)); }
+.t-side .t-folder { padding-left: 6px; gap: 4px; }
 .t-side .t-folder > .t-icon { margin-right: 5px; }
-.t-side .t-line { left: calc(12px + var(--i) * 16px); }
-.t-side .t-split { padding-left: calc(var(--d, 0) * 16px) !important; }
+.t-side .t-line { left: calc(12px + var(--i) * 16px - var(--inset)); }
 .t-side .t-all > .t-list { display: block; }
 /* Three or four pages in one row: a title or nothing, so only the one in front has its title. */
 .t-side .t-split:has(> .t-part ~ .t-part ~ .t-part) > .t-part:not([data-on]) { justify-content: center; }
@@ -88,12 +89,14 @@
 .t-side .t-split:has(> .t-part ~ .t-part ~ .t-part) > .t-part[data-on] { flex: 4 1 0; }
 
 .t-pins { display: flex; flex-direction: column; border-radius: var(--r-field); }
-.t-pins[data-grid] { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 3px; margin-bottom: 7px; }
+.t-pins[data-grid] { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 3px; margin-bottom: 7px; }
 .t-pins[data-empty] { display: none; }
 .t-pins[data-grid] > .t-row { height: 32px; padding: 0; justify-content: center; background: var(--bg2); box-shadow: inset 0 0 0 1px var(--line); }
 .t-pins[data-grid] > .t-row > :is(.t-name, .t-x) { display: none; }
-.t-pins[data-grid] > .t-row > .t-read { position: absolute; right: 1px; top: 1px; min-width: 14px; height: 12px; scale: .8; }
-.t-pins[data-grid] > .t-row > .t-slept { display: none; }
+/* Only the icon has room: what there is to know sits at its corner. */
+:is(.t-pins[data-grid], .t-strip .t-pins) > .t-row > .t-read { position: absolute; right: 1px; top: 1px; min-width: 14px; height: 12px; scale: .8; }
+:is(.t-pins[data-grid], .t-strip .t-pins) > .t-row > .t-slept { display: none; }
+:is(.t-pins[data-grid], .t-strip .t-pins) > .t-row > .t-unread { scale: 1; right: 2px; top: 2px; height: 13px; padding: 0 3px; border-radius: 3px; background: var(--face); color: var(--on-plate); font: 700 10px/13px var(--f); box-shadow: 0 0 0 1.5px var(--bg); }
 .t-pins[data-grid] > .t-row[data-on] { background: var(--face); box-shadow: var(--glint); }
 .t-pins[data-waits] { min-height: 32px; box-shadow: inset 0 0 0 1.5px var(--edge-hi); background: var(--well); margin-bottom: 7px; }
 .t-pins[data-waits]:not(:has(.t-row))::after { content: "Pin it here"; grid-column: 1 / -1; align-self: center; text-align: center; font: var(--second); color: var(--ink2); }
@@ -122,11 +125,11 @@
 /* ---------- the narrow one ---------- */
 /* Icons stand still at the same place, open or closed; the names come out from behind them, the nearest row first. */
 .t-side[data-narrow] { --in: 8px; }
-.t-side[data-narrow] .t-row, .t-side[data-narrow] :is(.t-new, .t-keep) { padding: 0 8px 0 10px; gap: 18px; overflow: hidden; }
+.t-side[data-narrow] .t-row, .t-side[data-narrow] :is(.t-new, .t-keep) { --inset: 0px; padding: 0 8px 0 10px; gap: 18px; clip-path: inset(0 0 0 -8px); }
 .t-side[data-narrow] .t-icon { width: 24px; height: 24px; margin: 0; z-index: 1; }
 .t-side[data-narrow] .t-row > .t-icon::before { content: none; }
 .t-side[data-narrow] .t-fold { display: none; }
-.t-side[data-narrow] .t-line { left: calc(var(--i) * 3px); width: 2px; }
+.t-side[data-narrow] .t-line { left: calc(var(--i) * 3px - 6px); width: 2px; }
 .t-side[data-narrow] :is(.t-name, .t-read, .t-x, kbd) { --q: clamp(0, calc(var(--p, 0) * (1 + .07 * var(--far, 0)) - .05 * var(--far, 0) * (1 - var(--p, 0))), 1); opacity: var(--q); translate: calc((var(--q) - 1) * 30px); }
 .t-side[data-narrow] .t-name { width: calc(264px - 60px - 50px); flex: none; }
 .t-side[data-narrow] .t-row > :is(.t-read, .t-x) { position: absolute; right: 8px; }
@@ -138,7 +141,7 @@
 .t-side[data-narrow] .t-split .t-name { display: none; }
 .t-side[data-narrow]:not([data-wide]) .t-split { overflow: hidden; }
 .t-side[data-narrow] .t-split .t-icon .v-site { width: 18px; height: 18px; }
-.t-side[data-narrow] .t-scroll { padding-right: var(--in); overflow-x: hidden; }
+.t-side[data-narrow] .t-crowd .t-scroll { padding-right: var(--in); overflow-x: hidden; }
 .t-side[data-narrow] .t-spine { display: none; }
 .t-side[data-narrow] .t-all { min-width: 0; }
 .t-keep { margin: 0 var(--in) 8px; width: auto; color: var(--ink2); }
@@ -151,9 +154,10 @@
 .t-along { flex: 0 1 auto; min-width: 0; overflow: auto hidden; scrollbar-width: none; height: 100%; }
 .t-along::-webkit-scrollbar { display: none; }
 .t-along > .t-all { display: flex; align-items: center; height: 100%; width: max-content; }
-.t-strip .t-pins { flex-direction: row; gap: 2px; margin-right: 6px; }
-.t-strip .t-pins > .t-row { width: 34px; justify-content: center; padding: 0; }
-.t-strip .t-pins > .t-row > :is(.t-name, .t-x, .t-read) { display: none; }
+.t-strip .t-pins { flex-direction: row; gap: 3px; margin-right: 6px; }
+.t-strip .t-pins > .t-row { width: 34px; justify-content: center; padding: 0; clip-path: none; }
+.t-strip .t-pins > .t-row:not([data-on]) { background: var(--bg2); box-shadow: inset 0 0 0 1px var(--line); }
+.t-strip .t-pins > .t-row > :is(.t-name, .t-x) { display: none; }
 .t-strip .t-pins[data-waits] { min-height: 28px; min-width: 34px; margin-bottom: 0; }
 .t-strip .t-pins[data-waits]::after { content: none; }
 .t-strip .t-list { display: flex; gap: 2px; }
