@@ -94,6 +94,29 @@ const folder = (state, name) => state.folders.find((f) => f.name === name);
   await page.close();
 }
 
+{ // A page on its way is a frame behind what is drawn here: open is only where it was in the last frame, or a rim of nothing shows.
+  const page = await open("set=tabs.layout:vertical");
+  await page.locator('.w-tools [aria-label^="All tabs"]').first().click();
+  await until("the page is a card", () => page.evaluate(() => !document.querySelector(".t-fly") && !!document.querySelector(".t-pic")));
+  await page.evaluate(() => {
+    globalThis.rims = [];
+    let was = document.querySelector(".t-pic[data-on] .t-pic-page").getBoundingClientRect().width;
+    // Seen once in a frame, after everything has moved.
+    const sizes = new ResizeObserver(([e]) => {
+      const [, w, r] = /M ?-?[\d.]+ -?[\d.]+ ?h ?(-?[\d.]+) ?a ?([\d.]+)/.exec(document.querySelector(".t-over")?.style.clipPath ?? "") ?? [];
+      if (w) rims.push(Number(w) + 2 * Number(r) - was);
+      was = e.contentRect.width;
+    });
+    new MutationObserver(() => document.querySelector(".t-fly") && sizes.observe(document.querySelector(".t-fly"))).observe(document.getElementById("app"), { childList: true, subtree: true });
+  });
+  await page.keyboard.press("Escape");
+  await until("the page is back", () => page.evaluate(() => !document.querySelector(".t-over")));
+  const rims = await page.evaluate(() => rims);
+  assert.ok(rims.length > 4, `${rims.length} frames seen`);
+  assert.ok(Math.max(...rims) < 2, `open beside the page by ${Math.max(...rims)} pixels`);
+  await page.close();
+}
+
 { // All tabs.
   const page = await open("set=tabs.layout:vertical");
   await page.locator('.w-tools [aria-label^="All tabs"]').first().click();

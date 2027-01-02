@@ -119,26 +119,31 @@ function cut(element: HTMLElement, pages: Element[]) {
   };
   element.style.clipPath = holes.length ? `path(evenodd, "M0 0H${width}V${height}H0z${holes.map(hole).join("")}")` : "";
 }
-const were = new WeakMap<Element, Rect>();
+/** Where the page of each tab was in the last frame, and is in this one. By tab, for a page goes from one element to another. */
+let were = new Map<string, Rect>(), are = new Map<string, Rect>(), measured: unknown;
 /** A page comes a frame after what is drawn here. So a place on its way is open only where the page was as well as is:
  * otherwise a rim of nothing would show beside it. */
 let open = new Map<Element, Rect>();
 function shared(page: Element): Rect {
-  const now = rectOf(page), was = were.get(page) ?? now;
-  were.set(page, now);
+  const now = rectOf(page), tab = marks.get(page)!.tab!, was = were.get(tab) ?? now;
+  are.set(tab, now);
   const x = Math.max(now.x, was.x), y = Math.max(now.y, was.y), w = Math.min(now.x + now.w, was.x + was.w) - x, h = Math.min(now.y + now.h, was.y + was.h) - y;
   return w > 0 && h > 0 ? { x, y, w, h } : now;
 }
 /** Says whether something is still on its way. */
 function uncover(): boolean {
   const pages = stacked().filter(([e, m]) => (m.role === "pane" || m.role === "preview") && e.getBoundingClientRect().width >= 1).map(([e]) => e);
+  // One frame can be measured twice: then the last frame stays what it was.
+  if (measured !== document.timeline.currentTime) were = are;
+  measured = document.timeline.currentTime;
+  are = new Map();
   open = new Map(pages.map((page) => [page, shared(page)]));
   for (const [element, cuts] of grounds) cut(element, pages.filter(cuts));
   // A card lies beside the interface and over it: what it shows is under both.
   const app = document.getElementById("app");
   if (app) cut(app, pages.filter((e) => !inApp(e)));
   return [...open].some(([page, { x, y, w, h }]) => {
-    const now = were.get(page)!;
+    const now = are.get(marks.get(page)!.tab!)!;
     return now.x !== x || now.y !== y || now.w !== w || now.h !== h;
   });
 }
