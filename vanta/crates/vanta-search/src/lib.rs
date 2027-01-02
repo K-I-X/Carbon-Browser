@@ -3,6 +3,7 @@ pub mod answer;
 pub mod index;
 mod look;
 mod names;
+pub mod page;
 pub mod places;
 mod rank;
 pub mod rules;

@@ -10,6 +10,8 @@ description = "VANTA Search: understanding what was typed, VANTA's own index, ra
 vanta-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# Reads what stands behind the `?` of an address as browsers do. Already part of vanta-core.
+url = "2.5"
 rusqlite = { version = "0.37", features = ["bundled"] }
 # Presentation forms of Arabic letters and full-width Latin. Already part of vanta-core.
 icu_normalizer = "2"

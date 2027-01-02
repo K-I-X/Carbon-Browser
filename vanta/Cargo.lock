@@ -767,6 +767,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "url",
  "vanta-core",
 ]
 
