@@ -20,7 +20,14 @@ const LOCAL: &[&str] = &["localhost", "local", "lan", "home", "internal", "intra
 /// Schemes written without `//` that something on the computer opens.
 const BARE: &[&str] = &["mailto", "tel", "sms", "magnet", "data", "blob", "about", "xmpp", "sip", "ms-settings"];
 
+/// As much as the engine takes for an address.
+const LONGEST: usize = 2 << 20;
+
+/// What is refused is explained without repeating it: it may hold a password, and the sentence can end up in a log.
 pub fn read(text: &str, engines: &Engines) -> Go {
+    if text.len() > LONGEST {
+        return Go::Refused("That is too long for an address or a search.".into());
+    }
     let text: String = text.trim().chars().filter(|c| !matches!(c, '\n' | '\r' | '\t')).collect();
     let text = text.as_str();
     if text.is_empty() {
@@ -82,8 +89,12 @@ fn with_scheme(text: &str) -> Option<Go> {
             let rest = rest.trim_start_matches(['/', '\\']);
             match Url::parse(&format!("{scheme}://{rest}")) {
                 Ok(url) if !rest.is_empty() => to(url),
-                _ => Some(Go::Refused(format!("“{text}” isn't a complete address."))),
+                _ => Some(Go::Refused("That isn't a complete address.".into())),
             }
+        }
+        // Each one would be a step deeper, and the clipboard can hold thousands.
+        "view-source" if rest.get(..12).is_some_and(|start| start.eq_ignore_ascii_case("view-source:")) => {
+            Some(Go::Refused("That isn't a complete address.".into()))
         }
         "view-source" => match with_scheme(rest).or_else(|| host(rest)) {
             Some(Go::To { url, .. }) if url.starts_with("http") => to(format!("view-source:{url}")),
@@ -251,6 +262,31 @@ mod tests {
         for typed in ["https://example.com", "http://example.com", "localhost", "example.com:80"] {
             assert!(matches!(go(typed), Go::To { guessed: false, .. }), "{typed}");
         }
+    }
+
+    /// Pasted text goes through here on the window's thread, which has 1 MB.
+    #[test]
+    fn source_of_source_of_source_is_nothing() {
+        let small = std::thread::Builder::new().stack_size(256 << 10);
+        let pasted = || {
+            for typed in ["view-source:".repeat(100_000), "View-Source:".repeat(2) + "a.com"] {
+                assert!(matches!(go(&typed), Go::Refused(_)));
+                assert_eq!(crate::address::show(&typed).host, "");
+            }
+        };
+        small.spawn(pasted).unwrap().join().unwrap();
+    }
+
+    #[test]
+    fn what_is_typed_is_refused_without_repeating_it() {
+        let Go::Refused(why) = go("https://me:Secret123@my bank/") else { panic!() };
+        assert!(!why.contains("Secret123") && !why.contains("bank"), "the sentence may end up in errors.log: {why}");
+    }
+
+    #[test]
+    fn there_is_an_end_to_what_is_read() {
+        assert!(matches!(go(&format!("data:text/html,{}", "x".repeat(1 << 20))), Go::To { .. }));
+        assert!(matches!(go(&"x".repeat(3 << 20)), Go::Refused(_)));
     }
 
     #[test]

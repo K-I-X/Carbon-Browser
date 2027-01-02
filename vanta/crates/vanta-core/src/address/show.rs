@@ -21,7 +21,7 @@ pub fn is_drawn(url: &str) -> bool {
 }
 
 pub fn show(url: &str) -> Shown {
-    if let Some(inner) = url.strip_prefix("view-source:") {
+    if let Some(inner) = url.strip_prefix("view-source:").filter(|inner| !inner.starts_with("view-source:")) {
         let shown = show(inner);
         return Shown { before: format!("view-source:{}", shown.before), ..shown };
     }
