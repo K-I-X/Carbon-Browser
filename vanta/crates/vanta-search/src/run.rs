@@ -8,7 +8,7 @@ use crate::{
     rules::{Lens, Rules},
     show,
     source::{Ask, Fetch, Reply, Source},
-    spell,
+    spell, suggest,
     understand::{self, Query, Want},
     weights::Factor,
 };
@@ -158,6 +158,40 @@ impl Engine {
         work.begin(self, &[]);
         work.results.done = true;
         work.results
+    }
+
+    /// What to offer while someone types, at most eight, from VANTA's index alone. Nothing leaves the computer.
+    pub fn suggest(&self, typed: &str, you: &You) -> Vec<String> {
+        if you.off.iter().any(|o| o == OWN) {
+            return vec![];
+        }
+        // An index that can't be read offers nothing; the search itself says what is wrong.
+        self.read(|reader| suggest::suggest(reader, typed).unwrap_or_default()).and_then(Result::ok).unwrap_or_default()
+    }
+
+    /// The same with what the sources offer. They get to see every letter that is typed, so only when the person switched
+    /// that on. Waits for them; `stop` ends it.
+    pub fn suggest_outside(&self, typed: &str, language: Option<&str>, you: &You, stop: &AtomicBool) -> Vec<String> {
+        let mut out = self.suggest(typed, you);
+        let asked = self.sources.iter().map(|s| (s, s.about())).filter(|(_, a)| a.needs.is_none() && !you.off.contains(&a.id));
+        let said: Vec<Vec<String>> = thread::scope(|scope| {
+            let all: Vec<_> = asked
+                .filter_map(|(source, about)| Some((source, about.id, source.suggest(typed, language)?)))
+                .filter(|(_, _, request)| request.url.starts_with("https://"))
+                .map(|(source, id, request)| scope.spawn(move || self.fetch.fetch(&id, &request, stop).map(|a| source.suggestions(&a)).unwrap_or_default()))
+                .collect();
+            all.into_iter().filter_map(|t| t.join().ok()).collect()
+        });
+        // A few of the index stay, then the sources in turn.
+        out.truncate(4);
+        let most = said.iter().map(Vec::len).max().unwrap_or(0).min(8);
+        for text in (0..most).flat_map(|n| said.iter().filter_map(move |s| s.get(n))) {
+            let key = crate::words::key(text);
+            if out.len() < 8 && text.chars().count() <= 100 && !key.is_empty() && !out.iter().any(|o| crate::words::key(o) == key) {
+                out.push(text.clone());
+            }
+        }
+        out
     }
 
     fn search(&self, search: Search, you: You, stop: &Arc<AtomicBool>, keep: &Mutex<Option<Work>>, tell: &dyn Fn(Results)) {

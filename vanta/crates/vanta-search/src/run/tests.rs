@@ -81,6 +81,12 @@ impl Source for Sample {
         let cards = self.cards.iter().filter(|c| **c != "empty").map(|c| Card { kind: c.to_string(), data: serde_json::json!({"now": 1}), ..Default::default() }).collect();
         Ok(Reply { items, cards, answers: vec![Answer { kind: "fact".into(), text: words(self.id), url: "https://a.example".into(), ..Default::default() }], ..Default::default() })
     }
+    fn suggest(&self, _: &str, _: Option<&str>) -> Option<Request> {
+        Some(Request::get(format!("https://{}.example/{}", self.id, self.wait)))
+    }
+    fn suggestions(&self, _: &[u8]) -> Vec<String> {
+        self.items.iter().map(|i| i.1.to_string()).collect()
+    }
     fn cards(&self, _: &Ask) -> Vec<&'static str> {
         self.cards.iter().map(|c| if *c == "empty" { "weather" } else { c }).collect()
     }
@@ -175,6 +181,27 @@ fn names_passages_questions_and_the_other_language() {
     let arabic = at_once(&engine, asked("ثعلب الماء"));
     assert!(urls(&arabic)[..2].contains(&"https://ar.example/otter".to_string()), "{:?}", urls(&arabic));
     assert!(urls(&arabic)[..2].contains(&"https://wiki.example/Otter".to_string()), "the English page has the Arabic name");
+}
+
+#[test]
+fn a_slip_is_corrected_and_the_way_back_is_open() {
+    let engine = engine("slip", vec![]);
+    let results = at_once(&engine, asked("rivr otters"));
+    assert_eq!((results.spelling.as_deref(), results.corrected, results.search.text.as_str()), (Some("river otters"), true, "rivr otters"));
+    assert!(!results.items.is_empty());
+    let typed = at_once(&engine, Search { as_typed: true, ..asked("rivr otters") });
+    assert_eq!((typed.spelling, typed.corrected), (None, false));
+}
+
+#[test]
+fn suggestions_come_from_outside_only_when_asked_for() {
+    let engine = engine("offer", vec![sample("ext", 5, &[("", "otter", ""), ("", "otter cubs", "")]), sample("gone", 404, &[("", "never", "")])]);
+    let you = You::default();
+    assert!(engine.suggest("ott", &you).contains(&"Otter".to_string()));
+    let more = engine.suggest_outside("ott", None, &you, &AtomicBool::new(false));
+    assert!(more.contains(&"otter cubs".to_string()) && !more.contains(&"otter".to_string()) && !more.contains(&"never".to_string()), "{more:?}");
+    let off = You { off: vec![OWN.into(), "ext".into()], ..Default::default() };
+    assert!(engine.suggest_outside("ott", None, &off, &AtomicBool::new(false)).is_empty());
 }
 
 #[test]
