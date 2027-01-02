@@ -1,0 +1,96 @@
+/* The window: the ground around the pages, the bar, the page area. Places come from Stage.tsx and Side.tsx. */
+#app > * { pointer-events: auto; }
+.w-ground { position: fixed; inset: 0; background: var(--window); }
+#app > .w-ground { pointer-events: none; }
+
+/* ---------- the bar ---------- */
+.w-top { position: fixed; inset: 0 0 auto; z-index: 3; }
+.w-top[data-away] { background: var(--bg); box-shadow: 0 1px var(--line), 0 14px 30px -14px rgb(0 0 0 / .5); translate: 0 -102%; visibility: hidden; transition: translate var(--t-menu) var(--ease), visibility 0s var(--t-menu); }
+.w-top[data-open] { translate: 0; visibility: visible; transition-delay: 0s; }
+.w-bar { height: var(--bar); display: flex; align-items: center; gap: 6px; padding-left: 8px; position: relative; }
+.w-lead { display: flex; align-items: center; gap: 2px; flex: none; padding-right: 14px; margin-right: -6px; }
+.w-lead:not([style]) { padding-right: 2px; margin-right: 0; }
+/* The V stands over the icons of the narrow sidebar. */
+.w-lead[data-tight] { padding-left: 4px; }
+.w-gap { flex: 1; }
+.w-logo { width: 28px; height: 28px; margin: 0 2px; border-radius: var(--r-key); display: grid; place-items: center; flex: none; }
+.w-logo:hover { background: var(--hover); }
+.w-logo:is(:active, [aria-expanded="true"]) { background: var(--press); box-shadow: var(--sunk); }
+.w-space { height: 28px; padding: 0 7px; border-radius: var(--r-key); display: flex; align-items: center; gap: 6px; color: var(--soft); font-weight: 600; min-width: 0; }
+.w-space:is(button):hover { background: var(--hover); color: var(--ink); }
+.w-space:is(button):is(:active, [aria-expanded="true"]) { background: var(--press); box-shadow: var(--sunk); color: var(--ink); }
+.w-space > .v-icon:last-child { color: var(--ink2); }
+.w-space > span { display: block; }
+.w-ways { display: flex; gap: 2px; flex: none; }
+.w-address { flex: 1; min-width: 0; display: flex; height: var(--key-h); }
+.w-tools { display: flex; gap: 2px; flex: none; }
+.w-tools:empty { display: none; }
+.w-tool { display: block; }
+.w-tools .v-icon-key:hover { background: none; }
+.w-tools .v-icon-key[aria-pressed="true"] { background: var(--face); }
+.w-bar > .w-tools:last-child { padding-right: 8px; }
+
+.w-captions { display: flex; flex: none; align-self: stretch; }
+.w-captions > button { width: 44px; display: grid; place-items: center; color: var(--soft); }
+.w-captions > button:hover { background: var(--hover); color: var(--ink); }
+.w-captions > button:active { background: var(--press); }
+/* Windows' own red: it is the same in every window. */
+.w-captions > [data-close]:hover { background: #c42b1c; color: #fff; }
+.w-captions > [data-close]:active { background: #b02a1c; color: #ffffffc0; }
+.w-captions > button:focus-visible { outline-offset: -3px; }
+:root[data-blurred] :is(.w-captions > button:not(:hover), .w-logo, .w-space) { color: var(--ink2); }
+:root[data-blurred] .w-logo:not(:hover) { opacity: .6; }
+
+/* Where something hidden comes from. */
+.w-edge { position: fixed; z-index: 4; }
+.w-edge[data-side="left"] { inset: 0 auto 0 0; width: 4px; }
+.w-edge[data-side="top"] { inset: 0 0 auto; height: 3px; }
+
+/* ---------- pages ---------- */
+.w-stage { position: fixed; }
+#app > .w-stage { pointer-events: none; }
+.w-stage > * { pointer-events: auto; }
+.w-pane { position: absolute; border-radius: var(--r-pane); }
+/* A web page lies under this one, so the mouse belongs to it. */
+.w-pane:not([data-own]) { pointer-events: none; }
+.w-pane > .w-hole { position: absolute; inset: 0; border-radius: var(--r-pane); }
+.w-pane::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); pointer-events: none; z-index: 2; }
+.w-pane[data-front]::after { box-shadow: 0 0 0 1.5px var(--point); }
+.w-pane > .o-page { position: absolute; inset: 0; border-radius: inherit; }
+.w-stage[data-bare] .w-pane { border-radius: 0; }
+.w-stage[data-bare] .w-pane > .w-hole { border-radius: 0; }
+.w-stage[data-bare] .w-pane::after { display: none; }
+.w-free { position: absolute; border-radius: var(--r-pane); background: var(--well); box-shadow: inset 0 0 0 1.5px var(--point); }
+.w-line { position: absolute; z-index: 1; display: grid; place-items: center; touch-action: none; outline: 0; }
+.w-line::before { content: ""; position: absolute; inset: 0; }
+.w-line[data-axis="x"] { cursor: col-resize; }
+.w-line[data-axis="y"] { cursor: row-resize; }
+/* Six pixels are hard to hit: it takes a few of the pages' too. */
+.w-line[data-axis="x"]::before { inset: 0 -3px; }
+.w-line[data-axis="y"]::before { inset: -3px 0; }
+.w-line > i { border-radius: 2px; background: var(--edge); transition: background-color var(--t-fade), scale var(--t-key) var(--ease); }
+.w-line[data-axis="x"] > i { width: 2px; height: 34px; }
+.w-line[data-axis="y"] > i { width: 34px; height: 2px; }
+.w-line:hover > i { background: var(--ink2); }
+.w-line:is([data-held], :focus-visible) > i { background: var(--point); }
+.w-line[data-axis="x"]:is([data-held], :focus-visible) > i { scale: 1 1.6; }
+.w-line[data-axis="y"]:is([data-held], :focus-visible) > i { scale: 1.6 1; }
+
+/* A split page's own keys: a short line at its top edge that opens. */
+.w-grip { position: absolute; top: 0; left: 50%; translate: -50%; z-index: 3; height: 14px; width: 60px; display: flex; align-items: center; justify-content: center; gap: 1px; overflow: hidden; pointer-events: auto; border-radius: 0 0 var(--r-field) var(--r-field); }
+.w-grip > i { position: absolute; width: 26px; height: 3px; border-radius: 2px; background: var(--ink2); box-shadow: 0 0 0 1px rgb(0 0 0 / .35); }
+.w-grip > button { visibility: hidden; }
+.w-grip:is(:hover, :focus-within, :has([aria-expanded="true"])) { height: 30px; width: 104px; background: var(--up); box-shadow: var(--lit), var(--sh-key), inset 0 0 0 1px var(--rim); }
+.w-grip:is(:hover, :focus-within, :has([aria-expanded="true"])) > i { display: none; }
+.w-grip:is(:hover, :focus-within, :has([aria-expanded="true"])) > button { visibility: visible; }
+.w-turn .v-icon { rotate: 90deg; }
+
+.w-broken { position: absolute; inset: 0; display: grid; place-items: center; background: var(--page); border-radius: inherit; pointer-events: auto; }
+.w-frozen { position: absolute; z-index: 3; right: 12px; top: 12px; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; background: var(--up); border-radius: var(--r-menu); box-shadow: var(--lit), var(--sh-menu), inset 0 0 0 1px var(--rim); pointer-events: auto; max-width: calc(100% - 24px); flex-wrap: wrap; }
+
+@media (forced-colors: active) {
+  .w-pane::after { border: 1px solid CanvasText; }
+  .w-pane[data-front]::after { border: 2px solid Highlight; }
+  .w-line > i, .w-grip > i { background: CanvasText; }
+  .w-top, .w-ground { background: Canvas; }
+}
