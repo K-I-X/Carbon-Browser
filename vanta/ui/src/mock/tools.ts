@@ -135,7 +135,12 @@ export function menu(about: { link?: string; image?: string; selection?: string;
   tell("tools.menu", { id: "m1", tab: world.tabs.active, x: 300, y: 300, link: null, image: null, selection: null, editable: false, ...about, entries });
 }
 
-answer("find", (c) => {
+/** The engine gives up a search that the next letter overtakes, and the program says so with an error. */
+let latest = 0;
+answer("find", async (c) => {
+  const mine = c.cmd === "start" || c.cmd === "stop" ? ++latest : latest;
+  if (c.cmd === "start") await new Promise((done) => setTimeout(done, 25));
+  if (mine !== latest) throw new Error("The work ended without an answer");
   const tab = tabOf(c.tab).id;
   if (c.cmd === "start" && c.text) return look(tab, c.text, c.matchCase, c.wholeWord), null;
   if (c.cmd === "start" || c.cmd === "stop") return (found = null), show(), null;

@@ -1,6 +1,7 @@
 // The film or music of a page that matters most, and what the person wants it to do. Runs in the page, which isn't trusted.
 (wish) => {
-  const all = [...document.querySelectorAll("video, audio")].filter((m) => m.readyState > 0 && (m.duration > 3 || m.duration === Infinity));
+  // A sound of a second or two is a signal and not music.
+  const all = [...document.querySelectorAll("video, audio")].filter((m) => m.readyState > 0 && (m.videoWidth || m.duration > 3));
   const size = (m) => (m.videoWidth ? m.clientWidth * m.clientHeight : 1), small = document.pictureInPictureElement;
   // A muted film that plays by itself is mostly decoration, so one with sound comes first.
   const worth = (m) => (m === small ? 4 : 0) + (m.paused || m.ended ? 0 : m.muted ? 1 : 2);

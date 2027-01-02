@@ -38,9 +38,17 @@ const put = <T,>(map: ReadonlyMap<string, T>, key: string, value: T | undefined)
   else next.set(key, value);
   return next;
 };
-const start = (tab: string, wish: Wish) => tell(call("find", { cmd: "start", tab, ...wish }));
+let starts = 0;
+/** One that the next letter overtakes ends with an error that means nothing. */
+function start(tab: string, wish: Wish) {
+  const mine = ++starts;
+  tell(call("find", { cmd: "start", tab, ...wish }).catch((error: unknown) => {
+    if (mine === starts) throw error;
+  }));
+}
 /** Another page knows nothing of what was found on the one before. */
 const gone = (tab: string) => {
+  starts++;
   wishes.value = put(wishes.value, tab, undefined);
   places.value = put(places.value, tab, undefined);
 };

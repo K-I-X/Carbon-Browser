@@ -160,6 +160,7 @@ const goTo = async (page, url) => {
   await sheet.getByRole("checkbox", { name: /^History/ }).click();
   await sheet.getByRole("checkbox", { name: /^Saved passwords/ }).click();
   assert.match(await sheet.innerText(), /Make sure you know them/);
+  assert.match(await sheet.innerText(), /All of them, however old/, "the engine has no dates for what websites may do");
   await sheet.getByRole("button", { name: "Clear", exact: true }).click();
   await page.getByText("Cleared").waitFor();
   const { what, from } = await asked(page, "clear");
@@ -236,6 +237,7 @@ const goTo = async (page, url) => {
   await page.keyboard.press("Control+l");
   await until("the whole address, selected", () => page.evaluate(() => { const e = document.activeElement; return e.value?.slice(e.selectionStart, e.selectionEnd) === "https://en.wikipedia.org/wiki/Vantablack"; }));
   await page.keyboard.press("Escape");
+  await until("the page has the keyboard again", () => page.evaluate(() => document.activeElement === document.body));
   await page.keyboard.press("Control+k");
   await page.keyboard.type("screenshot");
   await page.getByText("Take a screenshot").first().waitFor();
@@ -268,6 +270,8 @@ const goTo = async (page, url) => {
     const a = new Audio(wav(20)); document.body.append(a); await new Promise((r) => (a.oncanplaythrough = r));
     const look = ${media}; look({ go: 12 }); await new Promise((r) => (a.onseeked = r)); return look("pause");
   })()`);
+  // A signal of a second isn't music.
+  assert.equal(await page.evaluate(`(async () => { const a = document.querySelector("audio"); Object.defineProperty(a, "duration", { value: 1.5 }); return (${media})(null); })()`), null);
   assert.deepEqual([state.title, state.playing, Math.round(state.at), Math.round(state.length), state.canPictureInPicture], ["A film", false, 12, 20, false]);
   await page.close();
 }

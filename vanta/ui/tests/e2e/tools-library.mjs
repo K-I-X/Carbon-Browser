@@ -75,6 +75,8 @@ const inBox = async (box, { x, y, width, height }) => box.x >= x && box.y >= y &
   assert.ok(await field.evaluate((f) => f === document.activeElement));
   await page.keyboard.type("PATCH");
   await until("the first of seven", async () => (await said.innerText()) === "1 of 7");
+  await page.waitForTimeout(150);
+  assert.equal(await page.locator(".v-toast").count(), 0, "a search that the next letter overtakes is no news");
   await page.keyboard.press("Enter");
   await until("the second", async () => (await said.innerText()) === "2 of 7");
   await page.keyboard.press("Shift+Enter");

@@ -15,7 +15,7 @@ const SPANS = {
 type Span = keyof typeof SPANS;
 const ENGINE: Record<Kept, [string, string]> = {
   cookies: ["Cookies and site data", "You will be signed out of websites."], cache: ["Saved copies of pages and pictures", "Websites load a little slower the first time."],
-  forms: ["What you typed into forms", "Names, addresses and searches that websites' fields offered again."], passwords: ["Saved passwords", "They are gone for good. Make sure you know them."], permissions: ["What websites may do", "They have to ask again for the camera, your place and the like."],
+  forms: ["What you typed into forms", "Names, addresses and searches that websites' fields offered again."], passwords: ["Saved passwords", "They are gone for good. Make sure you know them."], permissions: ["What websites may do", "All of them, however old: no dates are kept. Websites have to ask again for the camera, your place and the like."],
 };
 
 function Clear({ close }: { close: () => void }) {
@@ -49,7 +49,7 @@ function Clear({ close }: { close: () => void }) {
         ))}
       </div>
       {win.value?.ghost && can("clear") && <p class="second">What websites keep is cleared in this Ghost window only. Your other windows keep theirs.</p>}
-      <p class="second">Bookmarks, tabs and settings stay. This can't be undone.</p>
+      <p class="second">{!win.value?.ghost && "Every Space is covered. "}Bookmarks, tabs and settings stay. This can't be undone.</p>
       <Answers>
         <Key look="main" danger disabled={!what.size || busy} onClick={() => tell(clear())}>{busy ? "Clearing" : "Clear"}</Key>
         <Key look="quiet" autofocus onClick={close}>Cancel</Key>
