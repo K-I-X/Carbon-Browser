@@ -14,7 +14,7 @@ No results page of any search engine was opened, read or automated, and nothing 
 
 How the links are marked:
 
-- **No mark:** the page was read in full.
+- **No mark:** the page was read in full; of the [post of April 2024][b-cl] only the article, not all of the recorded talk in it.
 - **(words)** means the labels and sentences which Brave sends along with its settings page for its whole site. They show that
   something exists there; not when it appears, where, or for whom.
 - **(summary):** not opened, because the host isn't open from here. A web search tool returned a title and a written summary. It can be wrong or old.
