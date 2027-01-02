@@ -1,0 +1,25 @@
+.g { height: 100%; padding: 22px 32px 40px; background: var(--bg); display: flex; flex-direction: column; gap: 28px; }
+.g > * { flex: none; }
+.g > header { display: flex; align-items: center; gap: 16px; }
+.g h1 { font: var(--title); }
+.g h2 { font: var(--section); margin: 6px 0 2px; }
+.g-states { border-collapse: collapse; width: 100%; }
+.g-states th { font: var(--second); color: var(--ink2); text-align: left; height: 28px; }
+.g-states thead th { border-bottom: 1px solid var(--edge); }
+.g-states :is(td, tbody th) { border-bottom: 1px solid var(--line); height: 52px; padding: 0 18px 0 1px; }
+.g-states tbody th { width: 118px; }
+.g-two, .g-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.g-live { display: grid; grid-template-columns: minmax(0, 620px) minmax(260px, 420px) minmax(0, 1fr); gap: 32px; }
+.g-live section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.g-target { height: 80px; display: grid; place-items: center; border: 1px dashed var(--edge); border-radius: var(--r-field); color: var(--ink2); flex: none; }
+.g-setting { display: flex; align-items: center; gap: 18px; min-height: 46px; border-top: 1px solid var(--line); }
+.g-setting > div:first-child { flex: 1; min-width: 0; }
+.g-setting output { width: 44px; text-align: right; }
+.g-list { height: 320px; }
+.g-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.g-theme { background: var(--bg); color: var(--ink); padding: 14px 16px; border-radius: 9px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 0 0 1px var(--rim); }
+.g-menu { background: var(--up); border: 1px solid var(--rim); border-radius: var(--r-menu); box-shadow: var(--lit); padding: 5px; }
+.g-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.g-icons span { display: flex; gap: 10px; align-items: center; color: var(--ink2); }
+.g-icons .v-icon { color: var(--ink); }
+@media (max-width: 1100px) { .g-live { grid-template-columns: minmax(0, 1fr); } .g { padding-inline: 16px; } }

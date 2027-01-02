@@ -1,0 +1,212 @@
+@layer look, controls;
+@layer controls {
+  /* ---------- keys ---------- */
+  .v-key { height: var(--key-h); padding: 0 12px; border-radius: var(--r-key); display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; flex: none; background: var(--key); box-shadow: var(--lit), var(--sh-key); transition: background-color var(--t-key) var(--ease); }
+  .v-key:hover { background: var(--key-hi); }
+  .v-key:active { background: var(--well); box-shadow: var(--sunk), inset 0 0 0 1px var(--rim); }
+  .v-key:active > * { translate: 0 calc(var(--move) * 0.5px); }
+  .v-key:disabled { color: var(--off); background: color-mix(in srgb, var(--key) 40%, transparent); box-shadow: inset 0 0 0 1px var(--line); }
+  .v-key[data-look="main"] { background: var(--face); color: var(--on-plate); font-weight: 600; box-shadow: var(--glint), var(--sh-key); }
+  .v-key[data-look="main"]:hover { background: var(--face-hi); }
+  .v-key[data-look="main"]:active { background: var(--plate-down); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.4); }
+  .v-key[data-look="main"]:disabled { background: var(--down); color: var(--ink2); box-shadow: none; }
+  .v-key[data-look="quiet"] { background: none; box-shadow: none; padding: 0 8px; color: var(--soft); }
+  .v-key[data-look="quiet"]:hover { background: var(--hover); color: var(--ink); }
+  .v-key[data-look="quiet"]:active { background: var(--press); box-shadow: var(--sunk); color: var(--ink); }
+  .v-key[data-look="quiet"]:disabled { background: none; color: var(--off); box-shadow: none; }
+  .v-key[data-danger="true"]:not(:disabled) { color: var(--bad); }
+  .v-key[data-look="main"][data-danger="true"]:not(:disabled) { background: var(--bad); color: var(--bg); }
+  .v-key[data-look="main"][data-danger="true"]:not(:disabled):hover { background: color-mix(in srgb, var(--bad) 86%, var(--ink)); }
+
+  .v-key[data-look="main"][data-danger="true"]:not(:disabled):active { background: color-mix(in srgb, var(--bad) 80%, var(--bg)); }
+
+  .v-icon-key { width: var(--key-h); height: var(--key-h); border-radius: var(--r-key); display: grid; place-items: center; flex: none; position: relative; color: var(--soft); transition: background-color var(--t-key) var(--ease), color var(--t-key); }
+  .v-icon-key:hover { background: var(--hover); color: var(--ink); }
+  .v-icon-key:active { background: var(--press); box-shadow: var(--sunk); color: var(--ink); }
+  .v-icon-key:active .v-icon { translate: 0 calc(var(--move) * 0.5px); }
+  .v-icon-key:is([aria-pressed="true"], [aria-expanded="true"]) { background: var(--face); color: var(--on-plate); box-shadow: var(--glint); }
+  .v-icon-key[aria-pressed="true"]:hover { background: var(--face-hi); }
+  .v-icon-key[aria-pressed="true"]:active { background: var(--plate-down); }
+  .v-icon-key:disabled { color: var(--off); background: none; box-shadow: none; }
+  .v-icon-key[data-size="small"] { width: 22px; height: 22px; border-radius: 3px; }
+
+  kbd { font: var(--fine); color: var(--ink2); white-space: nowrap; }
+
+  /* ---------- on and off ---------- */
+  /* A slide in a slot. Off is an empty slot; on, the slot fills with metal. */
+  .v-switch { width: 32px; height: 18px; border-radius: 4px; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); position: relative; flex: none; transition: background-color var(--t-fade), box-shadow var(--t-fade); }
+  .v-switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 12px; height: 12px; border-radius: var(--r-slide); background: var(--edge-hi); transition: translate var(--t-menu) var(--ease), width var(--t-key) var(--ease), background-color var(--t-fade); }
+  .v-switch:hover { box-shadow: inset 0 0 0 1px var(--edge-hi); }
+  .v-switch:not([aria-checked="true"]):hover::after { background: var(--soft); }
+  .v-switch:active::after { width: 15px; }
+  .v-switch[aria-checked="true"] { background: var(--face); box-shadow: inset 0 0 0 1px var(--plate-hi-top); }
+  .v-switch[aria-checked="true"]::after { translate: 14px; background: var(--on-plate); }
+  .v-switch[aria-checked="true"]:hover { background: var(--face-hi); }
+  .v-switch[aria-checked="true"]:active::after { translate: 11px; }
+  .v-switch:disabled { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+  .v-switch:disabled::after { background: var(--down); }
+  .v-switch[aria-checked="true"]:disabled { background: var(--down); box-shadow: none; }
+  .v-switch[aria-checked="true"]:disabled::after { background: var(--bg2); }
+
+  .v-tick { display: inline-flex; align-items: center; gap: 9px; min-height: 20px; text-align: start; border-radius: 3px; }
+  .v-tick > span:first-child { width: 16px; height: 16px; border-radius: 3px; display: grid; place-items: center; flex: none; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); transition: background-color var(--t-fade), box-shadow var(--t-fade); }
+  .v-tick .v-icon { stroke-width: 2; }
+  .v-tick:hover > span:first-child { box-shadow: inset 0 0 0 1px var(--edge-hi); }
+  .v-tick:active > span:first-child { background: var(--press); }
+  .v-tick:is([aria-checked="true"], [aria-checked="mixed"]) > span:first-child { background: var(--face); color: var(--on-plate); box-shadow: none; }
+  .v-tick:is([aria-checked="true"], [aria-checked="mixed"]):hover > span:first-child { background: var(--face-hi); }
+  .v-tick:disabled { color: var(--off); }
+  .v-tick:disabled > span:first-child { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+  .v-tick:is([aria-checked="true"], [aria-checked="mixed"]):disabled > span:first-child { background: var(--down); color: var(--bg2); }
+
+  /* One plate slides between stops. */
+  .v-choice { display: inline-flex; position: relative; padding: 2px; gap: 1px; border-radius: var(--r-field); background: var(--well); box-shadow: inset 0 0 0 1px var(--rim); max-width: 100%; }
+  .v-choice::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: var(--w, 0); translate: var(--x, 0); border-radius: 3.5px; background: var(--face); box-shadow: var(--glint); transition: translate var(--t-menu) var(--ease), width var(--t-menu) var(--ease); }
+  .v-choice > button { height: 24px; padding: 0 11px; border-radius: 3.5px; color: var(--soft); display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; position: relative; transition: color var(--t-fade), background-color var(--t-key); }
+  .v-choice span { display: grid; }
+  .v-choice span::after { content: attr(data-words); font-weight: 600; height: 0; visibility: hidden; overflow: hidden; }
+  .v-choice > button:hover { color: var(--ink); background: var(--hover); }
+  .v-choice > button:active { background: var(--press); }
+  .v-choice > button[aria-checked="true"] { color: var(--on-plate); font-weight: 600; background: none; }
+  .v-choice > button:disabled { color: var(--off); background: none; }
+  .v-choice[aria-disabled="true"]::before { background: var(--down); box-shadow: none; }
+
+  .v-select { height: var(--key-h); padding: 0 7px 0 10px; border-radius: var(--r-field); display: inline-flex; align-items: center; gap: 8px; text-align: start; max-width: 100%; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); transition: box-shadow var(--t-fade), background-color var(--t-fade); }
+  .v-select > span { flex: 1; }
+  .v-select > .v-icon:last-child { color: var(--ink2); }
+  .v-select:hover { background: var(--bg2); box-shadow: inset 0 0 0 1px var(--edge-hi); }
+  .v-select[aria-expanded="true"] { background: var(--up); box-shadow: inset 0 0 0 1px var(--plate); }
+  .v-select:disabled { color: var(--off); background: none; box-shadow: inset 0 0 0 1px var(--line); }
+  .v-select:disabled > .v-icon { color: var(--off); }
+
+  /* ---------- fields ---------- */
+  .v-field-box { min-width: 0; }
+  .v-field { height: var(--field-h); border-radius: var(--r-field); display: flex; align-items: center; gap: 8px; padding: 0 10px; cursor: text; color: var(--ink2); background: var(--well); box-shadow: inset 0 0 0 1px var(--edge), var(--sunk); transition: box-shadow var(--t-fade); }
+  .v-field > input { flex: 1; min-width: 0; height: 100%; color: var(--ink); user-select: text; cursor: text; outline: 0 !important; }
+  .v-field > input::placeholder { color: var(--ink2); opacity: 1; }
+  .v-field > input::-webkit-search-cancel-button { display: none; }
+  .v-field > .v-icon-key:last-child { margin-right: -5px; }
+  .v-field:hover { box-shadow: inset 0 0 0 1px var(--edge-hi), var(--sunk); }
+  .v-field:focus-within { box-shadow: inset 0 0 0 1.5px var(--point); }
+  .v-field[data-wrong] { box-shadow: inset 0 0 0 1.5px var(--bad); }
+  .v-field:has(> input:disabled) { color: var(--off); background: none; box-shadow: inset 0 0 0 1px var(--line); cursor: default; }
+  .v-field > input:disabled::placeholder { color: var(--off); }
+  .v-field-box > p { font: var(--second); color: var(--bad); margin-top: 5px; }
+  .v-search { min-width: 0; }
+
+  .v-shortcut { height: var(--key-h); min-width: 150px; padding: 0 10px; border-radius: var(--r-field); text-align: start; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); }
+  .v-shortcut:hover { box-shadow: inset 0 0 0 1px var(--edge-hi); }
+  .v-shortcut[data-on] { box-shadow: inset 0 0 0 1.5px var(--point); color: var(--ink2); outline: 0; }
+  .v-shortcut:disabled { color: var(--off); background: none; box-shadow: inset 0 0 0 1px var(--line); }
+
+  /* ---------- scales ---------- */
+  .v-slider { position: relative; height: 28px; max-width: 100%; flex: none; border-radius: 3px; touch-action: none; }
+  .v-slider > svg { display: block; overflow: visible; }
+  .v-slider line { stroke: var(--mark-off); stroke-width: 1; shape-rendering: crispEdges; }
+  .v-slider line[data-on] { stroke: var(--mark); }
+  .v-pointer { position: absolute; top: 0; left: calc(var(--v) * 100%); width: 13px; margin-left: -6.7px; color: var(--point); transform-origin: 52% 100%; transition: left var(--t-needle) var(--needle), scale var(--t-key) var(--ease); }
+  .v-slider:hover .v-pointer { scale: 1.15; color: color-mix(in srgb, var(--point), var(--ink)); }
+  /* Under the hand it follows at once; let go, or moved by a key, it settles like a needle. */
+  .v-slider[data-held] .v-pointer { transition: scale var(--t-key) var(--ease); scale: 1; translate: 0 1px; }
+  .v-slider[aria-disabled="true"] :is(line, line[data-on]) { stroke: var(--down); }
+  .v-slider[aria-disabled="true"] .v-pointer { color: var(--off); scale: 1; }
+
+  .v-progress { --pitch: round(4px, var(--px)); --tick: round(up, 1px, var(--px)); position: relative; height: 6px; width: 100%; }
+  .v-progress::before, .v-progress::after { content: ""; position: absolute; inset: 3px 0 0; color: var(--mark-off); background: repeating-linear-gradient(90deg, currentColor 0 var(--tick), #0000 var(--tick) var(--pitch)); }
+  .v-progress::after { color: var(--mark); clip-path: inset(0 calc(100% - var(--v) * 100%) 0 0); transition: clip-path var(--t-page) var(--ease); }
+  .v-progress > i { position: absolute; inset: 0 auto 0 min(round(down, 100% * var(--at), var(--pitch)), 100% - var(--tick)); width: var(--tick); background: var(--mark-off); }
+  .v-progress > i[data-on] { background: var(--mark); z-index: 1; }
+
+  /* ---------- lying on top ---------- */
+  #layers { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+  .v-layer { position: fixed; display: flex; flex-direction: column; pointer-events: auto; outline: 0; width: max-content; max-width: calc(100vw - 12px); }
+  .v-layer[data-gone] { pointer-events: none; }
+  @keyframes v-drop { from { opacity: 0; translate: 0 calc(var(--move) * -5px); } }
+  @keyframes v-rise { from { opacity: 0; translate: 0 calc(var(--move) * 5px); } }
+  @keyframes v-aside { from { opacity: 0; translate: calc(var(--move) * -4px); } }
+  @keyframes v-open { from { opacity: 0; scale: calc(1 - var(--move) * 0.02); translate: 0 calc(var(--move) * 8px); } }
+  @keyframes v-fade { from { opacity: 0; } }
+
+  :is(.v-menu, .v-popover, .v-card) { background: var(--up); border: 1px solid var(--rim); border-radius: var(--r-menu); box-shadow: var(--lit), var(--sh-menu); animation: v-drop max(var(--t-menu), 90ms) var(--ease); }
+  :is(.v-menu, .v-popover, .v-card)[data-side="above"] { animation-name: v-rise; }
+  :is(.v-menu, .v-popover, .v-card):is([data-side="right"], [data-side="left"]) { animation-name: v-aside; }
+
+  .v-lines { padding: 5px; min-height: 0; }
+  .v-lines[role="listbox"] { max-height: 348px; }
+  .v-line { width: 100%; min-height: var(--row-menu); border-radius: var(--r-key); display: flex; align-items: center; gap: 9px; padding: 0 8px; text-align: start; white-space: nowrap; outline: 0 !important; scroll-margin: 5px; }
+  .v-line > .cut { max-width: 340px; flex: 1; }
+  .v-line > :is(.v-icon, [data-tint], span:where(:not(.cut))) { color: var(--soft); }
+  .v-line > i { width: 16px; flex: none; }
+  .v-line > :is(kbd, small) { padding-left: 18px; font: var(--fine); color: var(--ink2); }
+  .v-line > .v-more { margin: 0 -3px 0 12px; }
+  .v-line[data-danger] { color: var(--bad); }
+  /* One line is lit, and it is the one with the keyboard: pointing at a line gives it the keyboard. */
+  .v-line[aria-expanded="true"] { background: var(--hover); }
+  .v-line:focus { background: var(--face); color: var(--on-plate); }
+  .v-line:focus > :is(.v-icon, span:not(.cut, [data-tint])) { color: var(--on-plate); }
+  .v-line:focus > :is(kbd, small) { color: var(--on-plate2); }
+  .v-line:focus > [data-tint] { color: var(--on-plate) !important; }
+  .v-line:active { background: var(--plate-down); }
+  .v-line:disabled, .v-line:disabled > :is(.v-icon, span, kbd, small) { color: var(--off); background: none; }
+  .v-lines > hr { border: 0; height: 1px; background: var(--hair); margin: 5px 8px; }
+  .v-line-row { display: flex; align-items: center; min-height: calc(var(--row-menu) + 4px); padding: 0 4px 0 8px; gap: 2px; }
+
+  .v-pop { padding: 12px 14px; min-height: 0; max-width: 380px; }
+
+  .v-tip { pointer-events: none; animation: v-fade var(--t-fade); }
+  .v-tip > span { background: var(--up); border: 1px solid var(--rim); border-radius: var(--r-field); box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); font: var(--second); padding: 2px 8px 3px; max-width: 320px; }
+  .v-tip kbd { padding-left: 10px; }
+
+  .v-dialog { inset: 0 0 10vh; margin: auto; height: fit-content; max-height: calc(100vh - 32px); max-width: calc(100vw - 32px); background: var(--up); border: 1px solid var(--rim); border-radius: var(--r-menu); box-shadow: var(--lit), var(--sh-float); animation: v-open max(var(--t-menu), 90ms) var(--ease); }
+  .v-scrim { position: fixed; inset: 0; background: var(--scrim); pointer-events: auto; animation: v-fade max(var(--t-menu), 90ms); transition: opacity 90ms; }
+  .v-scrim[data-gone] { opacity: 0; pointer-events: none; }
+  .v-sheet { padding: 18px 20px; max-width: 100%; overflow: auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .v-sheet > h2 { font: var(--section); display: flex; gap: 9px; align-items: center; }
+  .v-sheet > p { color: var(--ink2); font: var(--base); line-height: 19px; text-wrap: pretty; overflow-wrap: anywhere; user-select: text; }
+  .v-answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+  .v-toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: auto; max-width: calc(100vw - 32px); }
+  .v-toast { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 8px 4px 13px; max-width: min(460px, 100%); background: var(--up); border: 1px solid var(--rim); border-radius: var(--r-menu); box-shadow: var(--lit), var(--sh-menu); animation: v-rise max(var(--t-menu), 90ms) var(--ease); transition: opacity 140ms, translate var(--t-menu) var(--ease); }
+  .v-toast[data-gone] { opacity: 0; translate: calc(var(--move) * 12px); }
+  .v-toast > span { padding: 5px 0; overflow-wrap: anywhere; }
+  .v-toast small { font: inherit; color: var(--ink2); }
+  .v-toast > .v-icon { color: var(--soft); }
+  .v-toast[data-bad] > .v-icon { color: var(--bad); }
+  .v-toast .v-key { color: var(--ink); font-weight: 600; margin: 0 -4px 0 4px; }
+
+  /* ---------- long lists ---------- */
+  .v-list { position: relative; height: 100%; outline-offset: -1.5px !important; border-radius: var(--r-field); }
+  .v-list > div { position: relative; contain: strict; }
+  .v-list-line, .v-list-heading { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 9px; padding: 0 8px; border-radius: var(--r-field); }
+  .v-list-heading { color: var(--ink2); font: var(--second); align-items: flex-end; padding-bottom: 4px; }
+  .v-list-line > .v-icon { color: var(--ink2); }
+  .v-list-line:hover { background: var(--hover); }
+  .v-list-line[aria-selected="true"] { background: var(--face); color: var(--on-plate); }
+  .v-list-line[aria-selected="true"] > .v-icon { color: inherit; }
+  .v-list-line[aria-selected="true"] :is(.dim, .second, small, kbd) { color: var(--on-plate2); }
+
+  .v-empty { display: grid; justify-items: center; align-content: center; gap: 6px; text-align: center; padding: 24px; height: 100%; }
+  .v-empty > .v-icon { color: var(--ink2); stroke-width: 1; margin-bottom: 4px; }
+  .v-empty > h3 { font: var(--section); }
+  .v-empty > p { color: var(--ink2); max-width: 44ch; text-wrap: balance; }
+  .v-empty > .v-key { margin-top: 8px; }
+  .v-site { flex: none; display: block; object-fit: contain; border-radius: 2px; }
+
+  /* Windows' high contrast takes away colours and shadows, so edges become borders and "on" becomes the system's own. */
+  @media (forced-colors: active) {
+    :is(.v-key, .v-icon-key, .v-switch, .v-tick > span:first-child, .v-choice, .v-select, .v-field, .v-shortcut, .v-toast, .v-tip > span) { border: 1px solid ButtonBorder; }
+    :is(.v-icon-key[aria-pressed="true"], .v-icon-key[aria-expanded="true"], .v-switch[aria-checked="true"], .v-tick[aria-checked="true"] > span:first-child, .v-choice > button[aria-checked="true"], .v-line:focus, .v-list-line[aria-selected="true"], .v-key[data-look="main"]) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+    :is(.v-line:focus, .v-list-line[aria-selected="true"]) * { color: HighlightText; }
+    .v-switch { background: Canvas; }
+    .v-switch::after { background: ButtonText; left: 2px; top: 2px; }
+    .v-switch[aria-checked="true"]::after { background: HighlightText; }
+    .v-choice::before { display: none; }
+    .v-slider line { stroke: GrayText; }
+    .v-slider line[data-on] { stroke: CanvasText; }
+    .v-pointer { color: Highlight; }
+    .v-progress::before, .v-progress > i { forced-color-adjust: none; color: GrayText; }
+    .v-progress::after { forced-color-adjust: none; color: CanvasText; }
+    .v-field:focus-within { outline: 2px solid Highlight; }
+    :disabled { color: GrayText; }
+  }
+}
