@@ -151,6 +151,29 @@ impl Lens {
         }
     }
 
+    /// Its rules alone, in the language of Goggles.
+    fn goggle(&self) -> String {
+        let rule = |rule: &Rule| {
+            let pattern = rule.pattern.as_ref().map(|p| {
+                let pieces: Vec<_> = p.pieces.iter().map(|b| String::from_utf8_lossy(b)).collect();
+                format!("{}{}{}", if p.from_start { "|" } else { "" }, pieces.join("*"), if p.to_end { "|" } else { "" })
+            });
+            let action = match rule.action {
+                Action::Boost(n) => format!("boost={n}"),
+                Action::Down(n) => format!("downrank={n}"),
+                Action::Discard => "discard".into(),
+            };
+            let target = match rule.target {
+                Target::Address => "",
+                Target::Title => ",intitle",
+                Target::Text => ",indescription",
+            };
+            let site = rule.site.as_ref().map(|s| format!(",site={s}")).unwrap_or_default();
+            format!("{}${action}{target}{site}", pattern.unwrap_or_default())
+        };
+        self.rules.iter().chain(&self.rest).take(500).map(rule).collect::<Vec<_>>().join("\n")
+    }
+
     pub fn rules(&self) -> u32 {
         self.rules.len() as u32 + u32::from(self.rest.is_some())
     }
@@ -378,6 +401,24 @@ impl Rules {
             hidden: hidden.iter().map(|h| plain(h)).collect(),
             lens,
         }
+    }
+
+    /// The sites and the lens as rules another engine reads (Goggles), for one that keeps its own order. They go into an address,
+    /// so there is an end to them; a lens that is longer stays out, because half of one can mean the opposite.
+    pub fn goggles(&self) -> Vec<String> {
+        const MOST: usize = 2000;
+        let mut sites: Vec<String> = self.hidden.iter().map(|site| format!("$discard,site={site}")).collect();
+        sites.sort();
+        let mut weighed: Vec<(&String, i8)> = self.weights.iter().map(|(site, weight)| (site, *weight)).filter(|w| w.1 != 0).collect();
+        weighed.sort_by_key(|w| (-w.1.abs(), w.0));
+        sites.extend(weighed.iter().map(|(site, weight)| format!("${}={},site={site}", if *weight > 0 { "boost" } else { "downrank" }, weight.unsigned_abs() * 2)));
+        let mut length = 0;
+        sites.retain(|rule| {
+            length += rule.len() + 1;
+            length <= MOST
+        });
+        let lens = self.lens.as_ref().map(Lens::goggle).filter(|l| l.len() <= MOST);
+        [Some(sites.join("\n")), lens].into_iter().flatten().filter(|g| !g.is_empty()).collect()
     }
 
     /// The nearest one that is set: `docs.example.com` before `example.com`.

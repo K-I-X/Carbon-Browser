@@ -8,7 +8,7 @@ use crate::{
     rules::{Lens, Rules},
     show,
     source::{Ask, Fetch, Reply, Source},
-    spell, suggest,
+    sources, spell, suggest,
     understand::{self, Query, Want},
     weights::Factor,
 };
@@ -247,6 +247,7 @@ impl Engine {
     /// Starts a thread for every source that has something to do with the question.
     fn ask_sources(&self, work: &Work, stop: &Arc<AtomicBool>, send: &std::sync::mpsc::Sender<(Id, Result<Reply, String>)>) -> Vec<Asked> {
         let mut out = vec![];
+        let goggles = work.you.rules.goggles();
         for source in &self.sources {
             let about = source.about();
             if about.needs.is_some() || !about.kinds.contains(&work.search.kind) || work.you.off.contains(&about.id) {
@@ -256,7 +257,7 @@ impl Engine {
             if work.search.safe == Safe::Strict && !about.filters.iter().any(|f| f == "safe") {
                 continue;
             }
-            let ask = Ask { search: &work.search, query: &work.query, now: work.now };
+            let ask = Ask { search: &work.search, query: &work.query, goggles: &goggles, now: work.now };
             let first = source.ask(&ask, &[]);
             if first.is_empty() {
                 continue;
@@ -264,9 +265,9 @@ impl Engine {
             let cards = source.cards(&ask).into_iter().map(String::from).collect();
             out.push(Asked { id: about.id.clone(), cards, filters: about.filters });
             let (source, fetch, stop, send) = (source.clone(), self.fetch.clone(), stop.clone(), send.clone());
-            let (search, query, now, id) = (work.search.clone(), work.query.clone(), work.now, about.id);
+            let (search, query, goggles, now, id) = (work.search.clone(), work.query.clone(), goggles.clone(), work.now, about.id);
             let run = move || {
-                let ask = Ask { search: &search, query: &query, now };
+                let ask = Ask { search: &search, query: &query, goggles: &goggles, now };
                 let reply = converse(&*source, &*fetch, &ask, &id, first, &stop);
                 // Nobody listens any more when the search was stopped.
                 _ = send.send((id, reply));
@@ -298,7 +299,9 @@ impl Engine {
         };
         let others = self.sources.iter().map(|s| {
             let about = s.about();
-            vanta_core::api::search::Source { on: on(&about.id) && about.needs.is_none(), ..about }
+            let says = |text: &str| sources::says(text, you.arabic);
+            let (sees, needs, holds) = (says(&about.sees), about.needs.as_deref().map(says), about.holds.as_deref().map(says));
+            vanta_core::api::search::Source { on: on(&about.id) && about.needs.is_none(), sees, needs, holds, ..about }
         });
         [own].into_iter().chain(others).collect()
     }
@@ -350,7 +353,8 @@ fn converse(source: &dyn Source, fetch: &dyn Fetch, ask: &Ask, id: &Id, first: V
             if !request.url.starts_with("https://") {
                 return Err("It may only be asked over https.".into());
             }
-            had.push(fetch.fetch(id, &request, stop)?);
+            let answer = fetch.fetch(id, &request, stop);
+            had.push(if request.spare { answer.unwrap_or_default() } else { answer? });
         }
         next = source.ask(ask, &had);
         if next.is_empty() {
@@ -461,6 +465,7 @@ impl Work {
         let started = Instant::now();
         if self.first_page() && self.search.kind == SearchKind::Web {
             self.results.answers = answer::worked_out(&self.query, self.now, self.you.arabic);
+            self.results.cards = sources::here::cards(&Ask { search: &self.search, query: &self.query, goggles: &[], now: self.now });
         }
         let own = !self.you.off.iter().any(|o| o == OWN);
         let read = if own { engine.read(|reader| self.own(reader)) } else { None };
@@ -639,7 +644,7 @@ impl Work {
         let heard = self.results.sources.iter_mut().find(|h| h.source == *id);
         let (reply, trouble) = match reply {
             Ok(reply) => (reply, None),
-            Err(trouble) => (Reply::default(), Some(trouble)),
+            Err(trouble) => (Reply::default(), Some(sources::says(&trouble, self.you.arabic))),
         };
         if let Some(heard) = heard {
             *heard = Heard { source: id.clone(), ms: Some(ms), count: reply.items.len() as u32, trouble: trouble.clone() };
@@ -679,11 +684,12 @@ impl Work {
 
         for card in &mut self.results.cards {
             if card.source == *id && card.data.is_null() && !reply.cards.iter().any(|c| c.kind == card.kind) {
-                card.gap = Some(trouble.clone().unwrap_or_else(|| "It had nothing for this.".into()));
+                card.gap = Some(trouble.clone().unwrap_or_else(|| sources::says("It had nothing for this.", self.you.arabic)));
             }
         }
         for card in reply.cards {
-            let card = Card { source: id.clone(), ..card };
+            let gap = card.gap.as_deref().map(|g| sources::says(g, self.you.arabic));
+            let card = Card { source: id.clone(), gap, ..card };
             match self.results.cards.iter_mut().find(|c| c.kind == card.kind && (c.source == *id && c.data.is_null())) {
                 Some(place) => *place = card,
                 None => self.results.cards.push(card),
@@ -791,12 +797,13 @@ impl Work {
 
     /// Whoever hasn't answered by now has given up.
     fn give_up(&mut self, ms: u32) {
+        let late = sources::says("It took too long to answer.", self.you.arabic);
         for heard in self.results.sources.iter_mut().filter(|h| h.ms.is_none()) {
             heard.ms = Some(ms);
-            heard.trouble = Some("It took too long to answer.".into());
+            heard.trouble = Some(late.clone());
         }
         for card in self.results.cards.iter_mut().filter(|c| c.data.is_null() && c.gap.is_none()) {
-            card.gap = Some("It took too long to answer.".into());
+            card.gap = Some(late.clone());
         }
     }
 

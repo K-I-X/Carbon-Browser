@@ -12,6 +12,9 @@ pub struct Ask<'a> {
     pub search: &'a Search,
     /// The same, understood: words without operators, filters, place, and what the person wants.
     pub query: &'a Query,
+    /// What the person decided about sites, and their lens, in the language of Goggles. Only for a source whose results nobody
+    /// else may put in order.
+    pub goggles: &'a [String],
     /// Milliseconds since 1970, from outside so a test can choose it.
     pub now: Millis,
 }
@@ -28,6 +31,8 @@ pub struct Request {
     pub most: usize,
     /// 0 is the usual 4 seconds.
     pub wait: Duration,
+    /// The rest can do without it: when it fails, an empty answer stands in its place and the other ones still count.
+    pub spare: bool,
 }
 
 impl Request {

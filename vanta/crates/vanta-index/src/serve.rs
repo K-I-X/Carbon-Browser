@@ -20,8 +20,9 @@ use vanta_search::{
 
 const HELP: &str = "\
 vanta-index serve --page [--port 8090] [--index vanta-index.db] [--ui vanta/ui/dist] [--offline] [--texts vanta/docs]
+                         [--service https://search.example.org]
     The results page on this computer only, at http://localhost:8090/?q=otters
-    --offline asks nobody outside. --texts makes a tiny index from a folder of Markdown files and uses that.";
+    --offline asks nobody outside. --service asks that one (below) for what needs a key. --texts makes a tiny index from a folder of Markdown files and uses that.";
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -34,7 +35,7 @@ fn now() -> Millis {
 /// `--name value`, and `--name` alone for the ones in `SWITCHES`.
 struct Args(Vec<(String, String)>);
 const SWITCHES: &[&str] = &["page", "offline"];
-const WITH_VALUE: &[&str] = &["port", "index", "ui", "texts"];
+const WITH_VALUE: &[&str] = &["port", "index", "ui", "texts", "service"];
 
 impl Args {
     fn read(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
@@ -68,8 +69,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         index = env::temp_dir().join(format!("vanta-texts-{}.db", std::process::id()));
         index_texts(Path::new(texts), &index)?;
     }
-    let sources = if args.get("offline").is_some() { vec![] } else { sources::all() };
-    let engine = Arc::new(Engine::new(index.exists().then_some(index.as_path()), sources, Arc::new(sources::Nobody)));
+    let setup = sources::Setup { service: args.get("service").unwrap_or_default().into(), ..Default::default() };
+    let sources = if args.get("offline").is_some() { vec![] } else { sources::all(&setup) };
+    let engine = Arc::new(Engine::new(index.exists().then_some(index.as_path()), sources, Arc::new(sources::net::Client::new())));
     let on = TcpListener::bind(("127.0.0.1", port)).map_err(|e| format!("Port {port} can't be used: {e}"))?;
     println!("http://localhost:{port}/\n{}", page::holds(&engine));
     let ui = PathBuf::from(args.get("ui").unwrap_or("vanta/ui/dist"));

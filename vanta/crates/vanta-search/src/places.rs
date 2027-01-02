@@ -347,6 +347,17 @@ fn all() -> &'static HashMap<String, Place> {
     &ALL
 }
 
+/// Every place there is, some of them under several names.
+#[cfg(test)]
+pub(crate) fn every() -> impl Iterator<Item = &'static Place> {
+    all().values()
+}
+
+/// The name of a country by its code.
+pub(crate) fn name_of(code: &str) -> Option<&'static str> {
+    COUNTRIES.iter().find(|c| c.0 == code).and_then(|c| c.2.split(['|', '/']).next())
+}
+
 /// A place by its name in any of its spellings.
 pub fn find(name: &str) -> Option<&'static Place> {
     let key = words::key(name);
