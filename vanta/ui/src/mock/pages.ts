@@ -59,7 +59,7 @@ export function lay(report: LayoutReport) {
   const left = new Set(pages.keys());
   const put = ({ tab: id, rect, radius, opacity }: Pane, z: number, small: boolean) => {
     const tab = world.tabs.tabs.find((t) => t.id === id);
-    if (!tab || tab.trouble || (small && tab.life !== "awake")) return;
+    if (!tab || tab.trouble === "crashed" || (small && tab.life !== "awake")) return;
     const { box, page, size } = pages.get(id) ?? make(tab);
     left.delete(id);
     if (!small) size.splice(0, 2, rect.w, rect.h);

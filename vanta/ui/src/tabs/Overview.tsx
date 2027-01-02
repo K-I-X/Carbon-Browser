@@ -122,7 +122,7 @@ export function Overview() {
   }, [width.value]);
   useEffect(() => {
     const seen = new Set<string>(), watch = new IntersectionObserver((entries) => {
-      for (const e of entries) e.intersectionRatio > 0.98 ? seen.add((e.target as HTMLElement).dataset.tab!) : seen.delete((e.target as HTMLElement).dataset.tab!);
+      for (const e of entries) e.intersectionRatio >= 0.99 ? seen.add((e.target as HTMLElement).dataset.tab!) : seen.delete((e.target as HTMLElement).dataset.tab!);
       inSight.value = new Set(seen);
     }, { root: scroll.current, threshold: [0, 0.99] });
     for (const pic of list.current!.querySelectorAll(".t-pic")) watch.observe(pic);

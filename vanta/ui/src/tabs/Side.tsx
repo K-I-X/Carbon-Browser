@@ -10,7 +10,7 @@ import { PANEL, Spring, usePlate, useSort } from "../motion";
 import { row as height } from "../look/look";
 import { tabs } from "../state/store";
 import { filtering } from "../window/commands";
-import { bare, barPeek, OPEN, pulling, RAIL, side, sidePeek, width, WIDTH } from "../window/frame";
+import { bare, barPeek, OPEN, pulling, RAIL, side, sidePeek, sideWidth, wideness, width, WIDTH } from "../window/frame";
 import { useRefs } from "../window/refs";
 import { SpaceRow } from "../window/Spaces";
 import { Toolbar } from "../window/Toolbar";
@@ -37,14 +37,16 @@ const shape: Spring = new Spring([WIDTH.usual, 1, 0], CALM, ([w, p, h]) => {
 /** With the bars away the sidebar is as well, however it is otherwise. */
 const state = computed(() => (bare.value ? "hidden" : side.value));
 const goal = computed(() => {
-  const open = sidePeek.open.value, now = state.value, wide = pulling.value ?? width.value;
+  const open = sidePeek.open.value, now = state.value, wide = sideWidth.value;
   if (now === "wide") return [wide, 1, 0];
   if (now === "hidden") return [wide, 1, open ? 0 : 1];
   return now === "pinned" || open ? [OPEN, 1, 0] : [RAIL, 0, 0];
 });
+let was = 0;
 effect(() => {
-  const to = goal.value;
-  pulling.value === null ? shape.to(to, CALM) : shape.jump(to);
+  const to = goal.value, window_ = wideness.value;
+  pulling.value === null && window_ === was ? shape.to(to, CALM) : shape.jump(to);
+  was = window_;
 });
 /** Rows nearest the pointer show their names first. */
 function spread(y: number) {
@@ -181,7 +183,7 @@ export function Side() {
   return (
     <>
       {now === "hidden" && !open && <div class="w-edge" data-side="left" ref={over} onPointerEnter={() => sidePeek.near(60)} onPointerLeave={sidePeek.far} />}
-      <nav class="t-side" ref={ref} aria-label="Sidebar" data-state={now} data-narrow={narrow || undefined} data-lies={lies || undefined} data-bare={bare.value || undefined} data-under-bar={barPeek.open.value || undefined} inert={now === "hidden" && !open} style={{ "--row-own": narrow ? "44px" : undefined }}
+      <nav class="t-side" ref={ref} aria-label="Sidebar" data-state={now} data-narrow={narrow || undefined} data-lies={lies || undefined} data-bare={bare.value || undefined} data-under-bar={barPeek.open.value || undefined} style={{ "--row-own": narrow ? "44px" : undefined }}
         onPointerMove={(e) => void (last = { x: e.clientX, t: e.timeStamp })}
         onPointerEnter={(e) => {
           if (now !== "narrow" || open) return;
@@ -191,7 +193,7 @@ export function Side() {
           sidePeek.near(fast ? 160 : 70);
         }}
         onPointerLeave={sidePeek.far}
-        onFocusIn={(e) => now === "narrow" && (e.target as Element).matches(":focus-visible") && (spread((e.target as Element).getBoundingClientRect().top), sidePeek.show())}
+        onFocusIn={(e) => (now === "narrow" || now === "hidden") && (e.target as Element).matches(":focus-visible") && (spread((e.target as Element).getBoundingClientRect().top), sidePeek.show())}
         onContextMenu={(e) => (e.target as Element).closest("input, .t-row, .w-tool, .w-one") || contextMenu(e, listItems(), "Tabs")}
         onDblClick={(e) => (e.target as Element).closest("button, input, .t-row, .t-pull") || act.open()}>
         {!narrow && (many || filtering.value) && <Filter />}

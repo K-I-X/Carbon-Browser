@@ -11,7 +11,7 @@ import { theme } from "../look/look";
 import { activeTab, isOwnPage, win } from "../state/store";
 import { send } from "../tabs/act";
 import { logo, menuItems } from "./commands";
-import { atTop, bare, barPeek, OPEN, pulling, RAIL, side, width } from "./frame";
+import { atTop, bare, OPEN, RAIL, side, sideWidth } from "./frame";
 import { useRefs } from "./refs";
 import { SpaceKey } from "./Spaces";
 import { barMenu, Toolbar } from "./Toolbar";
@@ -50,12 +50,12 @@ function Ways() {
 }
 
 export function Bar() {
-  const tab = activeTab.value, top = atTop.value, away = bare.value && !barPeek.open.value;
+  const tab = activeTab.value, top = atTop.value;
   // The address begins where the page does.
-  const lead = top || bare.value ? undefined : { wide: pulling.value ?? width.value, pinned: OPEN, narrow: RAIL, hidden: 0 }[side.value];
+  const lead = top || bare.value ? undefined : { wide: sideWidth.value, pinned: OPEN, narrow: RAIL, hidden: 0 }[side.value];
   const blank = !tab || tab.url.startsWith("vanta://newtab");
   return (
-    <header class="w-bar" ref={drag} inert={away} onContextMenu={(e) => (e.target as Element).closest("input, .w-tool, .a-bar") || barMenu(e, "bar")}>
+    <header class="w-bar" ref={drag} onContextMenu={(e) => (e.target as Element).closest("input, .w-tool, .a-bar") || barMenu(e, "bar")}>
       <div class="w-lead" style={lead ? { width: `${lead}px` } : undefined} data-tight={lead === RAIL || undefined}>
         <Logo />
         {lead !== RAIL && <SpaceKey small={top || !lead} />}

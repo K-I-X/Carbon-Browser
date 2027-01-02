@@ -10,6 +10,8 @@ import { Overview } from "./tabs/Overview";
 import { Side } from "./tabs/Side";
 import { Strip } from "./tabs/Strip";
 import { Bar } from "./window/Bar";
+import { PanelBox } from "./window/Panel";
+import "./window/keyboard";
 import "./window/commands";
 import { atTop, bare, barPeek, gone, overview } from "./window/frame";
 import { Stage } from "./window/Stage";
@@ -29,7 +31,7 @@ export function App() {
     <>
       {!gone.value && (
         <>
-          <div class="w-top" ref={ref} data-away={away || undefined} data-open={(away && open) || undefined}>
+          <div class="w-top" ref={ref} data-away={away || undefined} data-open={(away && open) || undefined} onFocusIn={() => away && barPeek.show()}>
             {top && <Strip />}
             <Bar />
           </div>
@@ -40,6 +42,7 @@ export function App() {
       {/* After the bars, so the keyboard goes from them to the page. */}
       <Stage />
       {overview.value && <Overview />}
+      {!gone.value && <PanelBox />}
       <First />
     </>
   );

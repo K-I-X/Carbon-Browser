@@ -17,6 +17,11 @@ export const side = keep<SideState>("tabs.side", "wide", (v) => ["wide", "narrow
 export const width = keep("tabs.width", WIDTH.usual);
 /** The sidebar while its edge is being dragged. */
 export const pulling = signal<number | null>(null);
+/** The window's own width. Changing it moves everything at once: nothing glides after the window's edge. */
+export const wideness = signal(innerWidth);
+addEventListener("resize", () => void (wideness.value = innerWidth));
+/** The wide sidebar leaves the page at least half of the window. */
+export const sideWidth = computed(() => Math.min(pulling.value ?? width.value, Math.max(WIDTH.least, Math.floor(wideness.value / 2))));
 export const immersive = keep("general.immersive", false);
 
 /** A page has the whole window, or the person wants nothing but the page: the bars come when the mouse is at their edge. */
@@ -43,12 +48,11 @@ export const showPanel = (id: string | null) => void (panel.value = id === null 
 
 /** How far the page area stays away from the window's edges: left, top, right, bottom. */
 export const insets = computed((): [number, number, number, number] => {
-  const right = panel.value ? (panel.value.width ?? 340) + GAP : 0;
   if (gone.value) return [0, 0, 0, 0];
-  if (bare.value) return [0, 0, right, 0];
-  if (atTop.value) return [GAP, STRIP + BAR, right || GAP, GAP];
-  const left = { wide: pulling.value ?? width.value, narrow: RAIL, pinned: OPEN, hidden: GAP }[side.value];
-  return [left, BAR, right || GAP, GAP];
+  const left = bare.value ? 0 : atTop.value ? GAP : { wide: sideWidth.value, narrow: RAIL, pinned: OPEN, hidden: GAP }[side.value], edge = bare.value ? 0 : GAP;
+  const taken = panel.value ? (panel.value.width ?? 340) + 2 * GAP : 0;
+  // A page that would become too small to read keeps its place, and the panel lies over it.
+  return [left, bare.value ? 0 : atTop.value ? STRIP + BAR : BAR, wideness.value - left - taken < 320 ? edge : taken || edge, edge];
 });
 
 /** Something that hides and comes when pointed at. It stays while the mouse or the keyboard is in it, a menu is open or

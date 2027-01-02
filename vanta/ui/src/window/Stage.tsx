@@ -14,7 +14,7 @@ import { activeSplit, isOwnPage, tabs } from "../state/store";
 import * as act from "../tabs/act";
 import { carriedTabs, goal } from "../tabs/carry";
 import { splitItems } from "../tabs/menus";
-import { bare, GAP, gone, insets, overview } from "./frame";
+import { bare, GAP, gone, insets, overview, wideness } from "./frame";
 import { drag, even, lines, parts, plan, type Line, type Part, type Plan } from "./split";
 
 const CALM = { ...PANEL, damp: 1 };
@@ -58,13 +58,13 @@ const holder = (key: string) => (element: HTMLElement | null) => {
   if (slot) slot.element = element;
   if (element) draw();
 };
-let first = true;
+let was = 0;
 effect(() => {
-  const goal = insets.value;
+  const goal = insets.value, wide = wideness.value;
   // The window appears complete; only changes move.
-  if (first || document.documentElement.dataset.pulling) area.jump(goal);
+  if (wide !== was || document.documentElement.dataset.pulling !== undefined) area.jump(goal);
   else area.to(goal);
-  first = false;
+  was = wide;
 });
 addEventListener("resize", draw);
 /** Where a page is or would be, also while the page area is hidden: for what grows out of it. */

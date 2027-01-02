@@ -5,8 +5,9 @@
 
 /* ---------- the bar ---------- */
 .w-top { position: fixed; inset: 0 0 auto; z-index: 3; }
-.w-top[data-away] { background: var(--bg); box-shadow: 0 1px var(--line), 0 14px 30px -14px rgb(0 0 0 / .5); translate: 0 -102%; visibility: hidden; transition: translate var(--t-menu) var(--ease), visibility 0s var(--t-menu); }
-.w-top[data-open] { translate: 0; visibility: visible; transition-delay: 0s; }
+/* Out of sight it can still get the keyboard, and comes when it does. */
+.w-top[data-away] { background: var(--bg); box-shadow: 0 1px var(--line), 0 14px 30px -14px rgb(0 0 0 / .5); translate: 0 -102%; transition: translate var(--t-menu) var(--ease); }
+.w-top[data-open] { translate: 0; }
 .w-bar { height: var(--bar); display: flex; align-items: center; gap: 6px; padding-left: 8px; position: relative; }
 .w-lead { display: flex; align-items: center; gap: 2px; flex: none; padding-right: 14px; margin-right: -6px; }
 .w-lead:not([style]) { padding-right: 2px; margin-right: 0; }
@@ -96,3 +97,9 @@
   .w-line > i, .w-grip > i { background: CanvasText; }
   .w-top, .w-ground { background: Canvas; }
 }
+
+/* ---------- a panel beside the page ---------- */
+.w-panel { position: fixed; z-index: 2; display: flex; flex-direction: column; max-width: calc(100vw - 12px); background: var(--bg2); border-radius: var(--r-pane); box-shadow: inset 0 0 0 1px var(--line); outline: 0; }
+.w-panel > header { display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 8px 0 14px; flex: none; color: var(--soft); }
+.w-panel h2 { flex: 1; font: var(--base); font-weight: 600; color: var(--ink); }
+.w-panel-body { flex: 1; min-height: 0; padding: 4px 14px 14px; }
