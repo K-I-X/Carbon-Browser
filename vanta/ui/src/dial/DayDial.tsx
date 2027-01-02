@@ -7,14 +7,13 @@ import { theme } from "../look/look";
 import { isDark } from "../look/theme";
 import { lamp, onLamp, run, useAttached } from "../motion";
 import { settings } from "../state/store";
-import { onWallpaper } from "../wallpaper";
-import { again } from "../wallpaper/readable";
+import { onWallpaper, wordsMoved } from "../wallpaper";
 import { forced, useCanvas } from "./canvas";
 import { angle, browsed, dayStart, daysAway, HOUR, type Planned, SLICE, type Slice, sliceAt, spell, step, ticks, timeAt } from "./day";
-import { dialTime } from "./DialTime";
+import { dialAway, dialTime } from "./DialTime";
 import { Mark, SHAPE } from "./Mark";
 import { inWords, type Moment, MomentCard } from "./Moments";
-import { arriving, type Place, Turn } from "./turn";
+import { needs, type Place, Turn } from "./turn";
 import "./dial.css";
 
 interface Props<S extends Slice, P extends Planned, M extends Moment> extends Partial<Place> {
@@ -71,7 +70,6 @@ export function DayDial<S extends Slice, P extends Planned, M extends Moment>(pr
 
   const radius = props.radius ?? radiusFor(width || innerWidth);
   /** From the film it comes from further down, and its drawing has to reach there. */
-  const from = useRef(arriving.from?.top ?? 0).current;
   const now = Date.now();
   const since = Math.min(now, props.since ?? slices[0]?.at ?? now, moments[0]?.at ?? now), last = planned.reduce((end, p) => Math.max(end, p.at), now);
   const alive = since < now - HOUR || slices.length > 0 || planned.length > 0 || moments.length > 0;
@@ -83,7 +81,7 @@ export function DayDial<S extends Slice, P extends Planned, M extends Moment>(pr
     const { cx, cy } = dial.current!.where, a = angle(moment, middle);
     return [cx + Math.sin(a) * r, cy - Math.cos(a) * r] as const;
   };
-  const halfOf = ({ cx, radius }: { cx: number; radius: number }) => Math.asin(Math.min(1, cx / radius)) + 0.03;
+  const halfOf = ({ cx, radius }: { cx: number; radius: number }) => Math.asin(Math.min(1, Math.max(cx, width - cx) / radius)) + 0.03;
 
   const scale = useCanvas((g, w, _h, token) => {
     const turn = dial.current;
@@ -220,12 +218,15 @@ export function DayDial<S extends Slice, P extends Planned, M extends Moment>(pr
 
   const day = useRef(0);
   const picture = () => {
+    // The page may have gone since this was asked for.
+    if (!names.current) return false;
     const turn = dial.current!, { shown } = turn, far = Math.abs(shown - Date.now()) > 60_000;
     scale.draw();
     shine.draw();
     name();
     tell(Math.floor(shown / 60_000) * 60_000);
     dialTime.value = far ? Math.floor(shown / 60_000) * 60_000 : null;
+    dialAway.value = turn.away;
     // Turned by the wheel or the hand, it names what the pointer passes.
     if (!pointed.current) choose(turn.away ? under(turn.middle) : null);
     if (dayStart(turn.middle) !== day.current) onTurn?.(((day.current = dayStart(turn.middle)), turn.middle));
@@ -237,7 +238,7 @@ export function DayDial<S extends Slice, P extends Planned, M extends Moment>(pr
 
   // What the long-lived parts call is always what was drawn last.
   const latest = useRef({ picture, rested: () => {} });
-  latest.current = { picture, rested: () => (again(), onTurn?.(dial.current!.middle)) };
+  latest.current = { picture, rested: () => (wordsMoved(), onTurn?.(dial.current!.middle)) };
   useLayoutEffect(() => {
     const element = root.current!, [arm, bead] = element.querySelectorAll<HTMLElement>(".day-arm");
     const draw = () => latest.current.picture();
@@ -359,7 +360,7 @@ export function DayDial<S extends Slice, P extends Planned, M extends Moment>(pr
   const called = (entry: S | P | M) => (isMoment(entry) ? inWords(entry) : entry.title || "A page without a name");
   const reading = `${date.format(time)}, ${clock.format(time)}`;
   const words = chosen ? `${called(chosen)}. ${about(chosen)}` : slices.length ? `${reading}. ${spell(browsed(slices, time))} of browsing that day.` : `${reading}.`;
-  const tall = Math.min(height, Math.max(top, from) + radius - Math.sqrt(Math.max(0, (radius - band) ** 2 - (width / 2) ** 2)) + 8);
+  const tall = Math.min(height, Math.max(needs({ top, radius, band, depth, pointer }, width), dial.current?.room.value ?? 0));
   return (
     <div
       class="day"
@@ -398,7 +399,7 @@ export function DayDial<S extends Slice, P extends Planned, M extends Moment>(pr
       </div>
       <canvas class="day-scale" ref={scale} style={{ height: `${tall}px` }} aria-hidden="true" />
       <canvas class="day-scale" ref={shine} style={{ height: `${tall}px` }} aria-hidden="true" />
-      <div class="day-arm"><div class="day-hand" data-lamp data-intro-mark style={{ "--mark-shape": SHAPE }}><Mark size={60} onLight={!isDark(theme.value)} /></div></div>
+      <div class="day-arm"><div class="day-hand" data-lamp style={{ "--mark-shape": SHAPE }}><Mark size={60} onLight={!isDark(theme.value)} /></div></div>
       <div class="day-arm" style="opacity:0"><i class="day-bead" /></div>
     </div>
   );

@@ -1,6 +1,6 @@
 // What turns the day dial: the hand, the wheel, the keyboard and time itself. At rest nothing here runs: the pointer and the
 // bead are carried by the graphics card, and a timer looks once a minute.
-import { effect, untracked } from "@preact/signals";
+import { effect, signal, untracked } from "@preact/signals";
 import { awake, life, NEEDLE, Spring, type Feel } from "../motion";
 import { dialPlace, dialTurn } from "../wallpaper";
 import { angle, ends, home, HOUR, shownAt, timeAt } from "./day.ts";
@@ -17,11 +17,20 @@ export interface Place {
   band: number;
   depth: number;
   pointer: number;
+  /** How far to the right of its page's middle. */
+  x?: number;
 }
-const list = (p: Place) => [p.top, p.radius, p.band, p.depth, p.pointer];
+const list = (p: Place) => [p.top, p.radius, p.band, p.depth, p.pointer, p.x ?? 0];
 
-/** Where the first-launch film left its own dial. The next dial that appears begins there and goes to its place. */
-export const arriving: { from: Place | null } = { from: null };
+/** How far down the scale reaches at the edges of a window of this width. */
+export const needs = ({ top, radius, band, x = 0 }: Place, width: number) => top + radius - Math.sqrt(Math.max(0, (radius - band) ** 2 - (width / 2 + Math.abs(x)) ** 2)) + 8;
+
+/** The pointer's tip stands a little over the rim. */
+export const TIP = 1.8;
+const dials = new Set<Turn>();
+/** Another picture of a dial, in the window's pixels, becomes the one that is on the screen: that one begins there, on the
+ * full hour, and goes to its own place. `null` when no dial is on the screen. */
+export const arrive = (from: Pick<Place, "top" | "radius" | "pointer"> & { x: number }) => [...dials].find((d) => d.width && d.arm.checkVisibility())?.arrive(from) ?? null;
 /** Hours are counted from here, so that the numbers stay small. */
 const BASE = home(Date.now());
 /** When a dial was last seen in this window: that is how far a new one has to run. */
@@ -61,18 +70,18 @@ export class Turn {
   private quiet = false;
   private stops: () => void;
   private told = dialPlace.peek();
+  /** How much room the scale needs on the way from another place, 0 when it is where it belongs. */
+  readonly room = signal(0);
 
   /** `changed`: something has to be drawn, `rested`: it has come to rest. */
   constructor(arm: HTMLElement, bead: HTMLElement, place: Place, changed: () => void, rested: () => void) {
     [this.arm, this.bead, this.changed, this.rested] = [arm, bead, changed, rested];
     this.hand = arm.firstElementChild as HTMLElement;
-    const now = Date.now(), from = arriving.from;
-    this.place = new Spring(list(from ?? place), PAGE, () => this.moved(), 0.04);
-    // From the film it starts on the hour, as the scale there does. Otherwise it has the time to catch up since it was last seen.
-    const start = from ? Math.floor(now / HOUR) * HOUR - HOUR : now - Math.max(40 * 60_000, Math.min(6 * HOUR, now - seen));
-    arriving.from = null;
-    this.spring.jump([(start - BASE) / HOUR]);
-    this.go(place);
+    const now = Date.now();
+    this.place = new Spring(list(place), PAGE, () => this.moved(), 0.04);
+    // It has the time to catch up since a dial was last seen.
+    this.spring.jump([(now - Math.max(40 * 60_000, Math.min(6 * HOUR, now - seen)) - BASE) / HOUR]);
+    dials.add(this);
     const look = () => {
       clearTimeout(this.asleep);
       // A window in the background runs on for a minute, a hidden one not at all.
@@ -99,9 +108,9 @@ export class Turn {
   get moving() {
     return this.spring.moving || this.place.moving;
   }
-  get where(): Place & { cx: number; cy: number } {
-    const [top, radius, band, depth, pointer] = this.place.at as [number, number, number, number, number];
-    return { top, radius, band, depth, pointer, cx: this.width / 2, cy: top + radius };
+  get where(): Required<Place> & { cx: number; cy: number } {
+    const [top, radius, band, depth, pointer, x] = this.place.at as [number, number, number, number, number, number];
+    return { top, radius, band, depth, pointer, x, cx: this.width / 2 + x, cy: top + radius };
   }
   /** Radians from the top of the window's piece of the dial. */
   angleAt(x: number, y: number) {
@@ -111,6 +120,23 @@ export class Turn {
 
   go(place: Place) {
     this.place.to(list(place));
+    if (this.place.moving) this.room.value = needs(this.where, this.width);
+  }
+  arrive({ top, radius, pointer, x }: Parameters<typeof arrive>[0]) {
+    const box = this.arm.parentElement!.getBoundingClientRect(), goal = [...this.place.goal], start = Math.floor(Date.now() / HOUR) * HOUR - HOUR;
+    this.place.jump([top - box.top, radius, , , pointer, x - box.left - this.width / 2]);
+    this.room.value = needs(this.where, this.width);
+    this.spring.jump([(start - BASE) / HOUR]);
+    this.place.to(goal);
+    this.home();
+    return {
+      hand: this.hand,
+      /** Where the pointer's tip is and how it leans, where the dial's middle is, and how far the scale has turned since. */
+      pose: () => {
+        const { cx, cy, radius, pointer } = this.where, a = angle(this.shown, this.middle), x = box.left + cx, y = box.top + cy;
+        return { tip: [x + Math.sin(a) * (radius + TIP), y - Math.cos(a) * (radius + TIP)] as const, middle: [x, y] as const, pointer, radius, lean: a + (this.tilt.at[0]! * Math.PI) / 180, turned: angle(start, this.middle), there: !this.place.moving };
+      },
+    };
   }
   /** The time at `x, y` when it was taken comes along with the hand. */
   drag(time: number, x: number, y: number) {
@@ -157,8 +183,8 @@ export class Turn {
     if (!this.width) return;
     const { top, radius, band, depth, pointer, cx } = this.where;
     dialPlace.value = this.told = { x: cx, top, radius, band, depth };
-    Object.assign(this.arm.style, { top: `${top}px`, transformOrigin: `0 ${radius}px` });
-    Object.assign(this.bead.style, { top: `${top + band}px`, transformOrigin: `0 ${radius - band}px` });
+    Object.assign(this.arm.style, { left: `${cx}px`, top: `${top}px`, transformOrigin: `0 ${radius}px` });
+    Object.assign(this.bead.style, { left: `${cx}px`, top: `${top + band}px`, transformOrigin: `0 ${radius - band}px` });
     this.hand.style.scale = String(pointer / 60);
     this.follow();
   }
@@ -181,6 +207,7 @@ export class Turn {
   }
   private settle() {
     this.halt();
+    this.room.value = 0;
     this.rested();
     const now = Date.now();
     if (this.away || life.peek() !== "full" || this.quiet) return void this.seconds.to([0]);
@@ -235,6 +262,7 @@ export class Turn {
   }
 
   stop() {
+    dials.delete(this);
     this.stops();
     for (const timer of [this.minute, this.back, this.asleep]) clearTimeout(timer);
     this.travel?.cancel();

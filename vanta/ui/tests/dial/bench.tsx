@@ -19,7 +19,7 @@ import { start } from "../../src/state/store";
 connect(mock);
 await start();
 const wants = new URLSearchParams(location.search);
-for (const [key, value] of wants) if (key.includes(".")) await call("settings", { cmd: "set", key, value });
+for (const [key, value] of wants) if (key.includes(".")) await call("settings", { cmd: "set", key, value: Number(value) || value });
 await call("settings", { cmd: "set", key: "appearance.wallpaper", value: wants.get("w") ?? "metal" });
 trying.value = THEMES.find((t) => t.id === wants.get("theme")) ?? null;
 

@@ -4,11 +4,13 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Key } from "../controls";
 import { Mark } from "../dial/Mark";
+import { arrive, TIP } from "../dial/turn";
 import { WORD } from "../dial/word";
 import { drag, noDrag, over, remeasure } from "../layout";
 import { calm, dress } from "../look/look";
 import { colours } from "../look/theme";
 import { THEMES } from "../look/themes";
+import { halt, run } from "../motion";
 import { CUE, type Film, makeFilm } from "./film";
 import { play } from "./sound";
 import "./intro.css";
@@ -16,8 +18,8 @@ import "./intro.css";
 interface Props {
   /** Whether the person has sounds on. It can be switched during the film. */
   sound?: boolean;
-  /** What comes next. It is drawn underneath before the film leaves. If it marks an element with `data-intro-mark`, the logo
-   * travels there and that element should hold `<Mark>`; an element with `autofocus` gets the keyboard. */
+  /** What comes next. It is drawn underneath before the film leaves; an element with `autofocus` gets the keyboard. With a
+   * `<DayDial>` on the screen behind the film, the film's V becomes its pointer and the film's scale its scale. */
   children?: ComponentChildren;
   onDone?(): void;
   /** Stops the film at one moment, for looking at it. */
@@ -93,32 +95,39 @@ export function Intro({ sound = false, children, onDone, hold }: Props) {
 
   useEffect(() => (loud && !still && phase === "film" ? play(clock.current) : undefined), [loud, still, phase]);
 
-  // Leaving. What comes next is already drawn underneath, so there is no cut: the logo travels to its place there, and the dark lifts.
+  // Leaving. What comes next is already drawn underneath, so there is no cut: the V and the scale go to where the clock has
+  // them, moved by the clock's own springs, and the dark lifts.
   const skipped = useRef(false);
   useLayoutEffect(() => {
     if (phase !== "leaving") return;
-    const whole = root.current!, goal = next.current!.querySelector("[data-intro-mark]");
-    const card = whole.querySelector(".intro-mark")!, words = whole.querySelector(".intro-words")!;
-    const runs: Animation[] = [];
-    let back = () => {};
-    const ease = "cubic-bezier(.45,0,.1,1)";
-    if (calm.peek()) runs.push(whole.animate({ opacity: [1, 0] }, { duration: 120, fill: "forwards" }));
-    else if (goal && !skipped.current) {
-      const to = goal.getBoundingClientRect(), from = card.getBoundingClientRect();
-      const move = `translate(${to.x - from.x}px, ${to.y - from.y}px) scale(${to.width / from.width})`;
-      // The logo is in one place at a time: not in the film any more, and not yet where it is going.
+    const whole = root.current!, part = (name: string) => whole.querySelector<HTMLElement>(name)!, { width, mark, top, scale } = now.current;
+    const tip = top + mark * 0.97, dial = calm.peek() || skipped.current ? null : arrive({ x: width / 2, top: tip + TIP, radius: R * scale, pointer: mark });
+    const fades: [HTMLElement, KeyframeAnimationOptions][] = dial
+      ? [[part(".intro-dark"), { duration: 420, delay: 180, easing: "ease-in-out" }], [part(".intro-words"), { duration: 200 }], [part(".intro-keys"), { duration: 200 }], [part(".intro-marks"), { duration: 260, delay: 260 }]]
+      : [[whole, { duration: calm.peek() ? 120 : skipped.current ? 220 : 420, easing: "ease-in-out" }]];
+    const ends: Promise<unknown>[] = fades.map(([element, how]) => element.animate({ opacity: [1, 0] }, { ...how, fill: "both" }).finished);
+    let follow = () => false;
+    if (dial) {
+      // The logo is in one place at a time: not in the film any more, and not yet on the clock.
       canvas.current?.remove();
-      (goal as HTMLElement).style.visibility = "hidden";
-      back = () => void ((goal as HTMLElement).style.visibility = "");
-      runs.push(whole.querySelector(".intro-dark")!.animate({ opacity: [1, 0] }, { duration: 420, delay: 180, fill: "both", easing: "ease-in-out" }));
-      for (const part of [words, whole.querySelector(".intro-marks")!, whole.querySelector(".intro-keys")!]) runs.push(part.animate({ opacity: [1, 0] }, { duration: 200, fill: "both" }));
-      runs.push(card.animate({ transform: ["none", move] }, { duration: 720, fill: "both", easing: ease }));
-    } else runs.push(whole.animate({ opacity: [1, 0] }, { duration: skipped.current ? 220 : 420, fill: "forwards", easing: "ease-in-out" }));
+      dial.hand.style.visibility = "hidden";
+      ends.push(new Promise<void>((there) => {
+        follow = () => {
+          const { tip: [x, y], middle: [mx, my], pointer, lean, radius, turned, there: done } = dial.pose();
+          part(".intro-mark").style.transform = `translate(${x - width / 2}px, ${y - tip}px) rotate(${lean}rad) scale(${pointer / mark})`;
+          part(".intro-marks").style.transform = `translate(${mx - width / 2}px, ${my - tip - TIP - R * scale}px) rotate(${turned}rad) scale(${radius / (R * scale)})`;
+          if (done) there();
+          return !done;
+        };
+        run(follow, "draw");
+      }));
+    }
     let gone = false;
-    void Promise.allSettled(runs.map((run) => run.finished)).then(() => gone || go("done"));
+    void Promise.allSettled(ends).then(() => gone || go("done"));
     return () => {
       gone = true;
-      back();
+      halt(follow);
+      if (dial) dial.hand.style.visibility = "";
     };
   }, [phase]);
 
@@ -181,13 +190,15 @@ function letter(root: HTMLElement, time: number) {
   root.querySelectorAll(".intro-name path").forEach((path, i) => path.setAttribute("transform", `translate(${WORD.letters[i]![0] + (i - 2) * 16 * apart})`));
 }
 
+/** The film's dial is the clock's, as large as the window asks for. */
+const R = 1180;
 const MARKS = Array.from({ length: 91 }, (_, i) => i - 45);
 function Card({ width, scale, mark, top }: Room) {
-  const px = (n: number) => `${n * scale}px`, R = 1180;
+  const px = (n: number) => `${n * scale}px`;
   return (
     <>
       <div class="intro-card">
-        <svg class="intro-marks" style={{ left: `${width / 2}px`, top: `${top + mark * 0.97}px` }} width="1" height="1" aria-hidden="true">
+        <svg class="intro-marks" style={{ left: `${width / 2}px`, top: `${top + mark * 0.97}px`, transformOrigin: `0 ${(R + 3) * scale}px` }} width="1" height="1" aria-hidden="true">
           <g transform={`scale(${scale})`}>
             {MARKS.map((k) => (
               <path key={k} d={`M0-${R - 3}v${k % 12 === 0 ? 16 : k % 3 === 0 ? 10 : 6}`} transform={`translate(0 ${R + 3}) rotate(${(k * 5) / 12})`} opacity={0.62 * Math.exp(-((k / 21) ** 2))} stroke-width={1 / scale} />

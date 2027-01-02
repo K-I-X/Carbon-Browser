@@ -5,7 +5,7 @@
 .intro-drag { position: absolute; inset: 0 0 auto; height: var(--bar); }
 .intro-card { opacity: var(--card); }
 .intro-marks { position: absolute; overflow: visible; stroke: #ecedf3; }
-.intro-mark { position: absolute; transform-origin: 0 0; }
+.intro-mark { position: absolute; transform-origin: 50% 97%; }
 .intro-mark > img { display: block; }
 .intro-words { position: absolute; left: 0; right: 0; text-align: center; }
 /* A soft edge of light goes across the name. */

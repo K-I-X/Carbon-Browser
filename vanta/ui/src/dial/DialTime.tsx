@@ -9,6 +9,8 @@ import "./dial.css";
 
 /** The time under the pointer, to the minute, while the dial is turned away. Null when that is now. */
 export const dialTime = signal<number | null>(null);
+/** Somebody has turned it there. On its own way to now the figures run along, but nothing is said about it. */
+export const dialAway = signal(false);
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const date = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" });
@@ -29,7 +31,7 @@ export function DialTime({ class: name = "" }: { class?: string }) {
   return (
     <div class={`dial-time ${name}`} data-ground ref={useAttached(onWallpaper)}>
       <time ref={box} dateTime={new Date(time).toISOString().slice(0, 16)} aria-label={clock.format(time)}>{[...text].map((c, i) => <span key={i} data-thin={/\D/.test(c) || undefined} aria-hidden="true">{c}</span>)}</time>
-      <p>{date.format(time)}{turned !== null && <>, <b>{away(turned, now)}</b></>}</p>
+      <p>{date.format(time)}{turned !== null && dialAway.value && <>, <b>{away(turned, now)}</b></>}</p>
     </div>
   );
 }

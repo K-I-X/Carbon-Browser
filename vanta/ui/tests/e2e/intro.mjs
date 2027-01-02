@@ -47,24 +47,32 @@ assert.equal(await sound.getAttribute("aria-pressed"), "false");
 assert.ok(await page.$(".intro"), "the film goes on");
 await page.close();
 
-// Nothing behind the film can be reached, and the logo ends exactly where the next screen has it.
+// To the end by itself, however slow this computer's graphics are: the V becomes the clock's pointer, in one movement.
 page = await open("", () => {
-  const animate = Element.prototype.animate;
-  Element.prototype.animate = function (...a) {
-    const run = animate.apply(this, a);
-    if (this.matches(".intro-mark")) run.finished.then(() => (window.landed = [this.getBoundingClientRect().toJSON(), document.querySelector("[data-intro-mark]").getBoundingClientRect().toJSON()]));
-    return run;
+  const at = () => {
+    const card = document.querySelector(".intro-mark"), hand = document.querySelector(".day-hand");
+    if (card?.style.transform) (window.way ??= []).push([card.getBoundingClientRect().toJSON(), hand.getBoundingClientRect().toJSON(), hand.style.visibility]);
+    requestAnimationFrame(at);
   };
+  requestAnimationFrame(at);
 });
-await done(page, 60_000); // to the end by itself, however slow this computer's graphics are
-const [from, to] = await page.evaluate(() => window.landed);
-for (const side of ["x", "y", "width", "height"]) assert.ok(Math.abs(from[side] - to[side]) < 0.6, `the logo lands on its place: ${side}`);
-assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("[data-intro-mark]")).visibility), "visible");
+const film = await page.locator(".intro-mark").boundingBox();
+await done(page, 60_000);
+const way = await page.evaluate(() => window.way), [began] = way[0], [landed, hand] = way.at(-1);
+assert.ok(way.length > 3);
+assert.ok(began.width > film.width * 0.5, "it starts from the film's own");
+assert.ok(way.every(([, , seen]) => seen === "hidden"), "one logo at a time");
+for (const side of ["x", "y", "width", "height"]) assert.ok(Math.abs(landed[side] - hand[side]) < 1, `it lands on the pointer: ${side}`);
+assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".day-hand")).visibility), "visible");
+await page.close();
+// Without a clock the film simply goes.
+page = await open("?plain");
+await done(page, 60_000);
 await page.close();
 
 // No graphics card, or a card that is lost half way: the last picture, with the same way out.
 page = await open("?hold=5", noCard);
-assert.equal(await page.$("canvas"), null);
+assert.ok((await page.locator(".intro canvas").count()) === 0);
 assert.ok(await page.getByRole("img", { name: "VANTA" }).isVisible());
 assert.equal(await page.getByRole("button", { name: "Sound" }).count(), 0, "nothing to hear");
 await page.close();
@@ -77,16 +85,8 @@ await done(page, 6000);
 await page.close();
 
 // Windows asks for less movement: no film, nothing moves, and it still ends by itself.
-page = await browser.newPage({ viewport: { width: 960, height: 600 } });
-page.on("pageerror", (e) => errors.push(e.message));
-await page.route("**/src/mock/host.ts*", async (route) => {
-  const reply = await route.fetch(), body = await reply.text();
-  assert.match(body, /reducedMotion: false/);
-  return route.fulfill({ response: reply, body: body.replace("reducedMotion: false", "reducedMotion: true") });
-});
-await page.goto(`${base}tests/dial/intro.html`);
-await page.waitForSelector(".intro");
-assert.equal(await page.$("canvas"), null);
+page = await open("", undefined, { reducedMotion: "reduce" });
+assert.ok((await page.locator(".intro canvas").count()) === 0);
 await page.waitForTimeout(800);
 const place = () => page.evaluate(() => JSON.stringify(document.querySelector(".intro-mark").getBoundingClientRect()));
 const still = await place();
