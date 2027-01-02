@@ -52,9 +52,11 @@ pub struct Item {
 
 impl Item {
     pub fn new(entry: Entry, text: String, source: Id, order: Option<usize>) -> Item {
+        // The name of a site is also what stands before its `.com`, on its front page.
+        let label = if is_front(&entry.url) { main_label(&entry.host) } else { "" };
         Item {
             title: words::split(bare_title(&entry.title, &entry.site, &entry.host)),
-            names: entry.names.iter().map(|n| words::split(n)).collect(),
+            names: entry.names.iter().map(String::as_str).chain([label]).map(words::split).filter(|n| !n.is_empty()).collect(),
             address: words::split(&vanta_core::address::show_text(&entry.url)),
             body: words::split(&text),
             sources: vec![(source, order)],
@@ -139,13 +141,13 @@ impl Item {
         self.part(Factor::Address, share(&best(&[&address])));
 
         // A front page whose name was typed. `facebook login` counts: the cue is weak.
-        let front = site_and_path(&self.entry.url).1.len() <= 4;
         let label = main_label(&self.entry.host);
         let typed: String = sought.strong().filter_map(|(_, c)| Some(c.forms.first()?.words.iter().map(|w| w.0.as_str()).collect::<String>())).collect();
         let official = if self.entry.official && exact_name > 0.9 {
             1.0
-        } else if front && !typed.is_empty() && typed == label {
-            0.6
+        } else if !typed.is_empty() && typed == label && is_front(&self.entry.url) {
+            // Anybody can buy an address like `kuwait-hotels.com`, so it counts as much as the site is known.
+            self.entry.standing
         } else {
             0.0
         };
@@ -222,14 +224,16 @@ impl Item {
     }
 }
 
-/// How nearly a title is what was asked and nothing else, 0 to 1.
+/// How nearly a title is what was asked and nothing else, 0 to 1. Saying it twice makes it less so.
 fn sameness(words: &[Word], hits: &[Hit], sought: &Sought) -> f64 {
     let mut covered = vec![false; words.len()];
     let mut found = vec![0.0f64; sought.clauses.len()];
     for hit in hits {
         if let Some(f) = found.get_mut(hit.clause) {
+            if *f == 0.0 {
+                covered[hit.at..hit.at + hit.long].fill(true);
+            }
             *f = f.max(hit.fit);
-            covered[hit.at..hit.at + hit.long].fill(true);
         }
     }
     let strong: f64 = sought.strong().map(|(_, c)| c.weight).sum();
@@ -277,6 +281,11 @@ fn closeness(hits: &[Hit], sought: &Sought) -> f64 {
         }
     }
     best.min(1.0)
+}
+
+/// `/` or `/en/`
+fn is_front(url: &str) -> bool {
+    site_and_path(url).1.len() <= 4
 }
 
 /// `bbc` of `news.bbc.co.uk`.
@@ -396,4 +405,118 @@ pub fn order(mut items: Vec<Item>, above: &[String], one_site: bool) -> Vec<Item
         out.push(item);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::understand;
+    use vanta_core::api::search::{Search, Weighed, Words};
+
+    /// What is asked, then pages as address, title, text and standing in any order; returns the addresses in VANTA's order.
+    fn ordered(asked: &str, pages: &[(&str, &str, &str, f64)]) -> Vec<String> {
+        with(asked, pages.iter().map(|p| entry(p)).collect(), &Rules::default())
+    }
+
+    fn entry((url, title, text, standing): &(&str, &str, &str, f64)) -> (Entry, String) {
+        let entry = Entry { url: url.to_string(), title: title.to_string(), host: site_and_path(url).0, standing: *standing, ..Default::default() };
+        (entry, text.to_string())
+    }
+
+    fn with(asked: &str, pages: Vec<(Entry, String)>, rules: &Rules) -> Vec<String> {
+        let query = understand::read(&Search { text: asked.into(), ..Default::default() });
+        let sought = Sought::new(&query, None);
+        let scene = Scene { query: &query, sought: &sought, kind: SearchKind::Web, region: Some("KW"), origin: None, now: 1_767_225_600_000.0, rules };
+        let items = pages.into_iter().map(|(entry, text)| {
+            let mut item = Item::new(entry, text, "vanta".into(), None);
+            item.judge(&scene, true);
+            item
+        });
+        order(items.collect(), &[], false).into_iter().map(|i| i.entry.url).collect()
+    }
+
+    #[test]
+    fn the_better_page_comes_first() {
+        for (asked, best, worse) in [
+            // The title before the text, however known the other one is.
+            ("otter food", ("https://a.example/1", "What otters eat: food of the otter", "Fish and crabs.", 0.2), ("https://b.example/1", "My holiday", "We saw an otter. Later we had food.", 0.9)),
+            // All the words before some.
+            ("rust borrow checker", ("https://a.example/1", "The borrow checker", "Rust has a borrow checker.", 0.2), ("https://b.example/1", "Rust rust rust", "Rust is a language. Rust rust.", 1.0)),
+            // Close together before far apart.
+            ("golden gate", ("https://a.example/1", "Bridges", "The Golden Gate is a strait.", 0.3), ("https://b.example/1", "Bridges", "The gate was open and behind it the field lay all golden in the sun.", 0.3)),
+            // As it was typed before another ending.
+            ("news", ("https://a.example/1", "News", "News of the day.", 0.3), ("https://b.example/1", "New", "New things.", 0.3)),
+            ("running", ("https://a.example/1", "Running", "Running is good.", 0.3), ("https://b.example/1", "Run", "Run well.", 0.3)),
+            // The better known of equals.
+            ("otters", ("https://a.example/1", "Otters", "About otters.", 0.8), ("https://b.example/1", "Otters", "About otters.", 0.2)),
+            // The thing itself before something about it.
+            ("kuwait", ("https://a.example/1", "Kuwait", "A country.", 0.5), ("https://b.example/1", "Kuwait hotels, Kuwait flights and Kuwait deals", "Kuwait Kuwait Kuwait.", 0.7)),
+            ("الكويت", ("https://a.example/1", "الكويت", "الكويت دولة عربية.", 0.5), ("https://b.example/1", "فنادق في الكويت", "فنادق الكويت", 0.6)),
+            // Arabic in any spelling.
+            ("مدرسة السالميه", ("https://a.example/1", "مدرسه السالمية الثانوية", "", 0.3), ("https://b.example/1", "مدرسة حولي", "", 0.3)),
+        ] {
+            assert_eq!(ordered(asked, &[worse, best])[0], best.0, "{asked}");
+            assert_eq!(ordered(asked, &[best, worse])[0], best.0, "{asked}");
+        }
+    }
+
+    #[test]
+    fn the_official_site_answers_its_name() {
+        let bank = (Entry { official: true, names: vec!["KFH".into(), "بيتك".into()], ..entry(&("https://kfh.example/", "Kuwait Finance House", "", 0.3)).0 }, String::new());
+        let blog = entry(&("https://blog.example/kfh", "KFH: everything about KFH", "KFH KFH KFH kuwait finance house بيتك", 1.0));
+        for asked in ["kfh", "بيتك", "kuwait finance house", "kfh login"] {
+            assert_eq!(with(asked, vec![blog.clone(), bank.clone()], &Rules::default())[0], "https://kfh.example/", "{asked}");
+        }
+        assert_eq!(ordered("github", &[("https://blog.example/", "GitHub explained", "github github", 0.9), ("https://github.com/", "Let's build from here", "", 0.5)])[0], "https://github.com/");
+    }
+
+    #[test]
+    fn new_things_come_first_only_when_they_are_wanted() {
+        let now = 1_767_225_600_000.0;
+        let dated = |url: &'static str, days: f64, standing: f64| {
+            let (entry, text) = entry(&(url, "Election results", "The election results.", standing));
+            (Entry { date: Some(now - days * 86_400_000.0), ..entry }, text)
+        };
+        let pages = || vec![dated("https://old.example/x", 900.0, 0.6), dated("https://new.example/x", 1.0, 0.3)];
+        assert_eq!(with("latest election results", pages(), &Rules::default())[0], "https://new.example/x");
+        assert_eq!(with("election results", pages(), &Rules::default())[0], "https://old.example/x");
+    }
+
+    #[test]
+    fn the_persons_weights_move_a_site() {
+        let pages = || vec![entry(&("https://a.example/x", "Otters", "otters", 0.4)), entry(&("https://docs.b.example/x", "Otters", "otters", 0.3))];
+        let rules = |weight| Rules::new(&[Weighed { domain: "b.example".into(), weight }], &[], None);
+        assert_eq!(with("otters", pages(), &rules(1))[0], "https://docs.b.example/x");
+        assert_eq!(with("otters", pages(), &rules(-1))[0], "https://a.example/x");
+    }
+
+    #[test]
+    fn who_owns_a_host() {
+        for (host, is) in [
+            ("news.bbc.co.uk", "bbc.co.uk"), ("moi.gov.kw", "moi.gov.kw"), ("www.e.gov.kw", "e.gov.kw"), ("a.b.example.com", "example.com"), ("me.github.io", "me.github.io"),
+            ("x.me.github.io", "me.github.io"), ("github.io", "github.io"), ("localhost", "localhost"), ("", ""), ("co.uk", "co.uk"), ("com", "com"),
+        ] {
+            assert_eq!(family(host), is, "{host}");
+        }
+    }
+
+    #[test]
+    fn one_page_from_two_sources_is_one_result() {
+        let found = |url: &str, title: &str, text: &str| {
+            let words = |t: &str| vec![Words { text: t.into(), hit: false }];
+            Item::from(&Found { url: url.into(), title: words(title), snippet: words(text), ..Default::default() }, SearchKind::Web, url.len().to_string(), 0, None)
+        };
+        let base = || found("https://en.wikipedia.org/wiki/Sea_otter", "Sea otter - the whole story", "The sea otter is a marine mammal of the northern Pacific coast");
+        for (other, one) in [
+            (found("http://www.en.wikipedia.org/wiki/Sea_otter#Food", "Other", ""), true),
+            (found("https://en.m.wikipedia.org/wiki/Sea_otter", "Sea otter - the whole story", ""), true),
+            (found("https://copy.example/x", "Sea otter - the whole story", "The sea otter is a marine mammal of the northern Pacific coast and more"), true),
+            (found("https://copy.example/x", "Sea otter - the whole story", "We have a film with this name, see it tonight at eight o'clock"), false),
+            (found("https://en.wikipedia.org/wiki/Otter", "Otter", "The sea otter is a marine mammal of the northern Pacific coast"), false),
+        ] {
+            let mut items = vec![base()];
+            assert_eq!(!merge(&mut items, other.clone()), one, "{}", other.entry.url);
+            assert_eq!((items.len(), items[0].sources.len()), if one { (1, 2) } else { (2, 1) });
+        }
+    }
 }

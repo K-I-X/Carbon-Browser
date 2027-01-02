@@ -355,7 +355,8 @@ const CHANGED: &[(&str, &str)] = &[
 ];
 
 fn english_stem(word: &str) -> String {
-    if let Some((_, whole)) = CHANGED.iter().find(|(changed, _)| *changed == word) {
+    static CHANGED_BY: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| CHANGED.iter().copied().collect());
+    if let Some(whole) = CHANGED_BY.get(word) {
         return english_stem(whole);
     }
     let bytes = word.as_bytes();
