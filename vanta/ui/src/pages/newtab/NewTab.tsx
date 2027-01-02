@@ -9,7 +9,7 @@ import { Icon, Key } from "../../controls";
 import { DayDial } from "../../dial/DayDial";
 import { DialTime } from "../../dial/DialTime";
 import { body, PANEL, useAttached } from "../../motion";
-import { activeTab, settings } from "../../state/store";
+import { activeTab, settings, shown } from "../../state/store";
 import { glass, onWallpaper, Wallpaper } from "../../wallpaper";
 import { Board } from "./Board";
 import { places } from "./places";
@@ -70,7 +70,8 @@ export function NewTab({ tab }: { tab: Tab }) {
   return (
     <div class="n-page" ref={box} data-changing={(front && changing.value) || undefined}>
       {width > 0 && <>
-        <Wallpaper id={wallpaper} options={optionsOf(get("appearance.wallpaperOptions", []), wallpaper)} />
+        {/* Not behind another tab: each one holds on to the graphics card, and there is room for about sixteen. */}
+        {shown.value.includes(tab.id) && <Wallpaper id={wallpaper} options={optionsOf(get("appearance.wallpaperOptions", []), wallpaper)} />}
         {clock && <>
           <DayDial {...place.dial} />
           <div class="n-time" style={{ top: `${place.time}px`, "--figures": `300 ${place.figures}px/${place.figures}px var(--f)` }}><DialTime /></div>
