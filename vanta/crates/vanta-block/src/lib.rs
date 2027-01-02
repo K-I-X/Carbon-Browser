@@ -1,4 +1,4 @@
-//! What VANTA blocks, how, and what it can't: docs/BLOCKING.md. Which calls of the engine belong to which of these: the same, at the end.
+//! What VANTA blocks, how, and what it can't: docs/BLOCKING.md.
 //!
 //! ```text
 //! let shelf = Shelf::new(&folder);                                     // on a worker thread

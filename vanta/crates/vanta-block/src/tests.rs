@@ -232,6 +232,16 @@ fn hiding_has_exceptions_styles_and_steps() {
 }
 
 #[test]
+fn a_style_that_is_not_whole_takes_nothing_else_with_it() {
+    for broken in ["content: \"x", "color: (red", "color: red} body{display: none", "width: calc(1px", "color: red)", "content: 'a\"", "background: url(https://x.example/)", "color: red /* x"] {
+        let css = begin(of(&format!("news.example##.top:style({broken})\nnews.example##.ad")), A)["css"].as_str().unwrap().to_string();
+        assert_eq!(css, ".ad{display:none!important}", "{broken}");
+    }
+    let fine = "width: calc(1px + (2px)) !important; content: \")}\"";
+    assert_eq!(begin(of(&format!("news.example##.top:style({fine})")), A)["css"], format!(".top{{{fine}}}"));
+}
+
+#[test]
 fn a_step_inside_has_goes_to_the_page_and_not_into_its_style() {
     let text = "feed.example##article:has(span:has-text(Ad))\nfeed.example##p:has(> b:has-text(Ad)):style(height: 0)\nfeed.example##p:has(> b)";
     let page = begin(of(text), "https://feed.example/");

@@ -122,6 +122,23 @@ fn hidden(selectors: impl IntoIterator<Item = String>) -> String {
     selectors.into_iter().flat_map(|s| [s, "{display:none!important}".into()]).collect()
 }
 
+/// Whether a style closes what it opens. Otherwise it would take the rest of the sheet with it, or say more than its rule may.
+fn whole(style: &str) -> bool {
+    let (mut open, mut quote) = (vec![], None);
+    for c in style.chars() {
+        match c {
+            _ if quote.is_some() => _ = quote.take_if(|q| *q == c),
+            '"' | '\'' => quote = Some(c),
+            '(' => open.push(')'),
+            '[' => open.push(']'),
+            '{' | '}' => return false,
+            ')' | ']' if open.pop() != Some(c) => return false,
+            _ => {}
+        }
+    }
+    open.is_empty() && quote.is_none()
+}
+
 /// The first answer: the style of this page, and what CSS can't say.
 pub(crate) fn begin(page: UrlSpecificResources) -> Value {
     // The engine takes `:has(span:has-text(Ad))` for CSS. `watch.js` knows better.
@@ -131,6 +148,7 @@ pub(crate) fn begin(page: UrlSpecificResources) -> Value {
     for text in page.procedural_actions {
         let Ok(rule) = serde_json::from_str::<ProceduralOrActionFilter>(&text) else { continue };
         match rule.as_css() {
+            Some((_, style)) if !whole(&style) => {}
             Some((selector, style)) if !beyond_css(&selector) => css += &format!("{selector}{{{style}}}"),
             _ => steps.extend(serde_json::to_value(rule)),
         }

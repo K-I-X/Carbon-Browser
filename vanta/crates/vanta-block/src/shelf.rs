@@ -117,11 +117,15 @@ impl Shelf {
                 texts.push((list, text));
             }
         }
-        let rules = Rules::build(texts.iter().map(|(list, text)| (*list, text.as_str())), &self.own, self.mark(&index));
+        let mark = self.mark(&index);
+        let built = Rules::build(texts.iter().map(|(list, text)| (*list, text.as_str())), &self.own, mark.clone());
+        drop((texts, within));
+        let kept = built.kept();
         // Nothing is lost when these can't be written: the next start takes longer.
-        _ = write(&self.folder.join("ready.bin"), &rules.kept());
+        _ = write(&self.folder.join("ready.bin"), &kept);
         _ = self.save_index(&index);
-        rules
+        // Built, it lies in pieces among what it needed on the way: a third more memory until the next start (docs/BLOCKING.md).
+        Rules::open(&kept, &mark).unwrap_or(built)
     }
 
     /// What the rules are made from, in one word.

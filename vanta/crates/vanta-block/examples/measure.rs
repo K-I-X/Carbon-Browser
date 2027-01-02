@@ -33,7 +33,7 @@ fn main() -> std::io::Result<()> {
     let begun = Instant::now();
     let rules = shelf.rules();
     println!("{} in {:?}: {:?}", if ready { "opened" } else { "built and written" }, begun.elapsed(), rules.count());
-    println!("ready file {} KB, memory {before} KB before, {} KB after", fs::metadata(folder.join("ready.bin"))?.len() / 1024, memory());
+    println!("ready file {} KB, memory {before} before, {} after", fs::metadata(folder.join("ready.bin"))?.len() / 1024, memory());
 
     let guard = Guard::new(Arc::new(rules), Level::Standard, &[]);
     let lists = [fs::read_to_string(folder.join("easylist.txt"))?, fs::read_to_string(folder.join("easyprivacy.txt"))?];
@@ -58,7 +58,16 @@ fn main() -> std::io::Result<()> {
     let begun = Instant::now();
     black_box(guard.ask(&Ask { url: &long, page: "https://www.example.com/", frame: None, kind: Kind::Fetch, method: "GET" }));
     println!("an address of {} KB: {:?}", long.len() / 1024, begun.elapsed());
-    println!("memory after asking {} KB", memory());
+    println!("memory after asking {}", memory());
+    // As when lists are renewed while the windows go on with the old rules.
+    let mut guard = guard;
+    for n in 0..5 {
+        shelf.own = format!("||mine{n}.example^");
+        guard.renew(Arc::new(shelf.rules()));
+    }
+    println!("memory after building anew 5 times {}", memory());
+    shelf.own.clear();
+    shelf.rules(); // leaves the ready file for the next run
     Ok(())
 }
 
@@ -85,7 +94,12 @@ fn asks(lists: &[String]) -> Vec<(String, String, Kind)> {
         .collect()
 }
 
-fn memory() -> u64 {
+/// What the program itself holds, and the most it ever held, in KB.
+fn memory() -> String {
+    format!("{} KB (at most {} KB)", status("VmRSS:"), status("VmHWM:"))
+}
+
+fn status(what: &str) -> u64 {
     let status = fs::read_to_string("/proc/self/status").unwrap_or_default();
-    status.lines().find_map(|l| l.strip_prefix("VmRSS:")?.trim().strip_suffix(" kB")?.trim().parse().ok()).unwrap_or_default()
+    status.lines().find_map(|l| l.strip_prefix(what)?.trim().strip_suffix(" kB")?.trim().parse().ok()).unwrap_or_default()
 }
