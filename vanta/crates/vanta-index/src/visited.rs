@@ -60,6 +60,10 @@ pub fn collect(recipe: &Recipe, visited: &Visited, old: Vec<Document>, work: &Wo
     let mut asked: BTreeMap<String, Asked> = std::fs::read(&memory).ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
     asked.retain(|origin, _| ranks.contains_key(origin));
     let mut pages: HashMap<String, Document> = old.into_iter().map(|d| (d.url.clone(), d)).collect();
+    // A rule about titles holds for pages fetched before it too. Most of them aren't asked again for weeks.
+    for page in pages.values_mut() {
+        (page.title, page.names) = called(&page.title, &page.site, &page_key(&page.url));
+    }
 
     let mut due: Vec<(&String, f64)> = ranks.iter().map(|(o, s)| (o, *s)).filter(|(o, _)| asked.get(*o).is_none_or(|a| work.now - a.at > AGAIN * 86_400_000.0)).collect();
     // Never asked before, then the longest ago; the best known first.
@@ -343,14 +347,7 @@ impl Front {
         let said = self.language.split(['-', '_']).next().unwrap_or_default().to_lowercase();
         // Many Arabic pages still say `en`, because their template did.
         let language = if all.chars().any(char::is_alphabetic) && arabic(&all) && !matches!(said.as_str(), "fa" | "ur" | "ckb" | "ps") { "ar".into() } else { said };
-        let title = Some(telling(&self.title)).filter(|t| !t.is_empty()).or((!self.site.is_empty()).then(|| self.site.clone())).unwrap_or_else(|| host.clone());
-        // `gist.github.com` says it belongs to GitHub, but it isn't what `GitHub` means.
-        let main = label(&host).is_some();
-        let mut names: Vec<String> = [self.site.clone()].into_iter().filter(|s| main && !s.is_empty() && s.chars().count() < 60).collect();
-        // `kfh` of `kfh.com`: a site is often called by its address.
-        if let Some(label) = label(&host).filter(|l| words::key(l) != words::key(&self.site)) {
-            names.push(label.to_string());
-        }
+        let (title, names) = called(&self.title, &self.site, &host);
         Document {
             url: url.into(),
             title,
@@ -365,6 +362,17 @@ impl Front {
             ..Default::default()
         }
     }
+}
+
+/// What a front page is called, and its other names.
+fn called(title: &str, site: &str, host: &str) -> (String, Vec<String>) {
+    let title = Some(telling(title)).filter(|t| !t.is_empty()).or((!site.is_empty()).then(|| site.to_string())).unwrap_or_else(|| host.to_string());
+    // `gist.github.com` says it belongs to GitHub, but it isn't what `GitHub` means.
+    let Some(label) = label(host) else { return (title, vec![]) };
+    // `kfh` of `kfh.com`: a site is often called by its address.
+    let names = [site, label].into_iter().filter(|n| !n.is_empty() && n.chars().count() < 60);
+    let mut had = HashSet::new();
+    (title, names.filter(|n| had.insert(words::key(n))).map(str::to_string).collect())
 }
 
 /// A title without what says nothing: `Home | Talabat terms` and `GitHub · Change is constant · GitHub`. Empty if nothing is left.
@@ -462,7 +470,7 @@ mod tests {
             ("Home", ""),
             ("X-cite: Shop online", "X-cite: Shop online"),
         ] {
-            assert_eq!(telling(title), telling_);
+            assert_eq!((telling(title).as_str(), telling(telling_).as_str()), (telling_, telling_));
         }
         assert!(Front::read("<meta name='robots' content='NOINDEX, follow'>").hidden && !Front::read("<meta name=robots content=index>").hidden);
         assert!(Front::read("<meta name=rating content='RTA-5042-1996-1400-1577-RTA'>").adult);
