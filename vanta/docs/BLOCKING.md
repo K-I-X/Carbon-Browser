@@ -97,8 +97,8 @@ The worst is a rule with a pattern that is used for the first time, and whatever
 What the program keeps afterwards depends on the system: 77-121 MB with Linux' usual way of giving out memory (96-168 MB with annoyances), 41 MB when large pieces are given back at once, which is what
 Windows is documented to do. It didn't grow with each renewal. **To be measured on Windows.**
 
-A page in Chromium (middle of 15 loads, script, style and layout together, through a test program that is slower than WebView2's messages; three runs): a line of text costs
-2-7 ms more, 10,000 elements with 5,000 different names 53-83 ms more, 20 small frames of another site 80-137 ms more. Every page and frame also carries the scripts of four YouTube
+A page in Chromium (middle of 15 loads, script, style and layout together, through a test program that is slower than WebView2's messages; five runs on a busy computer): a line of text costs
+1-7 ms more, 10,000 elements with 5,000 different names 39-88 ms more, 20 small frames of another site 80-196 ms more. Every page and frame also carries the scripts of four YouTube
 hosts, 200 KB of text: 1.5 MB of memory for a small page, 5 MB with 20 frames, 10 MB with 100.
 
 ## How to check it
