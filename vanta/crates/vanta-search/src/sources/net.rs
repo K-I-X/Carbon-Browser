@@ -46,7 +46,7 @@ struct Manners {
     keep: u64,
 }
 
-fn manners(source: &str) -> Manners {
+fn manners(source: &str, many: bool) -> Manners {
     let (most, keep): (&[(usize, u64)], u64) = match source {
         // All of Wikimedia together may be asked 200 times a minute.
         "wikipedia" | "wikidata" | "commons" | "wiktionary" => (&[(30, 60)], 60),
@@ -60,17 +60,20 @@ fn manners(source: &str) -> Manners {
         "stackexchange" => (&[(1, 1), (200, 86400)], 600),
         "crates" => (&[(1, 1)], 600),
         "openfoodfacts" => (&[(8, 60)], 3600),
+        // A service asks these for many people, with a key that allows 50 a second here and 100 a minute there.
+        "brave" if many => (&[(40, 1)], 0),
+        "openverse" if many => (&[(90, 60), (9000, 86400)], 0),
         "brave" | "mojeek" => (&[(3, 1)], 0),
         _ => (&[(20, 60)], 0),
     };
     Manners { most, keep }
 }
 
-/// Sources of the same house share a limit on how many requests are under way.
-fn house(source: &str) -> (&str, usize) {
+/// Who has to answer, and how many requests may be under way there: one for each source.
+fn house(source: &str, many: bool) -> (&str, usize) {
     match source {
         "wikipedia" | "wikidata" | "commons" | "wiktionary" => ("wikimedia", 3),
-        other => (other, 1),
+        other => (other, if many { 20 } else { 1 }),
     }
 }
 
@@ -91,7 +94,7 @@ fn agent<'a>(host: &str, headers: &'a [(String, String)]) -> &'a str {
 /// How often a source was asked lately, and until when it wants to be left alone.
 #[derive(Default)]
 struct Record {
-    busy: bool,
+    busy: usize,
     sent: VecDeque<Instant>,
     quiet: Option<Instant>,
     /// How often in a row it asked for quiet.
@@ -187,6 +190,8 @@ type Wire = Box<dyn Fn(&Out) -> Result<In, String> + Send + Sync>;
 
 pub struct Client {
     wire: Wire,
+    /// It asks for many people, as the service does, and not for one.
+    many: bool,
     records: Mutex<HashMap<String, Record>>,
     under_way: Mutex<HashMap<String, usize>>,
     kept: Mutex<Kept>,
@@ -218,14 +223,18 @@ impl Client {
         Client::over(Box::new(move |out| over_the_network(&agent, out)))
     }
 
+    pub fn for_many() -> Client {
+        Client { many: true, ..Client::new() }
+    }
+
     fn over(wire: Wire) -> Client {
-        Client { wire, records: Mutex::default(), under_way: Mutex::default(), kept: Mutex::default() }
+        Client { wire, many: false, records: Mutex::default(), under_way: Mutex::default(), kept: Mutex::default() }
     }
 
     /// Waits for its turn, as long as it is still wanted.
     fn queue<'a>(&'a self, source: &str, until: Instant, stop: &AtomicBool) -> Result<Place<'a>, String> {
-        let most = manners(source).most;
-        let (house, at_once) = house(source);
+        let most = manners(source, self.many).most;
+        let (house, at_once) = house(source, self.many);
         loop {
             if stop.load(Ordering::Relaxed) {
                 return Err("The search was stopped.".into());
@@ -236,12 +245,12 @@ impl Client {
             match record.turn(most, now) {
                 Turn::Quiet(left) => return Err(format!("It asked to be left alone for {}.", spoken(left))),
                 Turn::Wait(left) if now + left > until => return Err(format!("It was asked often just now. It can be asked again in {}.", spoken(left))),
-                Turn::Go if !record.busy => {
+                Turn::Go if record.busy < if self.many { at_once } else { 1 } => {
                     let mut under_way = lock(&self.under_way);
                     let count = under_way.entry(house.into()).or_default();
                     if *count < at_once {
                         *count += 1;
-                        record.busy = true;
+                        record.busy += 1;
                         record.sent.push_back(now);
                         return Ok(Place { client: self, source: source.into(), house: house.into() });
                     }
@@ -290,7 +299,7 @@ impl Client {
                     status => format!("It answered with an error ({status})."),
                 });
             }
-            let keep = keep(answer.header("cache-control"), manners(source).keep);
+            let keep = keep(answer.header("cache-control"), manners(source, self.many).keep);
             let body = read(answer.body, most, until, stop)?;
             if let Some(seconds) = (source == "stackexchange").then(|| backoff(&body)).flatten() {
                 lock(&self.records).entry(source.into()).or_default().quiet = Some(Instant::now() + Duration::from_secs(seconds));
@@ -332,7 +341,7 @@ struct Place<'a> {
 impl Drop for Place<'_> {
     fn drop(&mut self) {
         if let Some(record) = lock(&self.client.records).get_mut(&self.source) {
-            record.busy = false;
+            record.busy -= 1;
         }
         if let Some(count) = lock(&self.client.under_way).get_mut(&self.house) {
             *count -= 1;

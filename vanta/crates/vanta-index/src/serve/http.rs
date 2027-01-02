@@ -11,7 +11,6 @@ use std::{
 };
 
 const LONGEST_HEAD: usize = 16 * 1024;
-pub const LONGEST_BODY: usize = 2 * 1024 * 1024;
 /// A request that isn't there by then is somebody holding the line.
 const PATIENCE: Duration = Duration::from_secs(10);
 
@@ -127,7 +126,7 @@ pub fn answer(to: &mut impl Write, status: u16, headers: &[(&str, String)], body
 }
 
 /// Gives every connection to `handle`, each on a thread of its own and at most `most` at once. Never returns.
-pub fn listen(on: TcpListener, most: usize, handle: impl Fn(Asked, IpAddr, &mut TcpStream) + Send + Sync + 'static) {
+pub fn listen(on: TcpListener, most: usize, longest_body: usize, handle: impl Fn(Asked, IpAddr, &mut TcpStream) + Send + Sync + 'static) {
     let (handle, open) = (Arc::new(handle), Arc::new(AtomicUsize::new(0)));
     for stream in on.incoming() {
         let Ok(mut stream) = stream else {
@@ -154,7 +153,7 @@ pub fn listen(on: TcpListener, most: usize, handle: impl Fn(Asked, IpAddr, &mut 
             }
             let _done = Done(count);
             let Ok(from) = stream.peer_addr() else { return };
-            match read(&mut stream, LONGEST_BODY) {
+            match read(&mut stream, longest_body) {
                 Ok(asked) => handle(asked, from.ip(), &mut stream),
                 Err(status) => _ = answer(&mut stream, status, &[], b""),
             }

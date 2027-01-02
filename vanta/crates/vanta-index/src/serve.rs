@@ -2,11 +2,13 @@
 //! the providers. How to run both: `docs/SEARCH.md`.
 mod http;
 mod page;
+mod service;
 
 use page::Page;
+use service::{Limits, Service};
 use std::{
     env, fs,
-    net::TcpListener,
+    net::{IpAddr, TcpListener},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::{SystemTime, UNIX_EPOCH},
@@ -22,7 +24,11 @@ const HELP: &str = "\
 vanta-index serve --page [--port 8090] [--index vanta-index.db] [--ui vanta/ui/dist] [--offline] [--texts vanta/docs]
                          [--service https://search.example.org]
     The results page on this computer only, at http://localhost:8090/?q=otters
-    --offline asks nobody outside. --service asks that one (below) for what needs a key. --texts makes a tiny index from a folder of Markdown files and uses that.";
+    --offline asks nobody outside. --service asks that one (below) for what needs a key. --texts makes a tiny index
+    from a folder of Markdown files and uses that.
+vanta-index serve [--port 8091] [--address 127.0.0.1] [--behind-proxy] [--a-minute 20] [--a-day 300] [--all-a-day 1000]
+    The service that keeps the keys: VANTA_KEY_BRAVE and VANTA_KEY_OPENVERSE in its environment. The limits are for each
+    caller, and for all callers and each provider together. How to run it: docs/SEARCH.md";
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -34,8 +40,8 @@ fn now() -> Millis {
 
 /// `--name value`, and `--name` alone for the ones in `SWITCHES`.
 struct Args(Vec<(String, String)>);
-const SWITCHES: &[&str] = &["page", "offline"];
-const WITH_VALUE: &[&str] = &["port", "index", "ui", "texts", "service"];
+const SWITCHES: &[&str] = &["page", "offline", "behind-proxy"];
+const WITH_VALUE: &[&str] = &["port", "index", "ui", "texts", "service", "address", "a-minute", "a-day", "all-a-day"];
 
 impl Args {
     fn read(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
@@ -55,14 +61,19 @@ impl Args {
     fn get(&self, name: &str) -> Option<&str> {
         self.0.iter().find(|a| a.0 == name).map(|a| a.1.as_str())
     }
+
+    fn number(&self, name: &str, usual: u32) -> Result<u32, String> {
+        self.get(name).map_or(Ok(usual), str::parse).map_err(|_| format!("--{name} takes a whole number."))
+    }
 }
 
 /// Serves until it is ended. The error is a sentence for the person who started it.
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::read(args)?;
-    let port: u16 = args.get("port").map_or(Ok(8090), str::parse).map_err(|_| "--port takes a number up to 65535.")?;
-    if args.get("page").is_none() {
-        return Err(HELP.into());
+    let page = args.get("page").is_some();
+    let port: u16 = args.get("port").map_or(Ok(if page { 8090 } else { 8091 }), str::parse).map_err(|_| "--port takes a number up to 65535.")?;
+    if !page {
+        return serve_keys(&args, port, |name| env::var(name).ok());
     }
     let mut index = PathBuf::from(args.get("index").unwrap_or("vanta-index.db"));
     if let Some(texts) = args.get("texts") {
@@ -82,7 +93,25 @@ fn serve_page(on: TcpListener, engine: Arc<Engine>, ui: PathBuf, index: PathBuf)
     let port = on.local_addr().map_err(|e| e.to_string())?.port();
     let names = ["localhost", "127.0.0.1"].map(|n| format!("{n}:{port}")).to_vec();
     let page = Page { engine, ui, index, names, mine: Mutex::default(), views: Mutex::default(), begun: Mutex::default() };
-    http::listen(on, 300, move |asked, _, stream| page.handle(&asked, stream));
+    http::listen(on, 300, 2 * 1024 * 1024, move |asked, _, stream| page.handle(&asked, stream));
+    Ok(())
+}
+
+fn serve_keys(args: &Args, port: u16, secret: impl Fn(&str) -> Option<String>) -> Result<(), String> {
+    let name = |id: &str| format!("VANTA_KEY_{}", id.to_uppercase());
+    let keys = sources::keyed::ids().into_iter().filter_map(|id| Some((secret(&name(&id)).map(|k| k.trim().to_string()).filter(|k| !k.is_empty())?, id)).map(|(k, id)| (id, k)));
+    let keys: std::collections::HashMap<String, String> = keys.collect();
+    if keys.is_empty() {
+        let names: Vec<String> = sources::keyed::ids().iter().map(|id| name(id)).collect();
+        return Err(format!("There is no key in the environment: {}.\n\n{HELP}", names.join(" or ")));
+    }
+    let address: IpAddr = args.get("address").unwrap_or("127.0.0.1").parse().map_err(|_| "--address takes an address like 127.0.0.1.")?;
+    let limits = Limits { a_minute: args.number("a-minute", 20)?, a_day: args.number("a-day", 300)?, all_a_day: args.number("all-a-day", 1000)? };
+    let on = TcpListener::bind((address, port)).map_err(|e| format!("{address} port {port} can't be used: {e}"))?;
+    // All it ever writes down: no question and no caller.
+    println!("Listening at {address} port {port}, with keys for {} providers.", keys.len());
+    let service = Service::new(keys, limits, args.get("behind-proxy").is_some(), Arc::new(sources::net::Client::for_many()));
+    http::listen(on, 200, service::LONGEST_BODY, move |asked, from, stream| service.handle(&asked, from, stream));
     Ok(())
 }
 

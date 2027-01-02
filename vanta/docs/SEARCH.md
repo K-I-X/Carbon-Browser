@@ -42,6 +42,31 @@ told apart in words, not only by colour. The credit a source asks for is shown.
   offers the same words in a search engine of the person's choice, labelled as another site.
 - Ghost windows keep nothing: no history, no saved searches, no suggestions from outside.
 
+### Running a search service
+
+`vanta-index serve` is for somebody who has a provider's key and wants to share what it gives without handing the key out. VANTA
+runs none and comes with the address of none. Before you run one for others, read the provider's terms: they decide whether you
+may, and what it costs you.
+
+```
+cargo build --release -p vanta-index
+VANTA_KEY_BRAVE=... target/release/vanta-index serve --port 8091 --behind-proxy
+```
+
+- **Keys** come from the environment only: `VANTA_KEY_BRAVE`, `VANTA_KEY_OPENVERSE`. Put them in the secret store of whatever starts
+  the program, not in a file beside it. Without one it doesn't start.
+- **HTTPS** is not its work. It listens at 127.0.0.1, so a web server in front of it (Caddy, nginx) has to take the connections, with
+  a certificate. With `--behind-proxy` the last address in `X-Forwarded-For` is the caller, so that web server must add it, and nothing
+  else may reach the port. VANTA takes only an `https://` address for a service.
+- **Limits** are 20 questions a minute and 300 a day for each caller (one IPv4 address, or one IPv6 /64), and 1000 a day for all
+  callers and each provider: `--a-minute`, `--a-day`, `--all-a-day`. Multiply the last one by the provider's price to see what a day
+  can cost at most. It starts at zero again when the program does, so set a spending limit at the provider too.
+- **Addresses**: `GET /v1/sources` (the ids it has keys for), `POST /v1/ask/<id>` and `GET /health`. Everything else is 404. Websites
+  are turned away, and the address asked at the provider is made here, never taken from the caller.
+- **Kept or written down**: nothing. It prints one line when it starts. Who asks is known only to count, in memory, for a day. The
+  provider gets the words and the ranking rules, not the caller's address or place. The web server in front has a log of its own: turn
+  it off, or at least see that it holds no bodies.
+
 ## VANTA's index
 
 `crates/vanta-index` builds it: a bounded, listed collection of documents whose licence or terms allow it. It asks each site's
