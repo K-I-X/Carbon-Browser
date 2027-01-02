@@ -638,6 +638,19 @@ fn listen(page: &Rc<Page>) -> Result<()> {
         }
         // A website that answers, even with "not found", says itself what is wrong.
         let trouble = if page.failed.get() && answer == 0 { failure(why) } else { None };
+        if trouble == Some(Trouble::Unreachable) {
+            // Often the engine gives no reason here, not even for a refused connection. Its own page does.
+            exec::spawn(exec::PROGRAM, async move {
+                let said = page.view.eval_apart(r#"(document.body.innerText + document.documentElement.innerHTML).match(/\bERR_[A-Z_]+/)?.[0] ?? """#, false);
+                let said = exec::within(Duration::from_secs(1), said).await.and_then(Result::ok);
+                let said = said.as_ref().and_then(|s| s.as_str()).unwrap_or_default();
+                log::line(&format!("a page couldn't be loaded: {said:?} ({})", why.0));
+                if page.failed.get() {
+                    app().update(&page.tab, |t| (t.loading, t.stage, t.trouble) = (false, Some(Stage::Complete), Some(named(said))));
+                }
+            });
+            return Ok(());
+        }
         let url = page.view.source();
         let security = security_of(&url, &page.connection.borrow());
         app().update(&page.tab, |t| {
@@ -900,6 +913,18 @@ fn failure(why: COREWEBVIEW2_WEB_ERROR_STATUS) -> Option<Trouble> {
     }
 }
 
+/// The same by the engine's own names.
+fn named(error: &str) -> Trouble {
+    match error {
+        "ERR_CONNECTION_REFUSED" | "ERR_CONNECTION_RESET" | "ERR_CONNECTION_CLOSED" | "ERR_CONNECTION_ABORTED" | "ERR_CONNECTION_FAILED"
+        | "ERR_EMPTY_RESPONSE" | "ERR_ADDRESS_UNREACHABLE" => Trouble::Refused,
+        "ERR_TIMED_OUT" | "ERR_CONNECTION_TIMED_OUT" => Trouble::TimedOut,
+        "ERR_NAME_NOT_RESOLVED" => Trouble::NoSuchSite,
+        "ERR_INTERNET_DISCONNECTED" => Trouble::Offline,
+        _ => Trouble::Unreachable,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -909,6 +934,7 @@ mod tests {
         assert_eq!(failure(COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_EXPIRED), None);
         assert_eq!(failure(COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED), Some(Trouble::NoSuchSite));
         assert_eq!(failure(COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN), Some(Trouble::Unreachable));
+        assert_eq!([named("ERR_CONNECTION_REFUSED"), named(""), named("ERR_SOMETHING_NEW")], [Trouble::Refused, Trouble::Unreachable, Trouble::Unreachable]);
     }
 
     #[test]

@@ -87,8 +87,15 @@ def what_a_site_may_do(v):
     until("it is kept", lambda: {p["kind"]: p["state"] for p in tools(v, "permissions", tab=tab)}["camera"] == "block")
     v.click_page("#on")
     until("the camera is refused", lambda: "NotAllowedError" in v.page("on.textContent"))
-    tools(v, "setPermission", tab=tab, kind="location", state="allow")
-    until("no question is needed", lambda: v.page("navigator.permissions.query({ name: 'geolocation' }).then(p => p.state)") == "granted")
+    for kind in ("camera", "microphone", "location"):
+        tools(v, "setPermission", tab=tab, kind=kind, state="allow")
+    until("they are kept", lambda: [p["state"] for p in tools(v, "permissions", tab=tab) if p["kind"] in ("camera", "microphone", "location")] == ["allow"] * 3)
+    # Windows itself has the last word about the location, and its switch is off on a server.
+    print("      what the page hears:", {name: v.page(f"navigator.permissions.query({{ name: '{name}' }}).then(p => p.state)") for name in ("camera", "microphone", "geolocation")}, flush=True)
+    v.click_page("#on")
+    until("the camera runs without a question", lambda: v.page("on.textContent") == "On")
+    until("the tab says so", lambda: v.tab()["camera"])
+    v.click_page("#off")
     tools(v, "clear", what=["permissions"], **{"from": 0})
     until("all are as usual", lambda: {p["state"] for p in tools(v, "permissions", tab=tab)} == {"usual"})
     v.call("tabs", cmd="navigate", tab=tab, url="vanta://settings/")
