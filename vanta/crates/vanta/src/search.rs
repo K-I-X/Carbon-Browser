@@ -70,7 +70,7 @@ pub struct Search {
     ghost: RefCell<Option<Rc<Desk>>>,
     /// The person's keys for outside services by the id of the source, as Windows sealed them.
     keys: RefCell<HashMap<Id, String>>,
-    /// Where tests have the index, and the local site that answers in place of every source.
+    /// Where tests have the index, and the local site that answers in place of every source. Without one the real ones are asked.
     #[cfg(feature = "qa")]
     stand_in: RefCell<Option<(PathBuf, String)>>,
 }
@@ -254,7 +254,7 @@ impl Desk {
     /// The only way out. No cookies, no sign-ins, https only, and every source with its limits.
     pub fn client(&self) -> Arc<dyn Fetch> {
         #[cfg(feature = "qa")]
-        if let Some((_, site)) = &*app().search.stand_in.borrow() {
+        if let Some((_, site)) = app().search.stand_in.borrow().as_ref().filter(|(_, site)| !site.is_empty()) {
             return Arc::new(qa::StandIn(site.clone()));
         }
         self.client.borrow_mut().get_or_insert_with(Arc::default).clone()

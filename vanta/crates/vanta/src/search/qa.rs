@@ -17,7 +17,7 @@ use vanta_search::{
 };
 
 /// `index`: where the file is or will be. `documents`: what goes into a new one; without them it stays as it is. `site`: who answers,
-/// like `127.0.0.1:8080`.
+/// like `127.0.0.1:8080`; without it the real sources do.
 pub async fn stand_in(request: &Value) -> Result<Value> {
     let text = |key: &str| request[key].as_str().unwrap_or_default().to_string();
     let index = PathBuf::from(text("index"));

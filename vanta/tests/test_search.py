@@ -36,18 +36,18 @@ def documents():
         page(site.url + "/otters", "Where otters sleep", "Sea otters hold hands while they sleep, so that they don't drift apart. Their dens lie close to the water.", 50, standing=0.01),
         *(page(f"https://otters-{n}.example/", f"Otters near {place}", f"What we saw of the otters near {place} on walk number {n}: tracks, {n + 2} pups and a lot of patience from everybody.", 20 + n)
           for n, place in enumerate(PLACES)),
-        page("https://old.example/otters", "Otters a long time ago", "An old report about otters, from before anybody counted them every year in this country.", 3000),
+        page("https://old.example/otters", "Otters a long time ago", f"An old report about otters {MARKUP}, from before anybody counted them every year in this country.", 3000),
         page(site.url + "/arabic", "القضاعة وأين تعيش", "تعيش القضاعة قرب الماء وتأكل السمك، ولها فرو سميك يحميها من البرد في الشتاء.", 40, language="ar"),
         page("https://arabic.example/", "صغار القضاعة", "تبقى صغار القضاعة مع أمها سنة كاملة حتى تتعلم السباحة والصيد في النهر.", 60, language="ar"),
     ]
 
 
 def wikipedia(handler, wait=0):
-    """Answers as Wikipedia does, with markup in a place where there should be words."""
+    """Answers as Wikipedia does."""
     time.sleep(wait)
     url = urllib.parse.parse_qs(urllib.parse.urlsplit(handler.path).query)["url"][0]
     if "/search/" in url:
-        answer = {"pages": [{"id": 1, "key": "Otters", "title": "Otters", "excerpt": "They swim", "matched_title": None, "description": f"Animals {MARKUP}", "thumbnail": None}]}
+        answer = {"pages": [{"id": 1, "key": "Otters", "title": "Otters", "excerpt": "They swim", "matched_title": None, "description": "Animals that swim", "thumbnail": None}]}
     else:
         answer = {"type": "standard", "title": "Otters", "description": "Animals that swim", "extract": "Otters are mammals that swim."}
     body = json.dumps(answer).encode()
@@ -59,7 +59,6 @@ def wikipedia(handler, wait=0):
 
 site.pages["/otters"] = f"<title>Where otters sleep</title>{STYLE}<p>They hold hands.</p><div class=tall></div>"
 site.pages["/source/wikipedia"] = wikipedia
-site.pages["/find"] = f"<title>Results</title>{STYLE}<p>Results"
 
 
 def prepare(v, index=True, fresh=True):
@@ -81,6 +80,20 @@ def titles(v, tab=None):
 
 def finished(v, tab=None):
     return v.page("!!document.querySelector('.s-end')", tab)
+
+
+def how_long(v):
+    """What the page knows about its own beginning, in ms from Enter on."""
+    answer, paint = v.page("[performance.getEntriesByType('navigation')[0].responseEnd, performance.getEntriesByName('first-contentful-paint')[0]?.startTime]")
+    return f"here after {answer or 0:.0f} ms with {v.page(BOOT + '.results?.items.length ?? 0')} results in it, drawn after {paint or 0:.0f} ms"
+
+
+def click_result(v, number, part, tab=None, at=0):
+    """A part of one of the made-up results, scrolled to where the mouse can get to it."""
+    selector = f'[data-block="https://otters-{number}.example/"] {part}'
+    v.page(f"document.querySelector({json.dumps(selector)}).scrollIntoView({{ block: 'center' }})", tab)
+    time.sleep(0.3)
+    v.click_page(selector, tab, at)
 
 
 def type_words(v, words, at=0):
@@ -141,7 +154,7 @@ def test_the_search_page_has_only_its_own_commands(v):
     v.page(f"window.ask = {ASK}, 1")
     answer = v.page("ask('search', { cmd: 'suggest', text: '2+3', kind: 'web' })")
     check([i["url"] for i in answer["ok"]["items"] if i["kind"] == "answer"], ["5"])
-    check("Where otters sleep" in str(v.page("ask('search', { cmd: 'run', search: { text: 'otters' } })")["ok"]["items"]), True)
+    check("https://otters-2.example/" in [found["url"] for found in v.page("ask('search', { cmd: 'run', search: { text: 'otters' } })")["ok"]["items"]], True)
     for key in ("search.keys", "search.service", "search.engine", "appearance.theme"):
         check(v.page(f"ask('search', {{ cmd: 'set', key: '{key}', value: 'x' }})"), {"re": 77, "err": "The search page can't change that."})
     for lens in ("http://lens.example/a", "file:///C:/Windows/win.ini"):
@@ -222,19 +235,19 @@ def test_words_in_the_address_bar_find_something(v):
     """Typed, filtered, scrolled, opened, and back to the same place."""
     prepare(v)
     tab = type_words(v, "otters")
-    paint = v.page("performance.getEntriesByName('first-contentful-paint')[0]?.startTime") or 0
-    print(f"      a search: {paint:.0f} ms until the page was drawn, with {v.page(BOOT + '.results?.items.length ?? 0')} results in it", flush=True)
+    print("      the first search:", how_long(v), flush=True)
     check([len(v.tabs()), v.tab()["url"], v.tab()["title"]], [1, "vanta://search/?q=otters", "otters - VANTA Search"])
     found = titles(v)
     print("      found:", found, flush=True)
     check({"Where otters sleep", "Otters", "Otters a long time ago", "Otters near the zoo"} - set(found), set())
     # Words with markup in them stay words.
-    check([MARKUP in v.page("document.body.innerText"), v.page("document.querySelectorAll('[onerror]').length")], [True, 0])
+    check([MARKUP in v.page("document.body.innerText"), v.page("document.querySelectorAll('[onerror]').length"), v.tab()["title"]], [True, 0, "otters - VANTA Search"])
     v.shot("search-results")
 
     v.click_page('.s-filter[aria-label^="Date"]')
     v.click_page('[data-line="Past year"]')
     until("only newer pages", lambda: v.tab()["url"].endswith("&from=365d") and finished(v) and len(titles(v)) >= 8 and "Otters a long time ago" not in titles(v))
+    print("      the second:", how_long(v), flush=True)
     link = f"[data-result][href='{site.url}/otters']"
     for _ in range(20):
         pane = v.pane()
@@ -278,7 +291,7 @@ def test_what_was_decided_about_searching_lasts(v):
     type_words(v, "otters")
     all_of_them, gone = titles(v), f"Otters near {PLACES[1]}"
     for again in (False, True):
-        v.click_page('[data-block="https://otters-1.example/"] [data-menu]')
+        click_result(v, 1, "[data-menu]")
         v.click_page('[data-line="Hide otters-1.example"]')
         until("the site is gone", lambda: gone not in titles(v))
         if not again:
@@ -304,14 +317,58 @@ def test_what_was_decided_about_searching_lasts(v):
     check([v.page(brave), v.errors()], [[[False, True]], ""])
 
 
+def test_the_page_says_what_it_did_with_the_words(v):
+    """A slip, a rule of one's own, and why a result is there: each is said, with the way to have it otherwise."""
+    prepare(v)
+    notes = "[...document.querySelectorAll('.s-note')].map(e => e.innerText.replace(/\\p{Cf}/gu, '')).join(' ')"
+    type_words(v, "oters")
+    check("Showing results for otters. Search for oters instead" in v.page(notes), True)
+    v.page(f"({ASK})('search', {{ cmd: 'hide', domain: 'otters-1.example', hide: true }})")
+    quiet = f"Otters near {PLACES[1]}"
+    type_words(v, "otters quiet")
+    check([quiet in titles(v), "1 result from a site you hid was left out." in v.page(notes)], [False, True])
+    v.page("[...document.querySelectorAll('.s-note a')].find(a => a.innerText === 'Show without them').id = 'without'")
+    v.click_page("#without")
+    until("without one's own rules", lambda: "rules=0" in v.tab()["url"] and quiet in titles(v))
+    click_result(v, 1, "[data-menu]")
+    v.click_page('[data-line="Why it is here"]')
+    reasons = until("the reasons", lambda: v.page("[...document.querySelectorAll('.s-reasons li')].map(e => e.innerText.replace(/\\s+/g, ' '))"))
+    print("      why:", reasons, flush=True)
+    check(any("It has the words you asked for" in r for r in reasons), True)
+    v.shot("search-why")
+
+
+def test_letters_typed_go_outside_only_when_allowed(v):
+    prepare(v)
+    go(v, "/otters")
+
+    def rows(letters):
+        v.click_ui('[aria-label="Address"]')
+        press("ctrl+a")
+        write(letters)
+        time.sleep(1)
+        return v.ui("[...document.querySelectorAll('.a-line')].map(e => e.ariaLabel)")
+
+    before = len(outside())
+    offered = rows("otte")
+    print("      offered:", offered, flush=True)
+    # Each says what it is.
+    check([0 < len(offered) <= 8, any(row.startswith("Where otters sleep") and row.endswith("History") for row in offered), len(outside())], [True, True, before])
+    press("esc")
+    v.call("settings", cmd="set", key="search.suggest", value=True)
+    offered = rows("otter")
+    print("      offered with the web:", offered, flush=True)
+    check([len(outside()) > before, any(row.startswith("Otters,") for row in offered)], [True, True])
+
+
 def test_shortcuts_lead_to_other_sites_from_everywhere(v):
     """The address bar, the new tab page, the results page and words chosen on a page all go the same way."""
     search(v)
-    v.page(f"({ASK})('search', {{ cmd: 'saveShortcut', shortcut: {{ name: 'own', title: 'Own site', site: '', url: '{site.url}/find?q=%s' }}, was: null }})")
+    v.page(f"({ASK})('search', {{ cmd: 'saveShortcut', shortcut: {{ name: 'own', title: 'Own site', site: '', url: 'https://own.example/find?q=%s' }}, was: null }})")
 
     def arrives(where):
         press("enter")
-        until(f"the shortcut from {where}", lambda: v.tab()["url"].replace("%20", "+") == site.url + "/find?q=two+otters" and v.tab()["title"] == "Results")
+        until(f"the shortcut from {where}", lambda: v.tab()["url"].replace("%20", "+") == "https://own.example/find?q=two+otters" and not v.tab()["loading"])
 
     def new_tab():
         count = len(v.tabs())
@@ -350,15 +407,15 @@ def test_shortcuts_lead_to_other_sites_from_everywhere(v):
 def test_results_side_by_side_and_kept(v):
     prepare(v)
     tab = type_words(v, "otters")
-    for host in ("otters-2", "otters-3"):
-        v.click_page(f'[data-block="https://{host}.example/"] .v-tick')
+    for number in (2, 3):
+        click_result(v, number, ".v-tick")
     v.click_page(".s-tray .v-key")
     until("two results side by side", lambda: len(v.window()["panes"]) == 2 and len(v.tabs()) == 3)
     check(sorted(t["url"] for t in v.tabs() if t["id"] != tab), ["https://otters-2.example/", "https://otters-3.example/"])
     v.shot("search-compare")
     v.call("tabs", cmd="activate", tab=tab)
     until("the results again", lambda: v.active() == tab and v.pane(tab) and titles(v, tab))
-    v.click_page('[data-block="https://otters-4.example/"] [data-menu]')
+    click_result(v, 4, "[data-menu]")
     v.click_page('[data-line="Open beside the results"]')
     until("one beside the results", lambda: v.pane(tab) and len(v.window()["panes"]) == 2 and any(t["url"] == "https://otters-4.example/" for t in v.tabs()))
     v.shot("search-beside")
@@ -435,7 +492,7 @@ def test_a_ghost_window_leaves_nothing_of_a_search(v):
     press("enter")
     until("results in the Ghost window", lambda: titles(v, v.active(1)) and finished(v, v.active(1)))
     tab = v.active(1)
-    v.click_page('[data-block="https://otters-1.example/"] [data-menu]', tab, 1)
+    click_result(v, 1, "[data-menu]", tab, 1)
     v.click_page('[data-line="Hide otters-1.example"]', tab, 1)
     until("hidden there", lambda: f"Otters near {PLACES[1]}" not in titles(v, tab))
     v.page(f"window.ask = {ASK}, 1", tab)
