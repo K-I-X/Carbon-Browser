@@ -109,6 +109,7 @@ impl Look {
         };
         let mut looks = self.looks;
         looks.truncate(200);
+        looks.retain(|l| l.url.len() <= 8000);
         (self.start, few(self.classes), few(self.ids), looks)
     }
 }

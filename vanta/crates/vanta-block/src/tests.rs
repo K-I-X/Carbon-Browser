@@ -266,6 +266,9 @@ fn a_page_learns_which_of_its_pictures_and_frames_were_blocked() {
         assert_eq!(guard.answer(A, A, look(odd)), None);
     }
     assert!(serde_json::from_value::<Look>(json!({ "looks": [{ "number": -1 }] })).is_err());
+    // Two hundred addresses of 2 MB would hold the window for seconds.
+    let long = format!("https://ads.example/{}", "x".repeat(8001));
+    assert_eq!(guard.answer(A, A, look(json!({ "looks": [{ "number": 1, "kind": "image", "url": long }] }))), None);
     assert_eq!(guard.answer("about:blank", "about:blank", look(json!({ "start": true }))), None);
 }
 
@@ -547,6 +550,11 @@ fn a_hostile_list_costs_little_and_breaks_nothing() {
         assert!(begun.elapsed() < Duration::from_millis(500), "{:?}", begun.elapsed());
         begin(of(broken), A);
     }
+    // A page may ask for an address of 2 MB. Its beginning says where it goes.
+    let rules = of("||ads.example^\n/the-very-end");
+    let long = |host: &str| format!("https://{host}/?{}/the-very-end", "x=y&".repeat(500_000));
+    assert_ne!(rules.ask(Level::Standard, &ask(&long("ads.example"), A, Kind::Script)), Answer::Allow);
+    assert_eq!(rules.ask(Level::Standard, &ask(&long("b.example"), A, Kind::Script)), Answer::Allow);
     let huge: String = (0..300_000).map(|n| format!("||host{n}.example^\n")).collect();
     let begun = Instant::now();
     assert!(matches!(of(&huge).ask(Level::Standard, &ask("https://host299999.example/", A, Kind::Script)), Answer::Block(_)));

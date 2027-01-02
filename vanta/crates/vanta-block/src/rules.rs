@@ -142,6 +142,8 @@ const LONGEST_RULE: usize = 2000;
 /// The engine reads these and nothing happens.
 pub(crate) const CANT: &[&str] = &["$csp=", ",csp=", "$removeparam=", ",removeparam=", ":others(", ":shadow(", ":matches-media(", ":watch-attr(", ":matches-prop("];
 
+const LONGEST_ADDRESS: usize = 64 << 10;
+
 /// What is wrong with the person's own rules. Everything else in them works.
 pub fn check(own: &str) -> Vec<Wrong> {
     static KNOWN: LazyLock<(HashSet<String>, HashSet<String>)> = LazyLock::new(|| {
@@ -243,6 +245,8 @@ impl Rules {
         if level == Level::Off {
             return Answer::Allow;
         }
+        // Chromium allows 2 MB. They have to be read in full for every question, while the window waits.
+        let ask = &Ask { url: ask.url.get(..LONGEST_ADDRESS).unwrap_or(ask.url), ..*ask };
         // A page that is on its way belongs to nobody but itself.
         let by = match ask.frame.and_then(web).or(web(ask.page)) {
             _ if ask.kind == Kind::Page => ask.url,

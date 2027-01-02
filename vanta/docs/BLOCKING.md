@@ -85,8 +85,7 @@ standard set. **Not measured on Windows**, and without what WebView2 itself need
 | A request, middle of 10,000 (goal: 50 µs) | 7-8 µs | 7-9 µs |
 | 99 of 100 under | 19-27 µs | 20-35 µs |
 | The worst | 1.8-3 ms | 1.7-3 ms |
-| An address of 63 KB | 0.6 ms | 0.6 ms |
-| An address of 2 MB | 32 ms | |
+| An address of 63 KB; of longer ones only the first 64 KB count | 0.6 ms | 0.6 ms |
 | Memory of the whole test program, after opening | 24 MB | 28 MB |
 | The same, after 10,000 requests | 35 MB | 38 MB |
 | The most it held, while opening | 43 MB | 50 MB |
