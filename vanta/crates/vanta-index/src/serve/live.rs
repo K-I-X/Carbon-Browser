@@ -1,6 +1,11 @@
 //! Asks every source that may be on a few real questions, as the browser would. Samples can't show that a source has changed.
 use super::now;
-use std::{collections::HashMap, sync::atomic::AtomicBool, time::Instant};
+use std::{
+    collections::HashMap,
+    sync::atomic::AtomicBool,
+    thread,
+    time::{Duration, Instant},
+};
 use vanta_core::api::search::{Search, SearchKind};
 use vanta_search::{
     run::converse,
@@ -98,8 +103,16 @@ pub fn run() -> Result<(), String> {
         let ask = Ask { search: &search, query: &query, goggles: &[], now: now() };
         let (id_, stop) = (id.to_string(), AtomicBool::new(false));
         let begun = Instant::now();
-        let first = source.ask(&ask, &[]);
-        let came = if first.is_empty() { Err(CHANGED.into()) } else { converse(source.as_ref(), &client, &ask, &id_, first, &stop) };
+        let once = || {
+            let first = source.ask(&ask, &[]);
+            if first.is_empty() { Err(CHANGED.into()) } else { converse(source.as_ref(), &client, &ask, &id_, first, &stop) }
+        };
+        let mut came = once();
+        // Global Voices wants ten seconds between two questions, which is longer than a search waits.
+        if came.as_ref().is_err_and(|why| why.starts_with("It was asked often just now")) {
+            thread::sleep(Duration::from_secs(10));
+            came = once();
+        }
         tell(id, text, begun.elapsed().as_millis(), judge(came, wanted));
     }
     // What is being typed, for those who have switched that on.
