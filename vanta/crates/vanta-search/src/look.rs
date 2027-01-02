@@ -27,6 +27,8 @@ pub struct Clause {
     pub weight: f64,
     pub weak: bool,
     pub exact: bool,
+    /// No result without it.
+    pub must: bool,
     pub field: Field,
 }
 
@@ -71,6 +73,7 @@ impl Sought {
                 weight: if weak { weight * 0.15 } else { weight },
                 weak,
                 exact: first.is_some_and(|p| p.exact),
+                must: first.is_some_and(|p| p.exact || p.must),
                 field: first.map_or(Field::Any, |p| p.field),
                 forms,
             }
@@ -326,15 +329,15 @@ pub fn find(reader: &Reader, query: &Query, sought: &Sought, search: &Search, ki
             add(first(&ask(&quoted(&together)), ENOUGH / 4)?, &mut out);
         }
     }
-    // Everything in quotes has to be there, so there is nothing to loosen. Nor when enough was found.
-    if out.ids.len() >= 30 || strong.len() < 2 || query.all.iter().flatten().all(|p| p.exact) {
+    // What is in quotes or beside an `AND` has to be there, so there is nothing to loosen. Nor when enough was found.
+    if out.ids.len() >= 30 || strong.len() < 2 || strong.iter().all(|c| c.must) {
         return Ok(out);
     }
     out.loose = out.ids.is_empty();
-    let must: Vec<&Clause> = strong.iter().copied().filter(|c| c.exact).collect();
-    let mut may: Vec<&Clause> = strong.iter().copied().filter(|c| !c.exact).collect();
-    // The words that say most. Words that are nowhere can't help.
-    may.retain(|c| docs(c) > 0);
+    let must: Vec<&Clause> = strong.iter().copied().filter(|c| c.must).collect();
+    let mut may: Vec<&Clause> = strong.iter().copied().filter(|c| !c.must).collect();
+    // The words that say most. Words that are nowhere can't help; those in a single document aren't counted, but help the most.
+    may.retain(|c| docs(c) > 0 || reader.first(&question(c, None), 1).is_ok_and(|ids| !ids.is_empty()));
     may.sort_by(|a, b| b.weight.total_cmp(&a.weight));
     may.truncate(5);
     let least = match may.len() {

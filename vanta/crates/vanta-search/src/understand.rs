@@ -32,6 +32,8 @@ pub struct Part {
     pub words: Vec<Word>,
     /// Was in quotes or had a `+`: only the exact form counts.
     pub exact: bool,
+    /// Stood beside an `AND`: no result without it.
+    pub must: bool,
     pub field: Field,
     /// Left out first when nothing has all words: `the`, `how to`, `best`.
     pub weak: bool,
@@ -236,6 +238,7 @@ struct Level {
     /// Where the last thing begins, which an `OR` after it means. None after a filter.
     last: Option<usize>,
     or: bool,
+    and: bool,
     /// The next thing may not be there.
     not: bool,
     /// Nothing in these brackets may be there.
@@ -246,9 +249,12 @@ struct Level {
 
 impl Level {
     /// Adds a word, a phrase or what was in brackets.
-    fn add(&mut self, unit: Vec<Vec<Part>>) {
+    fn add(&mut self, mut unit: Vec<Vec<Part>>) {
         if unit.is_empty() {
             return;
+        }
+        if std::mem::take(&mut self.and) {
+            demand(&mut unit);
         }
         let at = self.last.filter(|_| std::mem::take(&mut self.or));
         let Some(at) = at else {
@@ -266,6 +272,11 @@ impl Level {
             self.all.push(either(&before.concat(), &unit.concat()));
         }
     }
+}
+
+/// What stands on either side of an `AND` has to be there.
+fn demand(unit: &mut [Vec<Part>]) {
+    unit.iter_mut().flatten().for_each(|p| (p.must, p.weak) = (true, false));
 }
 
 /// The words of a phrase. A `*` alone in it stands for any one word.
@@ -331,7 +342,13 @@ pub fn read(search: &Search) -> Query {
                     level.or = level.last.is_some();
                     continue;
                 }
-                "AND" | "&&" => continue,
+                "AND" | "&&" => {
+                    if let Some(last) = level.last {
+                        demand(&mut level.all[last..]);
+                        level.and = true;
+                    }
+                    continue;
+                }
                 "NOT" => {
                     level.not = true;
                     continue;
@@ -388,11 +405,14 @@ pub fn read(search: &Search) -> Query {
         };
         match filter {
             Some(true) => {
-                (level.last, level.or) = (None, false);
+                (level.last, level.or, level.and) = (None, false, false);
                 continue;
             }
             Some(false) => query.odd.push(format!("{}:{value}", piece.name)),
             None => {}
+        }
+        if bare && value.strip_suffix(':').is_some_and(|name| OPERATORS.contains(&name)) {
+            query.odd.push(value.into());
         }
         if let Some((name, _)) = value.split_once(':').filter(|(name, rest)| !piece.quoted && !rest.is_empty() && FOREIGN.contains(name)) {
             query.odd.push(format!("{name}:"));
@@ -416,16 +436,16 @@ pub fn read(search: &Search) -> Query {
         }
         let exact = piece.quoted || piece.sign == Some('+');
         if without {
-            query.none.push(Part { words, exact, field, weak: false });
+            query.none.push(Part { words, exact, field, ..Part::default() });
             continue;
         }
         plain.push(value.trim().to_string());
         // `wi-fi` or `"to be or not"` is one thing; `a/b` is two words.
         let together = exact || words.len() > 1 && words[..words.len() - 1].iter().all(|w| !w.more.is_empty());
         let parts: Vec<Part> = if together {
-            vec![Part { words, exact, field, weak: false }]
+            vec![Part { words, exact, field, ..Part::default() }]
         } else {
-            words.into_iter().map(|w| Part { weak: words::is_small(&w.exact), words: vec![w], exact, field }).collect()
+            words.into_iter().map(|w| Part { weak: words::is_small(&w.exact), words: vec![w], exact, field, ..Part::default() }).collect()
         };
         level.add(parts.into_iter().map(|p| vec![p]).collect());
     }
@@ -627,7 +647,7 @@ mod tests {
                 Field::Page => "page:",
                 Field::Address => "address:",
             };
-            format!("{field}{words}{}", if p.weak { "?" } else { "" })
+            format!("{field}{words}{}{}", if p.weak { "?" } else { "" }, if p.must { "!" } else { "" })
         };
         let all = query.all.iter().map(|c| match c.as_slice() {
             [one] => part(one),
@@ -656,7 +676,9 @@ mod tests {
             ("inpage:cats OR inpage:\"big dogs\"", "{page:cats|page:\"big dogs\"}"),
             ("\"the * of kuwait *\"", "\"the * of kuwait\""),
             ("\"* c* 5*\"", "\"c 5\""),
-            ("tea AND milk NOT sugar", "tea milk -sugar"),
+            ("tea AND milk NOT sugar", "tea! milk! -sugar"),
+            ("a1 (b2 OR c3) AND d4 e5", "a1 {b2!|c3!} d4! e5"),
+            ("AND x1 site:a.com AND b2", "x1 b2"),
             ("OR x", "x"),
             ("intitle:rust inbody:\"the book\" inpage:cargo", "title:rust body:\"the book\" page:cargo"),
             ("-intitle:old new1", "new1 -title:old"),
@@ -742,6 +764,7 @@ mod tests {
     fn what_makes_no_sense_is_words_and_said() {
         let q = ask("report lang:zzzzz before:soon contains:pdf filetype:???");
         assert_eq!(q.odd, ["lang:zzzzz", "before:soon", "contains:", "filetype:???"]);
+        assert_eq!(ask("site: kuwait").odd, ["site:"]);
         assert_eq!(drawn(&q), "report zzzzz soon contains pdf");
         assert!(ask("http://a.b:80 10:30 foo:bar \"cache:x\"").odd.is_empty());
         assert!(ask("loc:kw visa").only_region && !ask("visa kuwait").only_region);

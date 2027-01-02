@@ -815,6 +815,11 @@ impl Work {
 
     fn end(&mut self) {
         self.results.done = true;
+        // Of a source's page too little is known to say that a word is missing.
+        let good = self.shown.iter().filter(|i| i.has_all || i.sources.iter().any(|s| s.0 != OWN)).count();
+        if self.first_page() && good < 3 && good < self.shown.len() {
+            self.results.notes.push(Note { kind: "few".into(), what: String::new(), count: good as u32 });
+        }
     }
 
     fn why(&self, url: &str) -> Vec<Reason> {

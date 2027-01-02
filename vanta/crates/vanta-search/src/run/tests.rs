@@ -227,7 +227,10 @@ fn every_filter_holds() {
         let found = urls(&at_once(&engine, asked(text)));
         assert!(!found.is_empty() && found.iter().all(|u| u.contains(all_have) && (not.is_empty() || !u.contains(not))), "{text}: {found:?}");
     }
-    for nothing in ["\"hands hold\"", "\"eat * hands\""] {
+    // One page has each, none has both.
+    let (told, _running) = run(&engine, asked("harbour continent"), You::default());
+    assert!(told[0].items.len() >= 2 && told[0].notes.iter().any(|n| n.kind == "few" && n.count == 0), "{:?} {:?}", urls(&told[0]), told[0].notes);
+    for nothing in ["harbour AND continent", "\"hands hold\"", "\"eat * hands\""] {
         assert!(at_once(&engine, asked(nothing)).items.is_empty(), "{nothing}");
     }
     let strict = at_once(&engine, Search { safe: Safe::Strict, ..asked("otters") });
