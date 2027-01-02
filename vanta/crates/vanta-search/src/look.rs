@@ -68,7 +68,7 @@ impl Sought {
             let weak = parts.iter().all(|p| p.weak);
             let first = parts.first();
             Clause {
-                weight: if weak { weight * 0.25 } else { weight },
+                weight: if weak { weight * 0.15 } else { weight },
                 weak,
                 exact: first.is_some_and(|p| p.exact),
                 field: first.map_or(Field::Any, |p| p.field),

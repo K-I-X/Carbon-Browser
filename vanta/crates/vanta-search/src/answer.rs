@@ -159,7 +159,7 @@ pub fn passage(query: &Query, sought: &Sought, top: &[&Item]) -> Option<Answer> 
         // The page is about exactly this, and its first sentence says what it is.
         let whole = part(item, Factor::Whole) > 0.9;
         let lines = sentences(&item.text);
-        if whole && asks == Asks::What {
+        if whole && asks == Asks::What && item.is_it(sought) {
             let first = lines.iter().map(|r| &item.text[r.clone()]).find(|s| s.chars().count() > 30);
             if let Some(first) = first
                 && sought.hits(&words::split(first)).iter().any(|h| h.at < 6 && strong.contains(&h.clause))
@@ -384,6 +384,7 @@ mod tests {
             let said = said.unwrap_or_default();
             assert!(said.starts_with(says.unwrap_or_default()), "{asked}: {said}");
         }
+        assert_eq!(answer("what is git", "git-am", "git-am applies a series of patches from a mailbox to the tree."), None);
         let arabic = "الكويت هي دولة عربية تقع في غرب آسيا. عاصمتها مدينة الكويت.";
         assert!(answer("ما هي الكويت", "الكويت", arabic).unwrap().starts_with("الكويت هي دولة"));
         assert!(answer("أين تقع الكويت", "الكويت", arabic).unwrap().contains("تقع في غرب آسيا"));

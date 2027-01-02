@@ -12,7 +12,7 @@ pub enum Factor {
     Title,
     /// The title, or a name of the thing, is what was asked and nothing else.
     Whole,
-    /// How much of it is in one heading.
+    /// How much of it is in one heading and not in the title.
     Heads,
     /// How often it is in the text, next to the text's length.
     Text,

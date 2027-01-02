@@ -155,7 +155,9 @@ impl Item {
 
         if whole {
             let inside = |head: &Range<usize>| body.iter().filter(|h| head.contains(&h.at)).copied().collect::<Vec<Hit>>();
-            self.part(Factor::Heads, self.heads.iter().map(|h| share(&best(&[&inside(h)]))).fold(0.0, f64::max));
+            // Only what the title doesn't say already: a manual repeats its name in every heading.
+            let more = |head: &Range<usize>| share(&best(&[&title, &inside(head)])) - share(&best(&[&title]));
+            self.part(Factor::Heads, self.heads.iter().map(more).fold(0.0, f64::max));
             self.part(Factor::Text, share(&often));
             self.part(Factor::Close, [&title, &body].map(|h| closeness(h, sought).max(run(h, sought))).into_iter().fold(0.0, f64::max));
         }
@@ -239,6 +241,15 @@ impl Item {
         !forbidden && !missing
     }
 
+    /// Its title or one of its names is what was asked and not a word more: `git-am` is another thing than `git`.
+    pub fn is_it(&self, sought: &Sought) -> bool {
+        self.names.iter().take(self.entry.names.len()).chain([&self.title]).any(|words| {
+            let hits = sought.hits(words);
+            let covered = |n: usize| hits.iter().any(|h| (h.at..h.at + h.long).contains(&n));
+            sought.strong().all(|(n, _)| hits.iter().any(|h| h.clause == n)) && words.iter().enumerate().all(|(n, w)| covered(n) || matches!(w.exact.as_str(), "a" | "an" | "the"))
+        })
+    }
+
     /// Moved by the person or by the lens.
     pub fn moved(&self) -> bool {
         self.parts.iter().any(|(f, _)| matches!(f, Factor::You | Factor::Lens))
@@ -259,11 +270,16 @@ fn sameness(words: &[Word], hits: &[Hit], sought: &Sought) -> f64 {
     }
     let strong: f64 = sought.strong().map(|(_, c)| c.weight).sum();
     let has: f64 = sought.strong().map(|(n, c)| c.weight * if found[n] > 0.0 { 1.0 } else { 0.0 }).sum();
-    let content = words.iter().zip(&covered).filter(|(w, c)| **c || !words::is_small(&w.exact)).count();
-    if strong <= 0.0 || content == 0 {
+    // `The Avenues` is `avenues`, but `git am` isn't quite `git`.
+    let content: f64 = words.iter().zip(&covered).map(|(w, covered)| match w.exact.as_str() {
+        "a" | "an" | "the" if !covered => 0.0,
+        small if !covered && words::is_small(small) => 0.5,
+        _ => 1.0,
+    }).sum();
+    if strong <= 0.0 || content == 0.0 {
         return 0.0;
     }
-    (has / strong).powi(2) * covered.iter().filter(|c| **c).count() as f64 / content as f64
+    (has / strong).powi(2) * covered.iter().filter(|c| **c).count() as f64 / content
 }
 
 /// How much a text is about each clause, 0 to 1: every further mention counts less, and long texts need more of them.
@@ -319,9 +335,11 @@ fn run(hits: &[Hit], sought: &Sought) -> f64 {
     if longest < 3 { 0.0 } else { longest as f64 / sought.clauses.len() as f64 }
 }
 
-/// `/` or `/en/`
+/// `/`, `/en/` or `/en-US/`
 fn is_front(url: &str) -> bool {
-    site_and_path(url).1.len() <= 4
+    let path = site_and_path(url).1;
+    let (language, country) = path.trim_matches('/').split_once(['-', '_']).unwrap_or((path.trim_matches('/'), ""));
+    [language, country].iter().all(|p| matches!(p.len(), 0 | 2) && p.bytes().all(|b| b.is_ascii_alphabetic()))
 }
 
 /// `bbc` of `news.bbc.co.uk`.
@@ -493,6 +511,7 @@ mod tests {
             // The thing itself before something about it.
             ("kuwait", ("https://a.example/1", "Kuwait", "A country.", 0.5), ("https://b.example/1", "Kuwait hotels, Kuwait flights and Kuwait deals", "Kuwait Kuwait Kuwait.", 0.7)),
             ("الكويت", ("https://a.example/1", "الكويت", "الكويت دولة عربية.", 0.5), ("https://b.example/1", "فنادق في الكويت", "فنادق الكويت", 0.6)),
+            ("git", ("https://a.example/1", "git", "Git keeps versions.", 0.4), ("https://b.example/1", "git-am", "git am applies patches to git.", 0.6)),
             // Arabic in any spelling.
             ("مدرسة السالميه", ("https://a.example/1", "مدرسه السالمية الثانوية", "", 0.3), ("https://b.example/1", "مدرسة حولي", "", 0.3)),
         ] {
@@ -529,6 +548,12 @@ mod tests {
         let rules = |weight| Rules::new(&[Weighed { domain: "b.example".into(), weight }], &[], None);
         assert_eq!(with("otters", pages(), &rules(1))[0], "https://docs.b.example/x");
         assert_eq!(with("otters", pages(), &rules(-1))[0], "https://a.example/x");
+    }
+
+    #[test]
+    fn what_a_front_page_is() {
+        let front = ["https://a.org", "https://a.org/", "https://a.org/en", "https://a.org/ar/", "https://a.org/en-US/"].map(is_front);
+        assert_eq!((front, ["https://a.org/dhi/", "https://a.org/en/x", "https://a.org/x.html"].map(is_front)), ([true; 5], [false; 3]));
     }
 
     #[test]
