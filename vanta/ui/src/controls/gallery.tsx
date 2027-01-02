@@ -8,10 +8,11 @@ import { ICONS, type IconName } from "../icons/icons";
 import { dress, theme, trying, wish } from "../look/look";
 import { colours, isDark, type Theme } from "../look/theme";
 import { THEMES } from "../look/themes";
+import { Mark } from "../dial/Mark";
 import { watchLayout } from "../layout";
 import { mock } from "../mock/host";
 import { settings, start } from "../state/store";
-import { ask, Answers, Choice, contextMenu, Empty, Field, Icon, IconKey, Key, List, Mark, MenuKey, openDialog, openPopover, Progress, Search, Select, ShortcutField, SiteIcon, Slider, Switch, Tick, toast, type Items } from ".";
+import { ask, Answers, Choice, contextMenu, Empty, Field, Icon, IconKey, Key, List, MenuKey, openDialog, openPopover, Progress, Search, Select, ShortcutField, SiteIcon, Slider, Switch, Tick, toast, type Items } from ".";
 import "./gallery.css";
 
 connect(mock);
@@ -170,7 +171,7 @@ function Swatch({ of }: { of: Theme }) {
   useLayoutEffect(() => dress(box.current!, colours(of, { ...wish.value, glass: 0 }), isDark(of)), [of, wish.value]);
   return (
     <div class="g-theme" ref={box} onPointerEnter={() => (trying.value = of)} onPointerLeave={() => (trying.value = null)}>
-      <div class="g-row"><Mark /><b>{of.name}</b><span style={{ flex: 1 }} /><IconKey icon="star" label="On" pressed /><IconKey icon="download" label="Downloads" /></div>
+      <div class="g-row"><Mark size={17} flat /><b>{of.name}</b><span style={{ flex: 1 }} /><IconKey icon="star" label="On" pressed /><IconKey icon="download" label="Downloads" /></div>
       <p class="second">{of.about}</p>
       <div class="g-row"><Key look="main" onClick={() => set("appearance.theme", of.id)}>Wear it</Key><Key>Change</Key><Key look="quiet">Cancel</Key></div>
       <div class="g-row"><Switch label="a" on={false} onChange={nothing} /><Switch label="b" on onChange={nothing} /><Tick label="c" on onChange={nothing} /><Tick label="d" on={false} onChange={nothing} /><Choice label="e" options={["24", "28"]} value="28" onChange={nothing} /></div>

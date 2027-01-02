@@ -105,10 +105,11 @@
 
   /* ---------- scales ---------- */
   .v-slider { position: relative; height: 28px; max-width: 100%; flex: none; border-radius: 3px; touch-action: none; }
+  .v-pointer > svg { display: block; }
   .v-slider > svg { display: block; overflow: visible; }
   .v-slider line { stroke: var(--mark-off); stroke-width: 1; shape-rendering: crispEdges; }
   .v-slider line[data-on] { stroke: var(--mark); }
-  .v-pointer { position: absolute; top: 0; left: calc(var(--v) * 100%); width: 13px; margin-left: -6.7px; color: var(--point); transform-origin: 52% 100%; transition: left var(--t-needle) var(--needle), scale var(--t-key) var(--ease); }
+  .v-pointer { position: absolute; top: 0; left: calc(var(--v) * 100%); width: 15px; margin-left: -7px; color: var(--point); transform-origin: 50% 100%; transition: left var(--t-needle) var(--needle), scale var(--t-key) var(--ease); }
   .v-slider:hover .v-pointer { scale: 1.15; color: color-mix(in srgb, var(--point), var(--ink)); }
   /* Under the hand it follows at once; let go, or moved by a key, it settles like a needle. */
   .v-slider[data-held] .v-pointer { transition: scale var(--t-key) var(--ease); scale: 1; translate: 0 1px; }

@@ -1,6 +1,6 @@
 // The two scales: one to set a value on, one to read progress from. The pointer is VANTA's mark.
 import { useMemo, useRef, useState } from "preact/hooks";
-import { Mark } from "../icons/Icon";
+import { Mark } from "../dial/Mark";
 import { graduate, px, snap } from "./words";
 
 interface SliderProps {
@@ -64,7 +64,7 @@ export function Slider({ value, min, max, step, onInput, onDone, label, say, wid
       <svg width="100%" height="28" aria-hidden="true">
         {marks.map((m) => <line key={m.at} x1={`${m.at * 100}%`} x2={`${m.at * 100}%`} y1={m.long ? 16 : 21} y2="28" data-on={m.at <= share + 1e-6 || undefined} />)}
       </svg>
-      <span class="v-pointer"><Mark size={15} /></span>
+      <span class="v-pointer"><Mark size={15} flat /></span>
     </div>
   );
 }
