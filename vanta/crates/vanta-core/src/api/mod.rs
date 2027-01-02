@@ -7,7 +7,12 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+pub mod address;
+pub mod bookmarks;
+pub mod history;
+pub mod keys;
 pub mod settings;
+pub mod spaces;
 pub mod tabs;
 pub mod window;
 

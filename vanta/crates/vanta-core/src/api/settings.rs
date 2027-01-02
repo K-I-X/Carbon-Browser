@@ -52,6 +52,12 @@ pub enum Kind {
     Folder,
     /// A list of sites or words.
     List { placeholder: &'static str },
+    /// The id of a search engine (area `address`, command `engines`).
+    Engine,
+    /// The search engines the person added: a list of `Engine`.
+    Engines,
+    /// Shortcuts the person changed: command id to a list of shortcuts. Changed through the area `keys`.
+    Keys,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]

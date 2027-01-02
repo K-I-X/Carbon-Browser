@@ -63,7 +63,20 @@ pub struct Tab {
     /// The page's own theme colour (`#rrggbb`), for adaptive colours.
     pub color: Option<String>,
     pub last_active: Millis,
+    /// Hidden until then. A snoozed tab is still in the list, so the interface can show what is coming back.
     pub snoozed_until: Option<Millis>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub trouble: Option<Trouble>,
+}
+
+/// The page broke. Reloading it clears this.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Trouble {
+    Crashed,
+    Frozen,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
@@ -71,6 +84,9 @@ pub struct Tab {
 #[ts(export)]
 pub struct Folder {
     pub id: Id,
+    /// The window it is in. Only the program needs this; missing means the window that asked.
+    #[ts(skip)]
+    pub window: Id,
     pub space: Id,
     /// The folder this one is in.
     pub parent: Option<Id>,
@@ -88,7 +104,7 @@ pub struct Split {
     pub id: Id,
     pub tabs: Vec<Id>,
     pub shape: SplitShape,
-    /// Divider positions, 0 to 1: one for two pages, two for three or four.
+    /// Divider positions, 0 to 1: one for two pages, two for three or four (four pages are always a `Grid`).
     pub at: Vec<f64>,
 }
 
@@ -159,11 +175,47 @@ pub enum TabsCmd {
     SetIcon { tab: Id, icon: Option<String> },
     Zoom { tab: Id, zoom: f64 },
     Sleep { tabs: Vec<Id> },
+    /// Hides the tabs until then. `until: null` brings them back now.
+    Snooze { tabs: Vec<Id>, until: Option<Millis> },
     /// Adds the folder when its id is empty. Replies with the id.
     SaveFolder { folder: Folder },
     /// Removes the folder. Its tabs stay unless `close_tabs`.
     RemoveFolder { folder: Id, close_tabs: bool },
+    /// Moves a folder with everything in it: `place.folder` is its new parent, and it goes before the tab `place.before`.
+    MoveFolder { folder: Id, place: Place },
     /// Shows these tabs together, or changes the split they are in.
     Split { split: Split },
     Unsplit { split: Id },
+    /// Replies with what was closed, newest first, as `ClosedItem`s.
+    Closed,
+    /// Replies with the groups of tabs in this window that show the same page: a list of lists of ids, most recently
+    /// used first in each.
+    Duplicates,
+}
+
+/// One thing that was closed in one go, which `Reopen` brings back whole.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ClosedItem {
+    pub id: Id,
+    pub at: Millis,
+    pub kind: ClosedKind,
+    /// The tab's title, or the name of the folder or Space.
+    pub title: String,
+    pub url: String,
+    pub icon: Option<String>,
+    /// How many tabs come back.
+    pub tabs: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ClosedKind {
+    #[default]
+    Tabs,
+    Folder,
+    Window,
+    Space,
 }

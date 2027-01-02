@@ -87,5 +87,8 @@ pub struct Boot {
     pub first_run: bool,
     pub window: WindowState,
     pub tabs: super::tabs::TabsState,
+    /// Always sent; optional here only so a stand-in may leave it out.
+    #[ts(as = "Option<Vec<super::spaces::Space>>", optional)]
+    pub spaces: Vec<super::spaces::Space>,
     pub settings: super::settings::Values,
 }

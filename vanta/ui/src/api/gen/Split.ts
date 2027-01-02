@@ -6,6 +6,6 @@ import type { SplitShape } from "./SplitShape";
  */
 export type Split = { id: string, tabs: Array<string>, shape: SplitShape, 
 /**
- * Divider positions, 0 to 1: one for two pages, two for three or four.
+ * Divider positions, 0 to 1: one for two pages, two for three or four (four pages are always a `Grid`).
  */
 at: Array<number>, };
