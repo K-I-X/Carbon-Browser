@@ -211,7 +211,7 @@ area, which the index keeps. Hours, phone and website come from OpenStreetMap, w
 | | API-Football, football-data.org, TheSportsDB | key, off until read | | 100 a day, 10 a minute, and not for an app in a store. Live needs money. Whether the Kuwaiti league is in them: unknown |
 | **Elections** | Wikidata, in the index | use | date, office, candidates, winner | for what is settled. Counting live: no free source found; say so and link the official page |
 | **Events, holidays** | our own small table, Wikidata | use | | the best free holiday data ([Nager.Date](https://github.com/nager/Nager.Date), looked through) **lacks Kuwait**. Fixed: 1 January, 25 and 26 February. The Islamic ones are set by decision each year: write "expected" |
-| **Recipes** | Wikibooks Cookbook, MedlinePlus, in the index | use | part 2 | English; few Arabic ones |
+| **Recipes** | Wikibooks Cookbook, in the index | use | part 2 | English; few Arabic ones |
 | | TheMealDB | key, off until read | `GET https://www.themealdb.com/api/json/v1/{key}/search.php?s=…` | the key `1` is for trying out; a published app pays once, $10 (summary) |
 | **Products** | Open Food Facts | switch after decision 1, and after filling in its form | by code: `GET https://world.openfoodfacts.org/api/v3/product/{barcode}.json?fields=product_name,brands,nutriscore_grade`; by words 10 a minute, not while typing | packed food only. Limits count per person for an app. ODbL, pictures CC BY-SA: "Data from Open Food Facts" with a link. [Rules](https://openfoodfacts.github.io/openfoodfacts-server/api/), **read**; its terms page world.openfoodfacts.org/terms-of-use is not |
 | | Open Prices | off until read: prices.openfoodfacts.org/api/docs | | prices people photographed, mostly in France (memory); ODbL |
@@ -239,8 +239,8 @@ own licence, author line and link in the file, and OpenStreetMap's places are th
 | **tldr pages** | CC BY 4.0, **read** | git `tldr-pages/tldr`: 7,793 commands in English, 446 in Arabic | daily | all |
 | **OpenStreetMap, Kuwait** | ODbL: "© OpenStreetMap contributors", places table shared alike | `https://download.geofabrik.de/asia/gcc-states-latest.osm.pbf`, about 250 MB for all Gulf states, without personal data ([page](https://download.geofabrik.de/asia/gcc-states.html), summary); none for Kuwait alone | daily | everything with a name and a kind: shops, clinics, mosques, schools, offices, streets, areas; phone, hours, website, both languages |
 | **Overture Maps, places** | each record by its source: CDLA Permissive 2.0, Apache 2.0 (Foursquare, with its notice) or CC0, **read**: [licences](https://docs.overturemaps.org/attribution/). Its buildings and streets are ODbL | Parquet in a cloud store, release 2026-12-16, 99 million places (summary) | monthly | compare with OpenStreetMap for shops and phones in Kuwait, then fill the gaps |
-| **GeoNames**, towns of the world | CC BY 4.0 (memory: read geonames.org/about.html first) | `cities15000.zip`, about 3 MB; Arabic names from `alternateNamesV2.zip` | daily | towns for weather and "near" |
-| **MedlinePlus** health topics | the summaries are US government work, public domain; encyclopedia and drug pages are **not** ([use](https://medlineplus.gov/about/using/usingcontent/), summary) | `https://medlineplus.gov/xml.html`, English and Spanish, no Arabic | daily | all topics, and the recipes |
+| **GeoNames**, towns of the world | **off until read**: geonames.org/about.html. CC BY 4.0 (memory). Until then towns come from Wikidata | `cities15000.zip`, about 3 MB; Arabic names from `alternateNamesV2.zip` | daily | towns for weather and "near" |
+| **MedlinePlus** health topics | **off until read**: the summaries are US government work, public domain; encyclopedia and drug pages are **not** ([use](https://medlineplus.gov/about/using/usingcontent/), summary) | `https://medlineplus.gov/xml.html`, English and Spanish, no Arabic | daily | all topics, and the recipes |
 | **openfootball** | public domain, **read** | git | by hand | world cups |
 | **crates.io** | its data is offered for use, **read**; each description belongs to its author | `https://static.crates.io/db-dump.tar.gz` | daily | later: the 20,000 most used |
 | **Kuwait's government sites** | the portal: no copying, and even links only with written approval ([terms, in Arabic](https://e.gov.kw/sites/kgoarabic/Pages/InfoPages/TermsOfUse.aspx), summary) | | | **no texts**. Name, address and description come from Wikidata, OpenStreetMap and the list of visited sites. For more the owner would have to ask the agency |
@@ -380,14 +380,15 @@ By how much depends on it:
 | Host | Page | What it decides |
 |---|---|---|
 | api-dashboard.search.brave.com | `/documentation/resources/terms-of-service`, and the list of countries | whether VANTA may use Brave at all, mix and reorder; Kuwait |
-| www.gdeltproject.org | `/about.html` | news, English and Arabic: nothing else is ready |
+| gdeltproject.org | `/about.html` | news, English and Arabic: nothing else is ready |
 | www.mojeek.com | `/about/legal/api-terms.html`, `/services/search/web-search-api/` | the cleaner second provider |
 | www.microsoft.com, learn.microsoft.com | `/en-us/webiq/webiq-legal`; `/en-us/web-iq/` | whether Bing's index can be had after all |
 | frankfurter.dev | front page, questions | rates of the dinar from central banks |
 | stackoverflow.com, api.stackexchange.com | `/legal/api-terms-of-use`; `/docs` | answers to error messages. Their sites refuse programs: a person |
-| download.geofabrik.de, qlever.cs.uni-freiburg.de, medlineplus.gov | the files themselves | only if the index is to be built here instead of in GitHub Actions |
+| medlineplus.gov, www.geonames.org | `/about/using/usingcontent/`; `/about.html` | two collections of the index |
+| download.geofabrik.de, qlever.cs.uni-freiburg.de, dumps.wikimedia.your.org | the files themselves | only if the index is to be built here instead of in GitHub Actions |
 | globalvoices.org | the republishing guidelines | a free news source with Arabic |
 | sepiasearch.org, archive.org | legal notice; `/about/terms` | videos |
 | docs.panoramax.fr, www.mapillary.com | terms | street photos, road signs |
 | about.marginalia-search.com | `/article/api/` | small web. It refuses programs: a person |
-| world.openfoodfacts.org, www.openligadb.de, staan.ai, kagi.com, legal.lemmy.world, www.geonames.org | terms | smaller things |
+| world.openfoodfacts.org, www.openligadb.de, staan.ai, kagi.com, legal.lemmy.world | terms | smaller things |
