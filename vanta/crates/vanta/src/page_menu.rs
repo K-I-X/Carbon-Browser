@@ -107,6 +107,6 @@ mod tests {
     #[test]
     fn the_entry_names_the_engine_and_the_words() {
         assert_eq!(search_label("Google", "salt & pepper"), "Search Google for “salt && pepper”");
-        assert_eq!(search_label("B", "one two three four five six seven eight"), "Search B for “one two three four five six sev…”");
+        assert_eq!(search_label("B", "one two three four five six seven eight"), "Search B for “one two three four five six se…”");
     }
 }

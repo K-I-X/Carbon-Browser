@@ -92,7 +92,7 @@ fn part(wanted: &str, length: u64) -> Option<(u64, u64)> {
         (Err(_), Ok(last)) if from.is_empty() => (length.saturating_sub(last), length),
         _ => return None,
     };
-    (from < to).then_some((from, to.min(from + PART)))
+    (from < to).then(|| (from, to.min(from + PART)))
 }
 
 #[cfg(test)]

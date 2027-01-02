@@ -353,6 +353,24 @@ def test_finding_words(v):
     raise Failed("the search went on in another page")
 
 
+def test_ctrl_f_opens_the_find_bar(v):
+    site.pages["/words"] = f"<title>Words</title>{STYLE}<p>An otter and an OTTER.</p><div style='height:3000px'></div><p id=last>The otters are far below.</p>"
+    go(v, "/words")
+    v.click_page("body")
+    press("ctrl+f")
+    until("the bar has the keyboard", lambda: v.ui("document.activeElement?.ariaLabel") == "Words to find")
+    write("otter")
+    until("it says how many", lambda: "3" in (v.ui("document.querySelector('.f-bar output')?.textContent") or ""))
+    time.sleep(0.4)
+    v.shot("find-bar")
+    press("enter")
+    press("enter")
+    until("the last place is in view", lambda: v.page("last.getBoundingClientRect().y < innerHeight"))
+    press("esc")
+    until("the bar is gone", lambda: not v.ui("!!document.querySelector('.f-bar')"))
+    until("the page has the keyboard again", lambda: v.page("document.hasFocus()"))
+
+
 def menu(v, x, y):
     """Opens the page's menu there and returns its entries as `name: label`."""
     v.ask("menu")

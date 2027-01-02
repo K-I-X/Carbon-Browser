@@ -26,8 +26,6 @@ use windows::core::Interface;
 const WAIT: Duration = Duration::from_millis(250);
 /// The steps of Ctrl+Plus and Ctrl+Minus, the ones people know.
 const ZOOMS: &[f64] = &[0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0];
-/// Left to the engine, which has its own find bar, until VANTA's is there.
-const ENGINE: &[&str] = &["page.find", "page.findNext", "page.findPrevious"];
 
 thread_local! {
     /// The tabs in the order of use while Ctrl is held, and where in it the person is.
@@ -58,9 +56,6 @@ pub fn pressed(window: &Rc<Window>, from: &Target, args: &ICoreWebView2Accelerat
     }
     let Some(shortcut) = Shortcut::from_vk(key as u16, held(VK_CONTROL), held(VK_SHIFT), held(VK_MENU)) else { return Ok(false) };
     let Some((command, page_first)) = app().keymap.borrow().find(&shortcut) else { return Ok(false) };
-    if ENGINE.contains(&command) && matches!(from, Target::Page(_)) {
-        return Ok(false);
-    }
     let run = move |window: Rc<Window>| {
         // The engine is in the middle of handling the key.
         exec::spawn(window.scope, async move {
