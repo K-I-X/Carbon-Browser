@@ -491,7 +491,7 @@ fn listen(page: &Rc<Page>) -> Result<()> {
     }
     let me = here();
     on!(events, core, add_WebResourceRequested, remove_WebResourceRequested, WebResourceRequestedEventHandler, |args| {
-        let (Some(args), Some(engine)) = (args, app().engine()) else { return Ok(()) };
+        let Some(args) = args else { return Ok(()) };
         let page = still(&me)?;
         let url = text(|t| unsafe { args.Request()?.Uri(t) });
         let mut context = COREWEBVIEW2_WEB_RESOURCE_CONTEXT::default();
@@ -503,10 +503,10 @@ fn listen(page: &Rc<Page>) -> Result<()> {
         } else {
             coming.is_some() || page.searches()
         };
+        // A website gets no answer at all, so it can't even tell that there is one.
         if ours {
-            return search::serve(&page, &args, &url, document);
+            search::serve(&page, &args, &url, document)?;
         }
-        interface::respond(&engine.environment, &args, "default-src 'none'", None)?;
     });
     let id = tab.clone();
     on!(events, core, add_DOMContentLoaded, remove_DOMContentLoaded, DOMContentLoadedEventHandler, |_| {

@@ -192,6 +192,7 @@ impl App {
             "windows": window::all().into_iter().map(window).collect::<Vec<_>>(),
             "pages": self.pages.borrow().keys().collect::<Vec<_>>(),
             "engine": self.engine().map(|e| e.processes()),
+            "phases": log::PHASES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone(),
             "firstInterface": self.first_interface.get(), "firstPage": self.first_page.get(),
         })
     }

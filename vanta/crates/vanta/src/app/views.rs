@@ -107,12 +107,15 @@ impl App {
         let page = self.pages.borrow_mut().remove(tab);
         if let Some(page) = page {
             // One that still downloads is kept by its download.
-            if page.downloading() {
+            let downloading = page.downloading();
+            if downloading {
                 _ = page.view.show(false);
-            } else {
+            }
+            // It leaves the screen first: a closed page can't be hidden or drawn any more.
+            self.arrange_around(tab);
+            if !downloading {
                 page.view.close();
             }
-            self.arrange_around(tab);
         }
     }
 

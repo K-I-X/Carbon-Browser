@@ -1,5 +1,5 @@
 """The window itself, tabs, and several windows."""
-import ctypes, json, socket, subprocess, threading, time
+import ctypes, json, os, pathlib, socket, subprocess, threading, time
 
 from PIL import ImageGrab
 
@@ -71,7 +71,8 @@ def test_the_title_bar_is_windows_own(v):
     width = v.window()["size"][0]
     check(part(width / 2, 1), "top")
     check(part(1, 1), "corner")
-    check(part(*v.box('[aria-label="Maximize"]')), "maximize")
+    # The list of addresses may still be on its way out, and while it is there the whole window is the interface's.
+    until("the maximize button is Windows' own", lambda: part(*v.box('[aria-label="Maximize"]')) == "maximize")
     check(part(*v.box('[aria-label="New tab"]')), "inside")
     free = next((x for x in range(200, int(width) - 150, 10) if part(x, 14) == "title"), None)
     if not free:
@@ -184,7 +185,8 @@ def test_the_interface_has_its_own_size(v):
 
 
 def test_the_window_has_the_themes_colour_from_the_start(v):
-    until("it is ready", lambda: v.window()["ready"])
+    until("the interface has said what colour it has", v.drawn)
+    time.sleep(1)
     v.call("window", cmd="dress", dark=False, page="#2060a0")
     time.sleep(1)
     left, top, right, bottom = v.outside()
@@ -202,7 +204,7 @@ def test_the_window_has_the_themes_colour_from_the_start(v):
 
 
 def test_what_is_behind_the_interface(v):
-    until("it is ready", lambda: v.window()["state"]["backdrop"])
+    until("there is something behind it", lambda: v.drawn() and v.window()["state"]["backdrop"])
     v.call("settings", cmd="set", key="appearance.material", value="none")
     until("nothing", lambda: not v.window()["state"]["backdrop"])
     v.call("settings", cmd="set", key="appearance.material", value="acrylic")
@@ -229,16 +231,34 @@ def test_the_interface_may_paste(v):
 
 
 def test_the_interface_never_asks_the_network(exe):
+    """Needs an administrator: for a moment it says in Windows' own list of names who `vanta.ui` is."""
     asked = []
-    trap = socket.create_server(("127.0.0.1", 0))
+    # Somebody could own that name on the internet. Here it is this trap, for every program on this computer.
+    hosts = pathlib.Path(os.environ["SystemRoot"], "System32/drivers/etc/hosts")
+    before = hosts.read_text()
+    trap = socket.create_server(("127.0.0.1", 443))
 
     def wait():
         while True:
-            asked.append(trap.accept()[0].close())
+            try:
+                asked.append(trap.accept()[0].close())
+            except OSError:
+                return
 
     threading.Thread(target=wait, daemon=True).start()
-    # Somebody could own that name on the internet. Here it is this trap.
-    with Vanta(exe, name="test_the_interface_never_asks_the_network", engine=f"--host-resolver-rules=\"MAP vanta.ui 127.0.0.1:{trap.getsockname()[1]}\"") as v:
+    hosts.write_text(before + "\n127.0.0.1 vanta.ui\n")
+    try:
+        socket.create_connection(("vanta.ui", 443)).close()
+        until("the trap works", lambda: asked)
+        asked.clear()
+        never_asks(exe, asked)
+    finally:
+        hosts.write_text(before)
+        trap.close()
+
+
+def never_asks(exe, asked):
+    with Vanta(exe, name="test_the_interface_never_asks_the_network") as v:
         until("it is ready", lambda: v.window()["ready"])
         paths = ["/nothing", "/favicon/none", "/thumb/none", "/wallpaper/none", "/index.html/x", "/..%2f..%2fvanta.db", "/?x=/../nothing/../../y"]
         answers = v.ui(f"Promise.all({json.dumps(paths)}.map(p => fetch(p).then(r => [r.status, (r.headers.get('content-security-policy') ?? '').slice(0, 18)], e => String(e))))")
@@ -249,7 +269,8 @@ def test_the_interface_never_asks_the_network(exe):
         # And nothing else on the internet either.
         refused = v.ui(f"fetch('{site.url}/two', {{ mode: 'no-cors' }}).then(() => 'read', () => 'refused')")
         check([refused, asked], ["refused", []])
-        # The trap does work: a website that asks for the name ends up in it.
+        # A website can't see whether somebody answers to that name either.
         go(v, "/two")
-        v.page("fetch('https://vanta.ui/', { mode: 'no-cors' }).catch(() => 1)")
-        until("a website falls into the trap", lambda: asked)
+        check(v.page("fetch('https://vanta.ui/', { mode: 'no-cors' }).then(() => 'read', () => 'refused')"), "refused")
+        time.sleep(1)
+        check(asked, [])

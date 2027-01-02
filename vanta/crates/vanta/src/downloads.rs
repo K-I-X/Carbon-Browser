@@ -287,7 +287,7 @@ pub fn starting(page: Rc<Page>, args: ICoreWebView2DownloadStartingEventArgs) ->
     exec::spawn(PROGRAM, async move {
         let window = window::all().into_iter().find(|w| w.focused());
         let name = Path::new(path.file_name().unwrap_or_default());
-        let done = match pick(window.as_deref(), Pick::Save(name), path.parent()) {
+        let done = match pick(window.as_deref(), Pick::Save(name.into()), path.parent()).await {
             Ok(Some(path)) => unsafe { args.SetResultFilePath(wide(&path).ptr()) }.map_err(Into::into).and_then(|()| one.begin(&path)),
             Ok(None) => {
                 app().downloads.drop_one(&one);

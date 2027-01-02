@@ -259,8 +259,10 @@ impl App {
     }
 
     pub(super) async fn start_engine(&'static self) {
+        log::phase("asks for the engine");
         match Engine::start(&self.folder.join("Engine")).await {
             Ok(engine) => {
+                log::phase("has the engine");
                 *self.engine.borrow_mut() = Some(engine);
                 for window in window::all() {
                     self.open_interface(&window);
@@ -325,11 +327,19 @@ impl App {
             }
         });
         let Some(window) = window else { return };
+        // Nobody has seen this window yet, and the empty tab it ended with the last time would only be in the way.
+        let unseen = !asked.open.is_empty() && window.interface.borrow().is_none();
+        let empty = self.active_tab(&window.id).filter(|t| unseen && self.book.borrow().tab(t).is_some_and(|t| t.url == "vanta://newtab"));
         for text in asked.open {
             let url = Some(start::file_address(&text).unwrap_or(text));
             if let Err(error) = self.tabs(&window.id, &TabsCmd::Open { url, background: false, place: None }) {
                 log::error("opening what was asked for", &error);
             }
+        }
+        if let Some(tab) = empty
+            && let Err(error) = self.tabs(&window.id, &TabsCmd::Close { tabs: vec![tab] })
+        {
+            log::error("closing an empty tab", &error);
         }
         if self.active_tab(&window.id).is_none() {
             self.new_tab(&window.id);

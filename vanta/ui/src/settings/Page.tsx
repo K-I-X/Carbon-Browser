@@ -48,7 +48,8 @@ export function SettingsPage({ tab, rest }: { tab: Tab; rest: string[] }) {
   const lit = rest[1] ? `${rest[0]}.${rest[1]}` : undefined;
   // A link to a setting wins over what was being looked for.
   useEffect(() => type(""), [tab.url]);
-  useEffect(() => void box.current?.querySelector(".o-main")?.scrollTo({ top: 0 }), [now?.id, !text]);
+  // To the top, unless a row that was asked for has just brought itself into view.
+  useEffect(() => void ((lit && !text) || box.current?.querySelector(".o-main")?.scrollTo({ top: 0 })), [now?.id, !text]);
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (!box.current?.checkVisibility() || (e.target as Element).closest?.("input, [role=dialog]")) return;

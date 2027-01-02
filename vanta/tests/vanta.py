@@ -111,7 +111,7 @@ class Vanta:
     def __init__(self, exe, *args, folder=None, keep=False, name="failed", engine=""):
         self.exe, self.args, self.name = exe, args, name
         self.env = {**os.environ, "VANTA_QA_ENGINE": engine}
-        self.log = ""
+        self.log = self.last = ""
         self.keep = keep or folder is not None
         self.folder = pathlib.Path(folder or tempfile.mkdtemp(prefix="vanta-test-"))
         self.pipe = self.process = None
@@ -126,6 +126,11 @@ class Vanta:
     def __exit__(self, kind, *_):
         if kind:
             self.shot("BAD-" + self.name)
+            try:
+                state = self.state()
+                self.last = f"phases: {state['phases']}\n" + "\n".join(f"{w['focus']} {w['layout']}" for w in state["windows"])
+            except (Failed, OSError):
+                self.last = f"VANTA doesn't answer; it ended with {self.process.poll()}"
         self.stop()
         self.log = self.errors()
         if not self.keep:
@@ -264,8 +269,8 @@ class Vanta:
         pane = until("the page is on screen", lambda: self.pane(tab, at))
         return pane["x"] + pane["w"] / 2, pane["y"] + pane["h"] * 0.7
 
-    def pull(self, start, end, steps=15):
-        """The mouse, pressed, from one point of the screen to another."""
+    def pull(self, start, end, steps=15, arrived=None):
+        """The mouse, pressed, from one point of the screen to another. `arrived` is called before letting go."""
         user.SetCursorPos(*start)
         mouse(1)
         time.sleep(0.1)
@@ -274,6 +279,8 @@ class Vanta:
             user.SetCursorPos(*(round(a + (b - a) * step / steps) for a, b in zip(start, end)))
             mouse(1)
             time.sleep(0.02)
+        if arrived:
+            arrived()
         mouse(4)
         time.sleep(0.05)
 
@@ -302,13 +309,17 @@ class Vanta:
             mouse(up, data)
             time.sleep(0.03)
 
-    def drag(self, start, end, at=0, steps=12):
-        self.pull(self.screen(*start, at), self.screen(*end, at), steps)
+    def drag(self, start, end, at=0, steps=12, arrived=None):
+        self.pull(self.screen(*start, at), self.screen(*end, at), steps, arrived)
 
     def wheel(self, x, y, turns, at=0, sideways=False):
         self.move(x, y, at)
         mouse(0x1000 if sideways else 0x800, turns * 120)
         time.sleep(0.05)
+
+    def drawn(self, at=0):
+        """The interface is there, not only its page."""
+        return self.window(at)["ready"] and self.ui("!!document.querySelector('[aria-label=\"New tab\"]')", self.window(at)["id"])
 
     def box(self, selector, at=0):
         """The middle of something in the interface."""

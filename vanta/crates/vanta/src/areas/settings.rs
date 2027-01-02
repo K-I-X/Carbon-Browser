@@ -18,7 +18,7 @@ pub async fn run(window: &Rc<Window>, cmd: SettingsCmd) -> Result<Value> {
         SettingsCmd::Reset { keys } => app().settings.borrow_mut().reset(keys),
         SettingsCmd::PickFolder { key } => {
             // The only setting of this kind is where downloads go.
-            let Some(folder) = pick(Some(window), Pick::Folder, downloads::folder().ok().as_deref())? else { return Ok(Value::Null) };
+            let Some(folder) = pick(Some(window), Pick::Folder, downloads::folder().ok().as_deref()).await? else { return Ok(Value::Null) };
             reply = json!(folder);
             app().settings.borrow_mut().set(key, &reply)
         }

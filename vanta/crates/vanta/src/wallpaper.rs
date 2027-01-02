@@ -27,7 +27,7 @@ fn folder() -> PathBuf {
 /// Asks for a file, keeps a copy and puts it up. `null` when the person changes their mind.
 pub async fn choose(window: &Window, video: bool) -> Result<Value> {
     let kinds = if video { ("Videos", VIDEOS) } else { ("Pictures", PICTURES) };
-    let Some(from) = pick(Some(window), Pick::Open(Some(kinds)), None)? else { return Ok(Value::Null) };
+    let Some(from) = pick(Some(window), Pick::Open(Some(kinds)), None).await? else { return Ok(Value::Null) };
     let ending = from.extension().unwrap_or_default().to_string_lossy().to_lowercase();
     // A name can be typed into that window too.
     let fits = kinds.1.split(';').any(|k| k[2..] == ending);

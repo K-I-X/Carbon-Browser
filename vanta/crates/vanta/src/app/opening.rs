@@ -230,6 +230,7 @@ impl App {
     pub fn first_interface(&self) {
         if self.first_interface.get().is_none() {
             self.first_interface.set(start::age());
+            log::phase("the interface is drawn");
         }
     }
 

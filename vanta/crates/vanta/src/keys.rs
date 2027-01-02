@@ -154,7 +154,7 @@ pub async fn act(window: &Rc<Window>, command: &str) -> Result<bool> {
             }
         }
         ("page.openFile", _) => {
-            if let Some(path) = pick(Some(window), Pick::Open(None), None)? {
+            if let Some(path) = pick(Some(window), Pick::Open(None), None).await? {
                 let url = start::file_address(&path.to_string_lossy()).context("That file is gone")?;
                 tabs(TabsCmd::Open { url: Some(url), background: false, place: None })?;
             }

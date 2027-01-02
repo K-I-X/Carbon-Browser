@@ -82,7 +82,9 @@ pub fn respond_with(
 pub async fn open(window: &Rc<Window>) -> Result<()> {
     let engine = app().engine().context("The browser engine isn't running")?;
     let profile = Profile { name: "Shell".into(), private: false };
+    log::phase("asks for the interface's view");
     let view = Rc::new(View::new(&engine, window.handle, &profile, true).await?);
+    log::phase("has the interface's view");
     unsafe {
         let settings: ICoreWebView2Settings8 = view.core.Settings()?.cast()?;
         settings.SetAreDefaultContextMenusEnabled(false)?;

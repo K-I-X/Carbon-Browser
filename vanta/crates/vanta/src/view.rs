@@ -33,7 +33,8 @@ impl Engine {
             vanta.set_has_authority_component(true);
             options.set_scheme_registrations(vec![Some(vanta.into())]);
             // Video as an overlay could freeze in full screen on NVIDIA cards while its sound played on.
-            let mut arguments = "--disable-direct-composition-video-overlays".to_owned();
+            // The engine opens connections to an address before it asks who answers it. The interface's own name leads nowhere.
+            let mut arguments = "--disable-direct-composition-video-overlays --host-resolver-rules=\"MAP vanta.ui ~NOTFOUND\"".to_owned();
             if cfg!(feature = "qa") {
                 // A computer that runs tests has no speakers, and without an output Chromium plays nothing at all.
                 arguments += " --disable-audio-output ";
@@ -253,6 +254,10 @@ impl View {
 
 impl View {
     /// Ends the page, whoever still holds the view.
+    pub fn is_closed(&self) -> bool {
+        self.closed.get()
+    }
+
     pub fn close(&self) {
         if !self.closed.replace(true) {
             // Closing a view inside one of its own events would pull it out from under the engine.

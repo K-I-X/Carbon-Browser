@@ -481,6 +481,9 @@ impl Window {
     /// and starting it costs more than waiting.
     fn hide_soon(&self, page: Rc<Page>, picture: bool) {
         exec::spawn(exec::PROGRAM, async move {
+            if page.view.is_closed() {
+                return;
+            }
             if picture {
                 app().keep_picture(&page).await;
             } else {
@@ -488,7 +491,7 @@ impl Window {
             }
             // It may be on screen again by now, perhaps in another window.
             let used = |list: &RefCell<Vec<Rc<Page>>>| list.borrow().iter().any(|p| Rc::ptr_eq(p, &page));
-            if all().iter().any(|w| used(&w.showing) || used(&w.small)) {
+            if page.view.is_closed() || all().iter().any(|w| used(&w.showing) || used(&w.small)) {
                 return;
             }
             if let Err(error) = page.view.show(false) {

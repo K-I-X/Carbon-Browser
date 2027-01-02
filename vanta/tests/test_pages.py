@@ -200,7 +200,7 @@ def test_a_page_may_use_a_shortcut_first(v):
 
 def test_dragging(v):
     go(v, "/drag")
-    v.drag(v.in_page("#thing"), v.in_page("#target"), steps=25)
+    v.drag(v.in_page("#thing"), v.in_page("#target"), steps=25, arrived=lambda: until("it is over the other", lambda: v.page("!!window.over")))
     until("it is dropped", lambda: v.page("target.textContent") == "carried")
 
 
@@ -356,7 +356,7 @@ def test_finding_words(v):
 def test_ctrl_f_opens_the_find_bar(v):
     site.pages["/words"] = f"<title>Words</title>{STYLE}<p>An otter and an OTTER.</p><div style='height:3000px'></div><p id=last>The otters are far below.</p>"
     go(v, "/words")
-    v.click_page("body")
+    v.click_page("p")
     press("ctrl+f")
     until("the bar has the keyboard", lambda: v.ui("document.activeElement?.ariaLabel") == "Words to find")
     write("otter")
@@ -371,22 +371,15 @@ def test_ctrl_f_opens_the_find_bar(v):
     until("the page has the keyboard again", lambda: v.page("document.hasFocus()"))
 
 
-def menu(v, x, y):
-    """Opens the page's menu there and returns its entries as `name: label`."""
-    v.ask("menu")
-    v.click(x, y, button="right")
-    entries = until("the page's menu", lambda: v.ask("menu"))
-    time.sleep(0.5)
-    return entries
-
-
-def pick(entries, label):
-    """Goes down to an entry, as the keyboard does, past the lines between groups."""
-    named = [e.partition(": ")[2] for e in entries]
-    for _ in [e for e in named[:named.index(label) + 1] if e]:
-        press("down")
-        time.sleep(0.05)
-    press("enter")
+def pick(v, selector, label):
+    """Opens the page's menu there and clicks a line of it."""
+    v.click_page(selector, button="right")
+    until("the page's menu", lambda: v.ui("!!document.querySelector('[role=menu]')"))
+    time.sleep(0.4)
+    print("      the menu:", v.ui("[...document.querySelectorAll('[role=menu] [data-line]')].map(e => e.dataset.line)"), flush=True)
+    v.shot("menu-of-a-page")
+    v.click_ui(f'[role=menu] [data-line="{label}"]')
+    until("the menu closes", lambda: not v.ui("!!document.querySelector('[role=menu]')"))
 
 
 def test_the_menu_of_a_page(v):
@@ -395,21 +388,16 @@ def test_the_menu_of_a_page(v):
     v.call("settings", cmd="set", key="search.engine", value="own")
     first = go(v, "/")
     v.page("getSelection().selectAllChildren(words)")
-    entries = menu(v, *v.in_page("#words"))
-    print("      the menu of selected words:", entries, flush=True)
-    v.shot("menu")
-    pick(entries, "Search Own && new for “Some words to select here”")
+    pick(v, "#words", "Search for “Some words to select here”")
     until("the results in a tab", lambda: v.tab()["title"] == "Results")
     check(v.tab()["url"], site.url + "/find?q=Some%20words%20to%20select%20here")
     v.call("tabs", cmd="close", tabs=[v.active()])
     until("back", lambda: v.active() == first and v.pane())
 
     v.page("getSelection().removeAllRanges()")
-    entries = menu(v, *v.in_page("#next"))
-    print("      the menu of a link:", entries, flush=True)
-    check([e for e in entries if "openLinkInNewWindow" in e or "Search" in e], [])
-    pick(entries, "Open link in new tab")
+    pick(v, "#next", "Open link in a new tab")
     until("the link in another tab", lambda: any(t["title"] == "Second page" for t in v.tabs()))
     check([len(v.tabs()), v.active()], [2, first])
-    pick(menu(v, *v.in_page("#next")), "Open link in Ghost window")
-    until("the link in a Ghost window", lambda: len(v.state()["windows"]) == 2 and v.window(1)["ghost"] and v.tab(at=1)["title"] == "Second page")
+    until("the keyboard is the page's again", lambda: v.page("document.hasFocus()"))
+    pick(v, "#next", "Open link in a Ghost window")
+    until("the link in a Ghost window", lambda: len(v.state()["windows"]) == 2 and v.window(1)["state"]["ghost"] and v.tab(at=1)["title"] == "Second page")

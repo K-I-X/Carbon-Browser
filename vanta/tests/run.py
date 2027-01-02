@@ -37,6 +37,7 @@ for file in sorted(pathlib.Path(__file__).parent.glob("test_*.py")):
             if v:
                 # Without the lines of a panic's stack that are Windows' own.
                 lines = [l for l in v.log.splitlines() if not re.match(r"\s+(\d+: (?!vanta|VANTA)|at )", l)]
-                print("      errors.log: " + "\n      ".join(lines[-25:]), flush=True)
+                print("      errors.log: " + "\n      ".join(lines[-40:]), flush=True)
+                print("      " + v.last.replace("\n", "\n      "), flush=True)
 print(f"\n{len(failed)} failed{': ' + ', '.join(failed) if failed else ''}")
 sys.exit(bool(failed))
