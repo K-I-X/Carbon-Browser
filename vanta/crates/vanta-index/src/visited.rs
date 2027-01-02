@@ -69,6 +69,7 @@ pub fn collect(recipe: &Recipe, visited: &Visited, old: Vec<Document>, work: &Wo
     });
     let next = AtomicUsize::new(0);
     let found = Mutex::new(vec![]);
+    println!("  {} sites on the lists, {} are due", ranks.len(), due.len());
     std::thread::scope(|scope| {
         for _ in 0..AT_ONCE {
             scope.spawn(|| {
@@ -342,6 +343,10 @@ impl Front {
         let said = self.language.split(['-', '_']).next().unwrap_or_default().to_lowercase();
         // Many Arabic pages still say `en`, because their template did.
         let language = if all.chars().any(char::is_alphabetic) && arabic(&all) && !matches!(said.as_str(), "fa" | "ur" | "ckb" | "ps") { "ar".into() } else { said };
+        // `Home` and `الرئيسية` are every front page's title and say nothing.
+        let bare = self.title.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+        let nothing = matches!(bare.as_str(), "" | "home" | "homepage" | "home page" | "welcome" | "index" | "main" | "main page" | "الرئيسية" | "الصفحة الرئيسية" | "الرئيسيه" | "default");
+        let title = if !nothing { self.title.clone() } else if !self.site.is_empty() { self.site.clone() } else { host.clone() };
         let mut names: Vec<String> = [self.site.clone()].into_iter().filter(|s| !s.is_empty() && s.chars().count() < 60).collect();
         // `kfh` of `kfh.com`: a site is often called by its address.
         if let Some(label) = label(&host).filter(|l| words::key(l) != words::key(&self.site)) {
@@ -349,7 +354,7 @@ impl Front {
         }
         Document {
             url: url.into(),
-            title: if self.title.is_empty() { self.site.clone() } else { self.title.clone() },
+            title,
             text: sentence(&self.about, recipe.letters).to_string(),
             names,
             language: (language.len() == 2 || language.len() == 3).then_some(language).filter(|l| l != "ar" || arabic(&all)),
@@ -419,8 +424,25 @@ mod tests {
         assert_eq!((page.names, page.language.as_deref(), page.region), (vec!["KFH".to_string()], Some("en"), None));
         let arabic = Front { title: "وزارة الداخلية".into(), language: "en".into(), ..Default::default() }.document(&recipe, "https://www.moi.gov.kw/", 1.0);
         assert_eq!((arabic.names, arabic.language.as_deref(), arabic.region.as_deref()), (vec!["moi".to_string()], Some("ar"), Some("KW")));
+        let home = Front { title: "Home".into(), ..Default::default() }.document(&recipe, "https://www.kfh.com/", 1.0);
+        assert_eq!(home.title, "kfh.com");
         assert!(Front::read("<meta name='robots' content='NOINDEX, follow'>").hidden && !Front::read("<meta name=robots content=index>").hidden);
         assert!(Front::read("<meta name=rating content='RTA-5042-1996-1400-1577-RTA'>").adult);
+    }
+
+    /// Really asks: `cargo test -p vanta-index -- --ignored`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn the_newest_list_comes_and_is_unpacked() {
+        let folder = std::env::temp_dir().join(format!("vanta-list-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let now = jiff::Timestamp::now().as_millisecond() as f64;
+        let work = Work { folder: folder.clone(), now, until: std::time::Instant::now() };
+        let (list, month) = newest("https://raw.githubusercontent.com/zakird/crux-top-lists/main/data/country/kw/{month}.csv.gz", &work).unwrap();
+        assert!(month.len() == 6 && origins(&list).count() > 20_000, "{month}");
+        let since = fetch::renew("https://raw.githubusercontent.com/zakird/crux-top-lists/main/README.md", &folder.join("x"), "", fetch::USUAL).unwrap();
+        assert!(since.is_some() && folder.join("x").exists());
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

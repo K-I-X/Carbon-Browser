@@ -1,9 +1,9 @@
 //! Builds the index in steps. Each collection keeps what it found in a file of its own (`parts/<id>.jsonl`), so a run that was
 //! cut off, or a source that doesn't answer, costs only that one step. Then the last index is brought up to date from the parts.
 use crate::{
-    git, keep,
+    commons, git, keep,
     list::{self, Collected, From, Last, Recipe, State, Work},
-    visited, wiki,
+    osm, visited, wiki, wikidata,
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -85,6 +85,15 @@ fn collect(recipe: &Recipe, mark: &str, part: &Path, work: &Work) -> Result<Opti
         From::Git(git) => git::collect(recipe, git, mark, work),
         From::Visited(visited) => visited::collect(recipe, visited, load(part)?, work).map(Some),
         From::Wiki(wiki) => wiki::collect(recipe, wiki, load(part)?, work).map(Some),
+        From::Osm(osm) => osm::collect(recipe, osm, mark, work),
+        From::Wikidata(wikidata) => wikidata::collect(recipe, wikidata, work).map(Some),
+        From::Commons(commons) => {
+            let mut articles = vec![];
+            for id in &commons.of {
+                articles.extend(load(&part.with_file_name(format!("{id}.jsonl")))?);
+            }
+            commons::collect(recipe, commons, load(part)?, &articles, work).map(Some)
+        }
     }
 }
 
@@ -171,6 +180,13 @@ fn write(recipes: &[Recipe], state: &State, parts: &Path, out: &Path, now: Milli
         *refused.entry((document.collection, why)).or_default() += 1;
         Ok(())
     };
+    // An article only has the name of its picture's file. Author and licence come from the collection of pictures.
+    let mut pictures = HashMap::new();
+    for recipe in recipes.iter().filter(|r| matches!(&r.from, From::Commons(c) if !c.of.is_empty())) {
+        for document in load(&parts.join(format!("{}.jsonl", recipe.id)))? {
+            pictures.extend(Some((wiki::title_of(&document.url).unwrap_or_default(), document.picture)).filter(|p| p.1.is_some()));
+        }
+    }
     let mut here: std::collections::HashSet<String> = std::collections::HashSet::new();
     for recipe in recipes {
         let documents = load(&parts.join(format!("{}.jsonl", recipe.id)))?;
@@ -178,7 +194,10 @@ fn write(recipes: &[Recipe], state: &State, parts: &Path, out: &Path, now: Milli
             continue;
         }
         index.collection(&about(recipe)).map_err(|e| e.0)?;
-        for document in documents {
+        for mut document in documents {
+            if matches!(recipe.from, From::Wiki(_)) {
+                document.picture = document.picture.and_then(|p| pictures.get(&format!("File:{}", p.full.replace('_', " "))).cloned().flatten());
+            }
             here.insert(page_key(&document.url));
             if !document.official {
                 add(&mut index, document)?;

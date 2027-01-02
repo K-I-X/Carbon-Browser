@@ -1,13 +1,16 @@
 //! Builds and checks VANTA's index, and can serve it. How it works: `docs/SEARCH.md`.
 mod build;
+mod commons;
 mod fetch;
 mod git;
 mod keep;
 mod list;
 mod marks;
+mod osm;
 mod serve;
 mod visited;
 mod wiki;
+mod wikidata;
 
 use std::{path::PathBuf, process::ExitCode, sync::atomic::AtomicBool, time::Instant};
 use vanta_core::api::{

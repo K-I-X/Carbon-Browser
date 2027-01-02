@@ -1,5 +1,5 @@
 //! The list of collections, `collections.json`, and what is known of each one from the last time.
-use crate::{git, visited, wiki};
+use crate::{commons, git, osm, visited, wiki, wikidata};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf, time::Instant};
 use vanta_core::api::Millis;
@@ -28,6 +28,9 @@ pub enum From {
     Git(git::Git),
     Visited(visited::Visited),
     Wiki(wiki::Wiki),
+    Commons(commons::Commons),
+    Osm(osm::Osm),
+    Wikidata(wikidata::Wikidata),
 }
 
 impl From {
@@ -35,8 +38,10 @@ impl From {
     pub fn code(&self) -> &'static str {
         match self {
             From::Git(_) => git::CODE,
+            From::Osm(_) => osm::CODE,
+            From::Wikidata(_) => wikidata::CODE,
             // A month's work is not thrown away for a changed line; `--again` does that.
-            From::Visited(_) | From::Wiki(_) => "",
+            From::Visited(_) | From::Wiki(_) | From::Commons(_) => "",
         }
     }
 }

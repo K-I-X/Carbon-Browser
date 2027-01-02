@@ -30,9 +30,9 @@ pub struct Wiki {
     /// The language whose title is kept as another name.
     #[serde(default)]
     other: String,
-    /// Searches whose articles all belong in, whether they are read or not.
+    /// Countries, and the search that finds all articles about them: those belong in whether they are read or not.
     #[serde(default)]
-    also: Vec<String>,
+    also: Vec<(String, String)>,
     /// Part of a run this may take.
     minutes: u64,
 }
@@ -58,8 +58,10 @@ pub fn collect(recipe: &Recipe, wiki: &Wiki, old: Vec<Document>, work: &Work) ->
         wanted.push((title.clone(), standing(n, wiki.most)));
     }
     let place: HashMap<&String, usize> = read.iter().enumerate().map(|(n, t)| (t, n)).collect();
-    for search in &wiki.also {
+    let mut about: HashMap<String, &String> = HashMap::new();
+    for (country, search) in &wiki.also {
         for title in titles_of(wiki, search)? {
+            about.insert(title.clone(), country);
             if had.insert(title.clone()) {
                 let n = place.get(&title).copied().unwrap_or(read.len());
                 wanted.push((title, standing(n, wiki.most).min(0.45)));
@@ -110,6 +112,7 @@ pub fn collect(recipe: &Recipe, wiki: &Wiki, old: Vec<Document>, work: &Work) ->
         .into_iter()
         .filter_map(|(title, mut page)| {
             page.standing = *wanted.get(&title)?;
+            page.region = about.get(&title).map(|c| (*c).clone());
             Some(page)
         })
         .collect();

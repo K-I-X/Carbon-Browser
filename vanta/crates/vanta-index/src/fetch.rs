@@ -1,5 +1,8 @@
 //! Fetching. curl does the sending: it keeps to `Retry-After`, to limits of size and time, and to https on every redirect.
-use std::process::{Command, Stdio};
+use std::{
+    path::Path,
+    process::{Command, Stdio},
+};
 
 /// Everybody gets this one, which tells nothing about who builds the index.
 const AGENT: &str = "open-index-builder/1.0 (automated; follows robots.txt)";
@@ -54,7 +57,8 @@ fn command(url: &str, limits: Limits, more: &[&str]) -> Command {
     if limits.tries > 0 {
         curl.args(["--retry", &limits.tries.to_string(), "--retry-max-time", &limits.seconds.to_string()]);
     }
-    curl.args(more).arg("--").arg(url).stdin(Stdio::null());
+    // Named, so that options can still follow.
+    curl.args(more).args(["--url", url]).stdin(Stdio::null());
     curl
 }
 
@@ -91,6 +95,21 @@ pub fn content(url: &str, limits: Limits, more: &[&str]) -> Result<Vec<u8>, Stri
         Got { status: 200, body, .. } => Ok(body),
         Got { status, .. } => Err(format!("{url}: answers {status}")),
     }
+}
+
+/// Fetches a large file unless it is still the one of `since`. When the one fetched was changed, as its server says it.
+pub fn renew(url: &str, into: &Path, since: &str, limits: Limits) -> Result<Option<String>, String> {
+    let mut curl = command(url, limits, &["--fail", "--write-out", "%{http_code} %header{last-modified}"]);
+    if !since.is_empty() {
+        curl.args(["--time-cond", since]);
+    }
+    let out = curl.arg("--output").arg(into).output().map_err(|e| format!("curl doesn't run: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("{url}: {}", String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    let said = String::from_utf8_lossy(&out.stdout);
+    let (status, changed) = said.trim().split_once(' ').unwrap_or((said.trim(), ""));
+    Ok((status == "200").then(|| changed.to_string()))
 }
 
 /// A program of this computer, for what it already does well. Its output, or what it complained about.
