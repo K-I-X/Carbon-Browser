@@ -160,7 +160,7 @@ export function Reader() {
       <article class="r-words scroll" tabIndex={0} lang={article.language ?? undefined} dir={article.rightToLeft ? "rtl" : "auto"} style={{ "--r": `${size.value}px` }}>
         <div>
           <h1 dir="auto">{article.title}</h1>
-          <p class="second">{[article.by, `${minutes} min`].filter(Boolean).join(" · ")}</p>
+          <p class="second">{article.by && <><bdi>{article.by}</bdi> · </>}<bdi>{minutes} min</bdi></p>
           {article.blocks.map(({ kind, text }, i) => {
             const Tag = TAG[kind] ?? "p";
             return <Tag key={i} dir="auto" data-at={i} data-kind={kind} data-now={now?.at === i || undefined}>{text}</Tag>;

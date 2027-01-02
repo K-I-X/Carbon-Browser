@@ -226,6 +226,7 @@ const goTo = async (page, url) => {
   await until("it speaks", () => page.evaluate(() => said.length === 1));
   assert.equal(await page.evaluate(() => said[0].voice.name), "Naayf");
   assert.deepEqual(await page.locator(".r-words").evaluate((e) => [getComputedStyle(e).direction, e.lang, e.querySelector("h1").textContent]), ["rtl", "ar", "ثعالب الماء"]);
+  assert.ok(await page.locator(".r-words .second bdi").last().evaluate((e) => { const at = (n) => { const r = new Range(); r.selectNodeContents(n); return r.getBoundingClientRect().x; }; return at(e.firstChild) < at(e.lastChild); }), "English words keep their order: 1 min, not min 1");
   await page.keyboard.press("Escape");
   await fill("<h1>Sign in</h1><input>");
   await page.keyboard.press("F9");
