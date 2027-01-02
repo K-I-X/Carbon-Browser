@@ -6,7 +6,7 @@ import { Swatch } from "../dial/Ring";
 import { THEMES } from "../look/themes";
 import { kept, trial } from "../state/store";
 import { Live, WALLPAPERS } from "../wallpaper";
-import { attempt, defOf, keep, same, type Values } from "./change";
+import { attempt, defOf, keep, now, same, type Values } from "./change";
 import "./pick.css";
 
 export interface Look {
@@ -28,13 +28,13 @@ interface PickProps {
   still?: boolean;
 }
 
-export const chosen = (looks: readonly Look[]) => looks.find((l) => Object.entries(l.values).every(([key, value]) => same(kept.value[key] ?? defOf(key)?.default, value)));
+export const chosen = (looks: readonly Look[]) => looks.find((l) => Object.entries(l.values).every(([key, value]) => same(now(key), value)));
 
 export function Pick({ label, looks, kind, labelledby, still }: PickProps) {
-  const box = useRef<HTMLDivElement>(null), now = chosen(looks);
+  const box = useRef<HTMLDivElement>(null), on = chosen(looks);
   // Leaving the page in the middle of trying puts everything back too.
   useEffect(() => () => attempt(null), []);
-  const look = (l: Look, wait?: number) => still || attempt(l === now ? null : (l.show ?? l.values), wait);
+  const look = (l: Look, wait?: number) => still || attempt(l === on ? null : (l.show ?? l.values), wait);
   const say = (l: Look) => `${label}: ${l.name}`;
   const put = (l: Look) => void keep(l.values, { undo: true, words: say(l) });
   const keyDown = (e: KeyboardEvent) => {
@@ -54,7 +54,7 @@ export function Pick({ label, looks, kind, labelledby, still }: PickProps) {
     >
       {looks.map((l, i) => (
         <button
-          key={l.id} type="button" role="radio" class="p-look" aria-checked={l === now} aria-label={`${l.name}. ${l.about}`} tabIndex={l === now || (!now && i === 0) ? 0 : -1}
+          key={l.id} type="button" role="radio" class="p-look" aria-checked={l === on} aria-label={`${l.name}. ${l.about}`} tabIndex={l === on || (!on && i === 0) ? 0 : -1}
           onPointerEnter={(e) => e.pointerType !== "touch" && look(l, 70)}
           onFocus={(e) => e.currentTarget.matches(":focus-visible") && look(l)}
           onClick={() => put(l)}
@@ -90,13 +90,12 @@ const Mini = ({ side, top, children }: { side?: number; top?: boolean; children?
   </svg></i>
 );
 export const layouts = (): Look[] => {
-  const both = (layout: string, side?: string): Values => ({ "tabs.layout": layout, ...(side && { "tabs.side": side }) });
-  const sides = defOf("tabs.side")?.kind, has = (value: string) => sides?.type === "choice" && sides.options.some((o) => o.value === value);
+  const at = (side: string): Values => ({ "tabs.layout": "vertical", "tabs.side": side });
   return [
-    { id: "top", name: "Along the top", about: "The way you know it", values: both("horizontal"), picture: <Mini top /> },
-    { id: "side", name: "Sidebar", about: "The names are always there", values: both("vertical", has("wide") ? "wide" : undefined), picture: <Mini side={26} /> },
-    ...(has("narrow") ? [{ id: "narrow", name: "Narrow", about: "Only the icons. It opens when you point at it", values: both("vertical", "narrow"), picture: <Mini side={11} /> }] : []),
-    ...(has("hidden") ? [{ id: "clean", name: "Clean", about: "Only the page. Point at its edge for the tabs", values: both("vertical", "hidden"), picture: <Mini /> }] : []),
+    { id: "top", name: "Along the top", about: "The way you know it", values: { "tabs.layout": "horizontal" }, picture: <Mini top /> },
+    { id: "side", name: "Sidebar", about: "The names are always there", values: at("wide"), picture: <Mini side={26} /> },
+    { id: "narrow", name: "Narrow", about: "Only the icons. It opens when you point at it", values: at("narrow"), picture: <Mini side={11} /> },
+    { id: "clean", name: "Clean", about: "Only the page. Point at its edge for the tabs", values: at("hidden"), picture: <Mini /> },
   ];
 };
 const Dial = ({ y = 22 }: { y?: number }) => <path class="line" d={`M5 ${y + 12}Q42 ${y - 12} 79 ${y + 12}`} />;
