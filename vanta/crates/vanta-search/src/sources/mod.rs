@@ -1,4 +1,7 @@
 //! The external sources. Each one is a `crate::source::Source`.
+#[cfg(feature = "net")]
+pub mod net;
+
 use crate::source::{Fetch, Request, Source};
 use std::sync::{Arc, atomic::AtomicBool};
 use vanta_core::api::Id;

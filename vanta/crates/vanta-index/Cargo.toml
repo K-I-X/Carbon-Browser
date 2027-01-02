@@ -8,7 +8,7 @@ description = "Builds and checks VANTA's index and can serve it. Not part of wha
 
 [dependencies]
 vanta-core.workspace = true
-vanta-search.workspace = true
+vanta-search = { workspace = true, features = ["net"] }
 serde.workspace = true
 serde_json.workspace = true
 
