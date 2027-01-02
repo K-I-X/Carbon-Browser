@@ -62,6 +62,41 @@ Opening things:
 - A tooltip is `data-tip="…"` on any element, with `data-keys` for the shortcut.
 - After a menu from the toolbar closes, the keyboard is on its button. Pass `closed` to give it back to the page.
 
+## Movement and the lamp: `import { … } from "../motion"`
+
+Try every piece at http://localhost:5300/src/motion/play.html (`?many` has 200 rows). All of it follows the life setting, Windows' reduced motion and
+the window's focus by itself: with movement off, every call puts things in place at once. Never check for it yourself.
+
+    body(el).to({ x: 40, scale: 1.02, opacity: 1 }, PANEL)        // PLATE PANEL CARD NEEDLE; call it again in the middle of a movement
+    body(el).jump({ x: 0 });  await body(el).rest();  new Spring([0], NEEDLE, ([v]) => draw(v)).to([1])
+    const ref = useMoves({ items: ".row" })                       // rows glide when the list changes
+    const [ref, plate] = usePlate({ items: ".row" })              // the soft plate under the pointer; kind: "silver" for menus
+    const [ref, tabs] = useSort({ items, axis, id, name, group, drop: (id, before, from) => call(…) })
+    useAttached((el) => target(el, { takes, open, drop, name }))  // a folder, a half of the page: anything a row can be dropped on
+    run(step, "measure" | "move" | "draw")                        // the one frame loop; return true to go on, and it stops by itself
+
+- It writes `translate`, `scale` and `rotate`, so keep those free on the element; `transform` stays yours.
+- `data-lamp` on a positioned element lets its rim and face catch the light (`"rim"`: only the rim). It uses `::before`. Canvases: `onLamp(draw)`.
+- The plate replaces your hover background. What it covers has `[data-under]`; change the ink there, not on `:hover`.
+- Dragging works with mouse, pen and touch (hold first), and with Ctrl+Shift+arrows. Escape puts back. `data-still` on a control in a row keeps it from
+  starting a drag. `data-drop="all"` marks an area where there are only targets. `:root[data-carrying]` while something is carried.
+- `tilt(el)` and `ripple(el, event)` are for a few large cards, not for keys.
+
+## Wallpapers and glass: `import { … } from "../wallpaper"`
+
+Try them at http://localhost:5300/src/wallpaper/play.html?panel (`w=silver`, `t=glacier`, `life=calm`, `src=` an address for `w=picture` and `w=video`).
+
+- `<Wallpaper id options source />` first in a positioned page, once per window. Give it another `id` and it fades over, so showing one while it is pointed at
+  is only changing a signal. `WALLPAPERS` is the list with names and options; `<Live id />` is the small living picture for a picker.
+- Words that lie directly on it: `<div data-ground ref={useAttached(onWallpaper)}>`, for each label or small group. Scenes hold their light back behind them; over a
+  picture or film they get the least shade that keeps them readable. Both go by the ink's own `color`, so give icons a `color` too. It uses `::after`.
+  It sees when they change size. When they only change place, call `wordsMoved()` once they are there.
+- Glass: `ref={useAttached(glass)}` and `onWallpaper` on one positioned element with a radius. It is selected while the keyboard is in it. Over a live web page write
+  `data-glass="solid"`. It uses `::before` and `::after`, and it is the only thing in VANTA that glows.
+- `dialPlace` and `dialTurn` tell the metal where the day's dial lies and how far it is turned. `DayDial` writes them.
+- A scene of your own is one file in `wallpaper/scenes/`: a GLSL function `vec3 scene(vec2 p)`, at most two options, and a `still` in plain CSS for computers without
+  WebGL; then a line in `registry.ts`. Everything it may use is at the top of `scene.ts`. It is drawn only when the lamp, a press, the dial or the theme changes.
+
 ## The logo, the dials and the first launch: `ui/src/dial/`, `ui/src/intro/`, `brand/`
 
 Look at them at http://localhost:5300/tests/dial/bench.html (`?dials`, `?empty`, `?theme=glacier`) and `/tests/dial/intro.html` (`?hold=2.5` stops
