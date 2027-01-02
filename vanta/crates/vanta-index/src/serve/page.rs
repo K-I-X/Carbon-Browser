@@ -15,7 +15,7 @@ use std::{
     time::{Duration, Instant},
 };
 use vanta_core::{
-    address::{Engines, encode, show_text},
+    address::{Engines, VANTA, encode, show_text},
     api::{
         address::{Suggestion, SuggestionKind, Suggestions},
         search::{Results, Search, SearchBoot, SearchCmd},
@@ -163,7 +163,7 @@ impl Page {
             fixed: vec![],
             space: String::new(),
             spaces: vec![],
-            engines: Engines::from(&Settings::load(Default::default())).all().to_vec(),
+            engines: Engines::from(&Settings::load(Default::default())).all().iter().filter(|e| e.id != VANTA).cloned().collect(),
             lenses: lock(&self.mine).offered(),
         };
         heads.push(("Cache-Control", "no-cache".into()));

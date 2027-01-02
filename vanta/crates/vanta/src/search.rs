@@ -51,8 +51,8 @@ use windows::core::w;
 #[cfg(feature = "qa")]
 pub mod qa;
 
-/// The index, in VANTA's folder; the map (`page::MAP`) lies beside it. Nothing here fetches them yet: where they come from is the
-/// owner's decision. Whatever brings them writes beside them, calls `Desk::close`, and renames.
+/// The index, in VANTA's folder; the map (`page::MAP`) lies beside it. Nothing fetches them yet: where they come from is the owner's
+/// decision, and this is the place for it. Whatever brings them writes new files beside them, calls `begin_anew`, and renames.
 const INDEX: &str = r"Search\vanta-index.db";
 /// So long the page's first frame waits for its results. Later ones it asks for itself.
 const QUICK: Duration = Duration::from_millis(300);
@@ -194,7 +194,8 @@ const NOT_THE_PAGES: [&str; 3] = [settings::search::CONTACT.name, settings::sear
 
 /// Whether the results page may change it.
 pub fn is_the_pages(key: &str) -> bool {
-    key.starts_with("search.") && !NOT_THE_PAGES.contains(&key)
+    // What the address bar searches with is none of its business either.
+    key.starts_with("search.") && !key.starts_with("search.engine") && !NOT_THE_PAGES.contains(&key)
 }
 
 /// Only what the page needs to dress itself and to search.
