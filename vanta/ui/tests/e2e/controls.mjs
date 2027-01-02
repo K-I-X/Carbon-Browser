@@ -84,6 +84,13 @@ const box = await page.locator(".v-menu").boundingBox();
 assert.ok(box.x >= 6 && box.x + box.width <= 1440 - 4 && box.y >= 6 && box.y + box.height <= 900, "inside the window");
 await press("Escape");
 assert.equal(await focused(), "Right-click here");
+// Closed while it is still opening, it turns round where it is.
+await key("Menu").focus();
+await page.evaluate(() => { window.poses = []; const look = () => { const m = document.querySelector(".v-menu"); if (m) window.poses.push([parseFloat(m.style.scale || 1), parseFloat(m.style.opacity || 1)]); requestAnimationFrame(look); }; look(); });
+await press("Enter", "Escape");
+await gone(".v-menu");
+const poses = await page.evaluate(() => window.poses);
+assert.ok(poses.every(([scale], i) => !i || Math.abs(scale - poses[i - 1][0]) < 0.03), `no jump: ${JSON.stringify(poses)}`);
 // Pressing its button again closes it and doesn't open it anew.
 await key("Menu").click();
 await wait();
@@ -137,6 +144,18 @@ await page.getByText("They are back").waitFor();
 await page.mouse.move(600, 860);
 await wait(5600);
 assert.equal(await page.getByText("They are back").count(), 0, "and leave by themselves");
+
+// Thrown out with the hand, or not far enough and it comes back.
+await key("Dismiss").click();
+await gone(".v-toast");
+await key("Toast").click();
+await wait(400);
+const thrown = page.locator(".v-toast"), at = await thrown.boundingBox();
+const throwBy = async (by) => { await page.mouse.move(at.x + 60, at.y + 8); await page.mouse.down(); await page.mouse.move(at.x + 60 + by, at.y + 8, { steps: 4 }); await wait(120); await page.mouse.up(); await wait(450); };
+await throwBy(30);
+assert.ok(Math.abs((await thrown.boundingBox()).x - at.x) < 1, "it swings back");
+await throwBy(160);
+assert.equal(await thrown.count(), 0, "gone");
 
 // --- tooltip ---
 await page.mouse.move(700, 860);

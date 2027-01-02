@@ -2,6 +2,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { row } from "../look/look";
+import { plate } from "../motion";
 import { letters, px, typed } from "./words";
 
 interface ListProps<T> {
@@ -43,6 +44,14 @@ export function List<T>({ items, id, words, label, line, heading, onOpen, onMenu
   useEffect(() => {
     if (picked !== null && at < 0) go(was.current, -1);
   });
+
+  // The plate under the line that is picked. It waits out of sight with its line.
+  const under = useRef<ReturnType<typeof plate>>(null);
+  useLayoutEffect(() => {
+    under.current = plate(box.current!.firstElementChild as HTMLElement, { items: ".v-list-line", kind: "silver", follow: false });
+    return under.current.stop;
+  }, []);
+  useLayoutEffect(() => under.current!.show(box.current!.querySelector<HTMLElement>("[aria-selected=true]")));
 
   const go = (to: number, way: number) => {
     to = Math.max(0, Math.min(items.length - 1, to));

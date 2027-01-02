@@ -5,7 +5,7 @@ import { signal } from "@preact/signals";
 import { render, type ComponentChildren, type FunctionComponent } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { modal, over, remeasure } from "../layout";
-import { ms } from "../look/look";
+import { body, type Feel, PANEL, type Pose } from "../motion";
 import { place, type Align, type Side } from "./place";
 
 /** What it belongs to: an element, or a point for a context menu. */
@@ -33,6 +33,14 @@ export interface Layer extends LayerWish {
   /** Closes it, and everything opened from it. */
   close(): void;
 }
+
+const CLOSE: Feel = { quick: 52, damp: 1 };
+/** Folded up towards what it belongs to. */
+const folded = ({ kind, box }: Layer): Pose => {
+  if (kind === "dialog") return { y: 10, scale: 0.97 };
+  const by = { below: [0, -7], above: [0, 7], right: [-6, 0], left: [6, 0] }[(box!.dataset.side as Side) ?? "below"];
+  return { x: by[0], y: by[1], scale: 0.965 };
+};
 
 const layers = signal<Layer[]>([]);
 let made = 0;
@@ -68,7 +76,8 @@ export function openLayer(wish: LayerWish): Layer | undefined {
         remeasure();
       };
       if (layer.kind === "tip" || !layer.box) end();
-      else layer.box.animate({ opacity: 0 }, { duration: Math.max(ms(90), 60), easing: "ease-out", fill: "forwards" }).onfinish = end;
+      // From wherever it is: one that was still opening turns round.
+      else body(layer.box).to({ ...folded(layer), opacity: 0 }, CLOSE).rest().then(end);
       layer.closed?.();
     },
   };
@@ -118,6 +127,9 @@ function Frame({ layer }: { layer: Layer }) {
       remeasure();
     };
     settle();
+    // The menu it was opened from may still be unfolding.
+    if (layer.parent?.box) void body(layer.parent.box).rest().then(settle);
+    if (layer.kind !== "tip") void body(element).jump(folded(layer)).to({ x: 0, y: 0, scale: 1 }, PANEL).rest().then(remeasure);
     const seen = new ResizeObserver(settle);
     seen.observe(element);
     addEventListener("resize", settle);

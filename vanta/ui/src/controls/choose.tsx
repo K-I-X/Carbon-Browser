@@ -12,13 +12,13 @@ import { letters, px, typed } from "./words";
 type Named = Pick<ButtonHTMLAttributes<HTMLButtonElement>, "aria-labelledby" | "aria-describedby" | "id" | "disabled"> & { label?: string };
 
 export const Switch = ({ on, onChange, label, ...rest }: Named & { on: boolean; onChange: (on: boolean) => void }) => (
-  <button type="button" role="switch" class="v-switch" aria-checked={on} aria-label={label} {...rest} onClick={() => onChange(!on)} />
+  <button type="button" role="switch" class="v-switch" data-lamp="rim" aria-checked={on} aria-label={label} {...rest} onClick={() => onChange(!on)} />
 );
 
 /** `on` is "mixed" when it stands for several things that differ. */
 export const Tick = ({ on, onChange, label, children, ...rest }: Named & { on: boolean | "mixed"; onChange: (on: boolean) => void; children?: preact.ComponentChildren }) => (
   <button type="button" role="checkbox" class="v-tick" aria-checked={on} aria-label={label} {...rest} onClick={() => onChange(on !== true)}>
-    <span>{on && <Icon name={on === "mixed" ? "minimize" : "check"} size={12} />}</span>
+    <span data-lamp="rim">{on && <Icon name={on === "mixed" ? "minimize" : "check"} size={12} />}</span>
     {children}
   </button>
 );
@@ -55,7 +55,7 @@ export function Choice<V extends string>({ options, value, onChange, label, disa
     box.current!.querySelectorAll<HTMLElement>("button")[all.indexOf(to)]!.focus();
   };
   return (
-    <div class="v-choice" role="radiogroup" aria-label={label} aria-disabled={disabled} {...rest} ref={box} onKeyDown={keyDown}>
+    <div class="v-choice" data-lamp="rim" role="radiogroup" aria-label={label} aria-disabled={disabled} {...rest} ref={box} onKeyDown={keyDown}>
       {all.map((o, i) => (
         <button key={o.value} type="button" role="radio" aria-checked={o.value === value} disabled={disabled || o.off} tabIndex={o.value === value || (i === 0 && !all.some((a) => a.value === value)) ? 0 : -1} onClick={() => onChange(o.value)}>
           {o.icon && <Icon name={o.icon} />}
@@ -89,7 +89,7 @@ export function Select<V extends string>({ options, value, onChange, label, plac
   };
   return (
     <button
-      type="button" role="combobox" class="v-select" aria-haspopup="listbox" aria-expanded={open} aria-label={label} {...rest} ref={box} style={{ width: px(width) }} onKeyDown={keyDown}
+      type="button" role="combobox" class="v-select" data-lamp="rim" aria-haspopup="listbox" aria-expanded={open} aria-label={label} {...rest} ref={box} style={{ width: px(width) }} onKeyDown={keyDown}
       onPointerDown={(e) => e.button === 0 && e.pointerType === "mouse" && show(false)}
       // Without a mouse and without a key press it is a screen reader that asks.
       onClick={(e) => (e as unknown as PointerEvent).pointerType !== "mouse" && show(e.detail === 0)}

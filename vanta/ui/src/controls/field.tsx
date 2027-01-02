@@ -43,7 +43,7 @@ export function Field({ type = "text", value, onInput, onDone, label, icon, wron
   };
   return (
     <div class={`v-field-box ${more}`} style={{ width: px(width) }}>
-      <label class="v-field" data-wrong={wrong ? "" : undefined}>
+      <label class="v-field" data-lamp="rim" data-wrong={wrong ? "" : undefined}>
         {icon && <Icon name={icon} />}
         <input
           type={type as "text"} dir="auto" spellcheck={false} autocomplete="off" aria-label={label} aria-invalid={!!wrong} aria-describedby={wrong && id} {...rest}
@@ -103,7 +103,7 @@ export function ShortcutField({ value, onChange, label, onRecord, disabled }: { 
   };
   return (
     <button
-      type="button" class="v-shortcut" aria-label={`${label}: ${on ? "press a shortcut" : value ? keyWords(value) : "no shortcut"}`} data-on={on || undefined} data-escape={on ? "" : undefined} disabled={disabled}
+      type="button" class="v-shortcut" data-lamp="rim" aria-label={`${label}: ${on ? "press a shortcut" : value ? keyWords(value) : "no shortcut"}`} data-on={on || undefined} data-escape={on ? "" : undefined} disabled={disabled}
       onClick={() => !on && (hold(""), onRecord?.(true))} onKeyDown={keyDown} onKeyUp={() => on && hold("")} onBlur={stop}
     >
       <span aria-live="polite">{on ? held || "Press a shortcut" : value ? keyWords(value) : <span class="dim">None</span>}</span>

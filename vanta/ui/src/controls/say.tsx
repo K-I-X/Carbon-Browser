@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../icons/Icon";
 import type { IconName } from "../icons/icons";
 import { over, remeasure } from "../layout";
-import { ms } from "../look/look";
+import { body, CARD, PANEL } from "../motion";
 import { Tick } from "./choose";
 import { IconKey, Key } from "./key";
 import { openLayer, reside, type Layer } from "./layer";
@@ -43,10 +43,10 @@ export const tell = (work: Promise<unknown>) => void work.catch((error: Error) =
 
 function drop(id: number) {
   toasts.value = toasts.value.map((t) => (t.id === id ? { ...t, gone: true } : t));
-  setTimeout(() => {
-    toasts.value = toasts.value.filter((t) => t.id !== id);
-    if (!toasts.value.length) held.value = false;
-  }, Math.max(ms(140), 60));
+}
+function forget(id: number) {
+  toasts.value = toasts.value.filter((t) => t.id !== id);
+  if (!toasts.value.length) held.value = false;
 }
 
 function OneToast({ id, text, note, icon, bad, action, gone }: Shown) {
@@ -57,16 +57,29 @@ function OneToast({ id, text, note, icon, bad, action, gone }: Shown) {
     const timer = setTimeout(() => drop(id), action || bad ? 9000 : 5000);
     return () => clearTimeout(timer);
   }, [id, stop]);
-  // The others close up when one leaves.
-  const top = useRef(0);
+  // It comes from the edge and leaves the same way, and the others close up.
+  const top = useRef<number>(undefined);
   useLayoutEffect(() => {
-    const now = box.current!.offsetTop - box.current!.parentElement!.offsetHeight;
-    if (top.current && now !== top.current && ms(1)) box.current!.animate([{ translate: `0 ${top.current - now}px` }, { translate: "0 0" }], { duration: ms(180), easing: "cubic-bezier(.2,.8,.2,1)" });
+    const own = body(box.current!), now = box.current!.offsetTop - box.current!.parentElement!.offsetHeight;
+    if (top.current === undefined) own.jump({ x: 28, opacity: 0 }).to({ x: 0, y: 0, opacity: 1 }, PANEL);
+    else if (now !== top.current) own.shift(0, top.current - now).to({ y: 0 });
     top.current = now;
     remeasure();
   });
+  useLayoutEffect(() => {
+    if (gone) void body(box.current!).to({ x: 60, opacity: 0 }, { ...PANEL, damp: 1 }).rest().then(() => forget(id));
+  }, [gone]);
+  // Or it is thrown out with the hand.
+  const take = (e: PointerEvent) => {
+    if (e.button || (e.target as Element).closest("button")) return;
+    const own = body(box.current!), from = e.clientX - own.now.x, ends = new AbortController(), { signal } = ends;
+    box.current!.setPointerCapture(e.pointerId);
+    box.current!.addEventListener("pointermove", (m) => own.to({ x: Math.max(m.clientX - from, (m.clientX - from) * 0.15) }, CARD), { signal });
+    const up = () => (ends.abort(), own.now.x + own.speed.x * 0.15 > 70 ? drop(id) : own.to({ x: 0 }, CARD));
+    for (const end of ["pointerup", "pointercancel"] as const) box.current!.addEventListener(end, up, { signal });
+  };
   return (
-    <div class="v-toast" data-lamp="rim" ref={box} data-bad={bad || undefined} data-gone={gone || undefined} inert={gone}>
+    <div class="v-toast" data-lamp="rim" ref={box} onPointerDown={take} data-bad={bad || undefined} data-gone={gone || undefined} inert={gone}>
       {icon && <Icon name={icon} />}
       <span role={bad ? "alert" : undefined} dir="auto">{text}{note && <small> {note}</small>}</span>
       {action && <Key look="quiet" onClick={() => (drop(id), action.run())}>{action.label}</Key>}

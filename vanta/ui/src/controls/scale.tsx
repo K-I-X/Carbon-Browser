@@ -1,6 +1,7 @@
 // The two scales: one to set a value on, one to read progress from. The pointer is VANTA's mark.
 import { useMemo, useRef, useState } from "preact/hooks";
 import { Mark } from "../dial/Mark";
+import { life, NEEDLE, Spring } from "../motion";
 import { graduate, px, snap } from "./words";
 
 interface SliderProps {
@@ -21,7 +22,9 @@ interface SliderProps {
 }
 export function Slider({ value, min, max, step, onInput, onDone, label, say, width = 220, disabled, ...rest }: SliderProps) {
   const box = useRef<HTMLDivElement>(null);
-  const last = useRef(value);
+  const last = useRef(value), hand = useRef<HTMLSpanElement>(null), x = useRef(0);
+  // The pointer's upper end comes after its point, as on the day's dial.
+  const lean = useMemo(() => new Spring([0], NEEDLE, ([a]) => (hand.current!.style.rotate = a ? `${a.toFixed(2)}deg` : ""), 0.05), []);
   const [held, hold] = useState(false);
   const marks = useMemo(() => graduate(min, max, step), [min, max, step]);
   const share = (value - min) / (max - min || 1);
@@ -33,6 +36,11 @@ export function Slider({ value, min, max, step, onInput, onDone, label, say, wid
   if (!held) last.current = value;
   const at = (e: PointerEvent) => {
     const { left, width } = box.current!.getBoundingClientRect();
+    if (held && life.peek() === "full") {
+      lean.speed[0] = Math.max(-260, Math.min(260, lean.speed[0]! - (e.clientX - x.current) * 14));
+      lean.to([0]);
+    }
+    x.current = e.clientX;
     set(min + ((e.clientX - left) / width) * (max - min));
   };
   const keyDown = (e: KeyboardEvent) => {
@@ -64,7 +72,7 @@ export function Slider({ value, min, max, step, onInput, onDone, label, say, wid
       <svg width="100%" height="28" aria-hidden="true">
         {marks.map((m) => <line key={m.at} x1={`${m.at * 100}%`} x2={`${m.at * 100}%`} y1={m.long ? 16 : 21} y2="28" data-on={m.at <= share + 1e-6 || undefined} />)}
       </svg>
-      <span class="v-pointer"><Mark size={15} flat /></span>
+      <span class="v-pointer" ref={hand}><Mark size={15} flat /></span>
     </div>
   );
 }

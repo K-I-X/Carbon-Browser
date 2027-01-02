@@ -1,13 +1,15 @@
 @layer look, controls;
 @layer controls {
   /* ---------- keys ---------- */
-  .v-key { height: var(--key-h); padding: 0 12px; border-radius: var(--r-key); display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; flex: none; background: var(--key); box-shadow: var(--lit), var(--sh-key); transition: background-color var(--t-key) var(--ease); }
+  /* Everything that is pressed goes down at once, and comes up like the needle it is built like. */
+  :is(.v-key, .v-icon-key, .v-select, .v-shortcut, .v-choice > button > *, .v-tick > span:first-child) { transition: background-color var(--t-key) var(--ease), box-shadow var(--t-fade), color var(--t-key), translate var(--t-needle) var(--needle), scale var(--t-needle) var(--needle); }
+  :is(.v-key, .v-icon-key, .v-select, .v-shortcut):active:not(:disabled), .v-choice > button:active > *, .v-tick:active > span:first-child { translate: 0 calc(var(--move) * 1px); scale: calc(1 - var(--move) * 0.03); transition-duration: 0s; }
+  .v-key { height: var(--key-h); padding: 0 12px; border-radius: var(--r-key); display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; flex: none; background: var(--key); box-shadow: var(--lit), var(--sh-key); }
   /* The lamp shines on the key, not on its words, or they would fade in a light theme. */
   .v-key[data-lamp] { isolation: isolate; }
   .v-key[data-lamp]::before { z-index: -1; }
   .v-key:hover { background: var(--key-hi); }
   .v-key:active { background: var(--well); box-shadow: var(--sunk), inset 0 0 0 1px var(--rim); }
-  .v-key:active > * { translate: 0 calc(var(--move) * 0.5px); }
   .v-key:disabled { color: var(--off); background: color-mix(in srgb, var(--key) 40%, transparent); box-shadow: inset 0 0 0 1px var(--line); }
   .v-key[data-look="main"] { background: var(--face); color: var(--on-plate); font-weight: 600; box-shadow: var(--glint), var(--sh-key); }
   .v-key[data-look="main"]:hover { background: var(--face-hi); }
@@ -23,10 +25,9 @@
 
   .v-key[data-look="main"][data-danger="true"]:not(:disabled):active { background: color-mix(in srgb, var(--bad) 80%, var(--bg)); }
 
-  .v-icon-key { width: var(--key-h); height: var(--key-h); border-radius: var(--r-key); display: grid; place-items: center; flex: none; position: relative; color: var(--soft); transition: background-color var(--t-key) var(--ease), color var(--t-key); }
+  .v-icon-key { width: var(--key-h); height: var(--key-h); border-radius: var(--r-key); display: grid; place-items: center; flex: none; position: relative; color: var(--soft); }
   .v-icon-key:hover { background: var(--hover); color: var(--ink); }
   .v-icon-key:active { background: var(--press); box-shadow: var(--sunk); color: var(--ink); }
-  .v-icon-key:active .v-icon { translate: 0 calc(var(--move) * 0.5px); }
   .v-icon-key:is([aria-pressed="true"], [aria-expanded="true"]) { background: var(--face); color: var(--on-plate); box-shadow: var(--glint); }
   .v-icon-key[aria-pressed="true"]:hover { background: var(--face-hi); }
   .v-icon-key[aria-pressed="true"]:active { background: var(--plate-down); }
@@ -35,10 +36,13 @@
 
   kbd { font: var(--fine); color: var(--ink2); white-space: nowrap; }
 
+  /* White light would wipe out the edge of a field on light ground, just where one is pointing. */
+  :root[data-tone="light"] :is(.v-field, .v-select, .v-shortcut, .v-tick > span, .v-choice) { --lamp-rim: var(--point); }
+
   /* ---------- on and off ---------- */
   /* A slide in a slot. Off is an empty slot; on, the slot fills with metal. */
   .v-switch { width: 32px; height: 18px; border-radius: 4px; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); position: relative; flex: none; transition: background-color var(--t-fade), box-shadow var(--t-fade); }
-  .v-switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 12px; height: 12px; border-radius: var(--r-slide); background: var(--edge-hi); transition: translate var(--t-menu) var(--ease), width var(--t-key) var(--ease), background-color var(--t-fade); }
+  .v-switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 12px; height: 12px; border-radius: var(--r-slide); background: var(--edge-hi); transition: translate var(--t-needle) var(--needle), width var(--t-key) var(--ease), background-color var(--t-fade); }
   .v-switch:hover { box-shadow: inset 0 0 0 1px var(--edge-hi); }
   .v-switch:not([aria-checked="true"]):hover::after { background: var(--soft); }
   .v-switch:active::after { width: 15px; }
@@ -52,7 +56,7 @@
   .v-switch[aria-checked="true"]:disabled::after { background: var(--bg2); }
 
   .v-tick { display: inline-flex; align-items: center; gap: 9px; min-height: 20px; text-align: start; border-radius: 3px; }
-  .v-tick > span:first-child { width: 16px; height: 16px; border-radius: 3px; display: grid; place-items: center; flex: none; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); transition: background-color var(--t-fade), box-shadow var(--t-fade); }
+  .v-tick > span:first-child { width: 16px; height: 16px; border-radius: 3px; display: grid; place-items: center; flex: none; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); }
   .v-tick .v-icon { stroke-width: 2; }
   .v-tick:hover > span:first-child { box-shadow: inset 0 0 0 1px var(--edge-hi); }
   .v-tick:active > span:first-child { background: var(--press); }
@@ -70,11 +74,12 @@
   .v-choice span::after { content: attr(data-words); font-weight: 600; height: 0; visibility: hidden; overflow: hidden; }
   .v-choice > button:hover { color: var(--ink); background: var(--hover); }
   .v-choice > button:active { background: var(--press); }
-  .v-choice > button[aria-checked="true"] { color: var(--on-plate); font-weight: 600; background: none; }
+  .v-choice > button[aria-checked="true"] { font-weight: 600; background: none; }
+  .v-choice > button[data-under] { color: var(--on-plate); transition-duration: 0s; }
   .v-choice > button:disabled { color: var(--off); background: none; }
   .v-choice[aria-disabled="true"] > .m-plate { background: var(--down); box-shadow: none; }
 
-  .v-select { height: var(--key-h); padding: 0 7px 0 10px; border-radius: var(--r-field); display: inline-flex; align-items: center; gap: 8px; text-align: start; max-width: 100%; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); transition: box-shadow var(--t-fade), background-color var(--t-fade); }
+  .v-select { height: var(--key-h); padding: 0 7px 0 10px; border-radius: var(--r-field); display: inline-flex; align-items: center; gap: 8px; text-align: start; max-width: 100%; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); }
   .v-select > span { flex: 1; }
   .v-select > .v-icon:last-child { color: var(--ink2); }
   .v-select:hover { background: var(--bg2); box-shadow: inset 0 0 0 1px var(--edge-hi); }
@@ -104,15 +109,15 @@
   .v-shortcut:disabled { color: var(--off); background: none; box-shadow: inset 0 0 0 1px var(--line); }
 
   /* ---------- scales ---------- */
-  .v-slider { position: relative; height: 28px; max-width: 100%; flex: none; border-radius: 3px; touch-action: none; }
+  .v-slider { position: relative; container-type: inline-size; height: 28px; max-width: 100%; flex: none; border-radius: 3px; touch-action: none; }
   .v-pointer > svg { display: block; }
   .v-slider > svg { display: block; overflow: visible; }
   .v-slider line { stroke: var(--mark-off); stroke-width: 1; shape-rendering: crispEdges; }
   .v-slider line[data-on] { stroke: var(--mark); }
-  .v-pointer { position: absolute; top: 0; left: calc(var(--v) * 100%); width: 15px; margin-left: -7px; color: var(--point); transform-origin: 50% 100%; transition: left var(--t-needle) var(--needle), scale var(--t-key) var(--ease); }
+  .v-pointer { position: absolute; top: 0; left: -7px; translate: calc(var(--v) * 100cqw); width: 15px; color: var(--point); transform-origin: 50% 100%; transition: translate var(--t-needle) var(--needle), scale var(--t-needle) var(--needle); }
   .v-slider:hover .v-pointer { scale: 1.15; color: color-mix(in srgb, var(--point), var(--ink)); }
   /* Under the hand it follows at once; let go, or moved by a key, it settles like a needle. */
-  .v-slider[data-held] .v-pointer { transition: scale var(--t-key) var(--ease); scale: 1; translate: 0 1px; }
+  .v-slider[data-held] .v-pointer { transition: none; scale: 1; translate: calc(var(--v) * 100cqw) 1px; }
   .v-slider[aria-disabled="true"] :is(line, line[data-on]) { stroke: var(--down); }
   .v-slider[aria-disabled="true"] .v-pointer { color: var(--off); scale: 1; }
 
@@ -126,15 +131,16 @@
   #layers { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
   .v-layer { position: fixed; display: flex; flex-direction: column; pointer-events: auto; outline: 0; width: max-content; max-width: calc(100vw - 12px); }
   .v-layer[data-gone] { pointer-events: none; }
-  @keyframes v-drop { from { opacity: 0; translate: 0 calc(var(--move) * -5px); } }
   @keyframes v-rise { from { opacity: 0; translate: 0 calc(var(--move) * 5px); } }
-  @keyframes v-aside { from { opacity: 0; translate: calc(var(--move) * -4px); } }
-  @keyframes v-open { from { opacity: 0; scale: calc(1 - var(--move) * 0.02); translate: 0 calc(var(--move) * 8px); } }
   @keyframes v-fade { from { opacity: 0; } }
 
-  :is(.v-menu, .v-popover, .v-card) { background: var(--up); border: 1px solid var(--rim); border-radius: var(--r-menu); box-shadow: var(--lit), var(--sh-menu); animation: v-drop max(var(--t-menu), 90ms) var(--ease); }
-  :is(.v-menu, .v-popover, .v-card)[data-side="above"] { animation-name: v-rise; }
-  :is(.v-menu, .v-popover, .v-card):is([data-side="right"], [data-side="left"]) { animation-name: v-aside; }
+  :is(.v-menu, .v-popover, .v-card) { background: var(--up); border: 1px solid var(--rim); border-radius: var(--r-menu); box-shadow: var(--lit), var(--sh-menu); }
+  /* They unfold from what they belong to. */
+  .v-layer { transform-origin: 50% 0; animation: v-fade calc(var(--t-fade) * 0.55) linear; }
+  .v-layer[data-side="above"] { transform-origin: 50% 100%; }
+  .v-layer[data-side="right"] { transform-origin: 0 20px; }
+  .v-layer[data-side="left"] { transform-origin: 100% 20px; }
+  .v-layer.v-dialog { transform-origin: 50% 50%; }
 
   .v-lines { padding: 5px; min-height: 0; }
   .v-lines[role="listbox"] { max-height: 348px; }
@@ -147,13 +153,12 @@
   .v-line[data-danger] { color: var(--bad); }
   /* One line is lit, and it is the one with the keyboard: pointing at a line gives it the keyboard. */
   .v-line[aria-expanded="true"] { background: var(--hover); }
-  .v-line:focus { background: var(--face); color: var(--on-plate); }
-  /* In an open menu it is the gliding plate that lies under it. */
-  [data-plate] > .v-line:focus:not(:active) { background: none; }
-  .v-line:focus > :is(.v-icon, span:not(.cut, [data-tint])) { color: var(--on-plate); }
-  .v-line:focus > :is(kbd, small) { color: var(--on-plate2); }
-  .v-line:focus > [data-tint] { color: var(--on-plate) !important; }
-  .v-line:active { background: var(--plate-down); }
+  /* The gliding plate lies under it, and the dark ink comes with the plate. */
+  .v-line[data-under] { color: var(--on-plate); }
+  .v-line[data-under] > :is(.v-icon, span:not(.cut, [data-tint])) { color: var(--on-plate); }
+  .v-line[data-under] > :is(kbd, small) { color: var(--on-plate2); }
+  .v-line[data-under] > [data-tint] { color: var(--on-plate) !important; }
+  .v-line[data-under]:active { background: var(--plate-down); }
   .v-line:disabled, .v-line:disabled > :is(.v-icon, span, kbd, small) { color: var(--off); background: none; }
   .v-lines > hr { border: 0; height: 1px; background: var(--hair); margin: 5px 8px; }
   .v-line-row { display: flex; align-items: center; min-height: calc(var(--row-menu) + 4px); padding: 0 4px 0 8px; gap: 2px; }
@@ -164,7 +169,7 @@
   .v-tip > span { background: var(--up); border: 1px solid var(--rim); border-radius: var(--r-field); box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); font: var(--second); padding: 2px 8px 3px; max-width: 320px; }
   .v-tip kbd { padding-left: 10px; }
 
-  .v-dialog { inset: 0 0 10vh; margin: auto; height: fit-content; max-height: calc(100vh - 32px); max-width: calc(100vw - 32px); background: var(--up); border: 1px solid var(--rim); border-radius: var(--r-menu); box-shadow: var(--lit), var(--sh-float); animation: v-open max(var(--t-menu), 90ms) var(--ease); }
+  .v-dialog { inset: 0 0 10vh; margin: auto; height: fit-content; max-height: calc(100vh - 32px); max-width: calc(100vw - 32px); background: var(--up); border: 1px solid var(--rim); border-radius: var(--r-menu); box-shadow: var(--lit), var(--sh-float); }
   .v-scrim { position: fixed; inset: 0; background: var(--scrim); pointer-events: auto; animation: v-fade max(var(--t-menu), 90ms); transition: opacity 90ms; }
   .v-scrim[data-gone] { opacity: 0; pointer-events: none; }
   .v-sheet { padding: 18px 20px; max-width: 100%; overflow: auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
@@ -173,8 +178,7 @@
   .v-answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 
   .v-toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: auto; max-width: calc(100vw - 32px); }
-  .v-toast { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 8px 4px 13px; max-width: min(460px, 100%); background: var(--up); border: 1px solid var(--rim); border-radius: var(--r-menu); box-shadow: var(--lit), var(--sh-menu); animation: v-rise max(var(--t-menu), 90ms) var(--ease); transition: opacity 140ms, translate var(--t-menu) var(--ease); }
-  .v-toast[data-gone] { opacity: 0; translate: calc(var(--move) * 12px); }
+  .v-toast { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 8px 4px 13px; max-width: min(460px, 100%); background: var(--up); border: 1px solid var(--rim); border-radius: var(--r-menu); box-shadow: var(--lit), var(--sh-menu); touch-action: pan-y; }
   .v-toast > span { padding: 5px 0; overflow-wrap: anywhere; }
   .v-toast small { font: inherit; color: var(--ink2); }
   .v-toast > .v-icon { color: var(--soft); }
@@ -188,9 +192,10 @@
   .v-list-heading { color: var(--ink2); font: var(--second); align-items: flex-end; padding-bottom: 4px; }
   .v-list-line > .v-icon { color: var(--ink2); }
   .v-list-line:hover { background: var(--hover); }
-  .v-list-line[aria-selected="true"] { background: var(--face); color: var(--on-plate); }
-  .v-list-line[aria-selected="true"] > .v-icon { color: inherit; }
-  .v-list-line[aria-selected="true"] :is(.dim, .second, small, kbd) { color: var(--on-plate2); }
+  .v-list-line[data-under] { color: var(--on-plate); background: none; }
+  .v-list-line[data-under] > .v-icon { color: inherit; }
+  .v-list-line[data-under] :is(.dim, .second, small, kbd) { color: var(--on-plate2); }
+  .v-list .m-plate { border-radius: var(--r-field); }
 
   .v-empty { display: grid; justify-items: center; align-content: center; gap: 6px; text-align: center; padding: 24px; height: 100%; }
   .v-empty > .v-icon { color: var(--ink2); stroke-width: 1; margin-bottom: 4px; }
@@ -202,7 +207,7 @@
   /* Windows' high contrast takes away colours and shadows, so edges become borders and "on" becomes the system's own. */
   @media (forced-colors: active) {
     :is(.v-key, .v-icon-key, .v-switch, .v-tick > span:first-child, .v-choice, .v-select, .v-field, .v-shortcut, .v-toast, .v-tip > span) { border: 1px solid ButtonBorder; }
-    :is(.v-icon-key[aria-pressed="true"], .v-icon-key[aria-expanded="true"], .v-switch[aria-checked="true"], .v-tick[aria-checked="true"] > span:first-child, .v-choice > button[aria-checked="true"], .v-line:focus, [data-plate] > .v-line:focus:not(:active), .v-list-line[aria-selected="true"], .v-key[data-look="main"]) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+    :is(.v-icon-key[aria-pressed="true"], .v-icon-key[aria-expanded="true"], .v-switch[aria-checked="true"], .v-tick[aria-checked="true"] > span:first-child, .v-choice > button[aria-checked="true"], .v-line:focus, .v-list-line[aria-selected="true"], .v-key[data-look="main"]) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
     :is(.v-line:focus, .v-list-line[aria-selected="true"]) * { color: HighlightText; }
     /* Pictures keep their own colour unless told otherwise. */
     .v-icon { color: inherit !important; }
