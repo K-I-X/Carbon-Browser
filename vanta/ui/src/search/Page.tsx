@@ -5,10 +5,10 @@ import { Blocks } from "./Blocks";
 import { Field } from "./Field";
 import { Filters, Kinds } from "./Filters";
 import { openSettings } from "./settings";
-import { boot, results, say, search, side, to, trouble, wide, writing } from "./state";
+import { boot, main, results, say, search, side, to, trouble, wide, writing } from "./state";
 import { Broken, End, Nothing, Notes, Status } from "./Status";
 import { Tray } from "./Tray";
-import { main } from "./state";
+import { Wall } from "./Wall";
 
 const save = (space: string, name: string) => tell(call<string, "search">("search", { cmd: "save", search: search.value, space }).then((id) =>
   void toast({ text: say.value.savedTo(name), icon: "bookmark", name: "saved", action: { label: say.value.undo, run: () => tell(call("search", { cmd: "unsave", id })) } })));
@@ -49,21 +49,22 @@ export function Page() {
   const words = say.value, r = results.value, { text, kind } = search.value, asked = !!text.trim();
   const beside = wide.value && side.value.length > 0;
   const empty = !!r?.done && !main.value.some((b) => b.is !== "personal" && b.is !== "related") && !side.value.some((b) => b.is === "about");
+  const wall = kind === "images";
   return (
     <div class="s-page" data-kind={kind}>
       {asked && <a class="s-skip" href="#results">{words.toResults}</a>}
       <Head />
       {asked && <div class="s-row s-choices"><div class="s-says"><Kinds /><Filters /></div></div>}
       {!asked ? <Welcome /> : trouble.value ? <Broken /> : (
-        <div class="s-body" id="results" tabIndex={-1}>
+        <div class="s-body" data-wide={wall || undefined} id="results" tabIndex={-1}>
           <main aria-label={words.kind[kind]}>
             <div class="s-row s-top"><div class="s-says"><Status /><Notes /></div></div>
             {empty && <Nothing />}
-            <Blocks of={main.value} />
+            {wall ? <Wall items={main.value.flatMap((b) => (b.is === "found" ? b.found : []))} /> : <Blocks of={main.value} />}
             {r?.done && !empty && <Pages />}
             <End />
           </main>
-          {beside && <aside class="s-side" aria-label={words.about}><Blocks of={side.value} beside /></aside>}
+          {beside && <aside class="s-side" aria-label={words.about}><Blocks of={side.value} /></aside>}
         </div>
       )}
       <Tray />

@@ -47,7 +47,7 @@ const en = {
   best: "Best first", use: "Use", fromPrice: "From", toPrice: "To",
 
   choose: (site: string) => `Choose the result from ${site}`, chosen: many("1 chosen", "# chosen"), compare: "Compare side by side", most: "Four pages fit side by side.", oneMore: "Choose one more to compare",
-  more: "More about this result", openBeside: "Open beside the results", openBehind: "Open in the background", copyLink: "Copy link", copied: "Copied", noCopy: "Windows didn't let VANTA copy this.",
+  more: "More about this result", openBeside: "Open beside the results", openBehind: "Open in the background", copyLink: "Copy link", copied: "Copied", copy: "Copy", noCopy: "Windows didn't let VANTA copy this.",
   addCompare: "Choose to compare", dropCompare: "Don't compare", bookmark: "Bookmark", bookmarked: "Bookmarked", unmarked: "Bookmark removed",
   raise: (site: string) => `Show ${site} higher`, lower: (site: string) => `Show ${site} lower`, hide: (site: string) => `Hide ${site}`, asIs: (site: string) => `Show ${site} as it comes`,
   raised: (site: string) => `${site} will stand higher`, lowered: (site: string) => `${site} will stand lower`, hidden: (site: string) => `${site} is hidden`, unhidden: (site: string) => `${site} is shown again`, undo: "Undo",
@@ -72,11 +72,15 @@ const en = {
   rulesOn: "Your rules changed this order.", rulesOff: "Shown without your rules.", without: "Show without them", withRules: "Use them again", unhide: "Show them",
 
   answer: "Answer", about: "About", pictures: "Pictures", allOf: (kind: string) => `All ${kind.toLowerCase()}`, places: "Places", questions: "Questions", related: "Related", website: "Website", source: "Source", asOf: (t: string) => `As of ${t}`, gap: "Not available",
-  takenFrom: "Taken word for word from the page", open: "Open", shut: "Close",
+  takenFrom: "Word for word from the page", open: "Open", shut: "Close", amount: "Amount", swap: "The other way round", result: "Result", nowIs: (s: string) => `Now ${s}`,
+  sky: { clear: "Clear", cloudy: "Partly cloudy", overcast: "Overcast", fog: "Fog", drizzle: "Drizzle", rain: "Rain", snow: "Snow", storm: "Thunderstorm" } as Record<string, string>,
+  feels: "Feels like", wind: "Wind", humidity: "Humidity", rainy: "Chance of rain", sunrise: "Sunrise", sunset: "Sunset", daylight: (h: string, m: string) => `${h} h ${m} min of daylight`, minutes: (n: string) => `${n} minutes`, serves: (n: string) => `Serves ${n}`,
+  low: "Lowest", high: "Highest", cardOf: { weather: "Weather", sun: "Sun", currency: "Exchange rate", crypto: "Crypto", stock: "Shares", definition: "Meaning", translation: "Translation", sport: "Sports", event: "Events", recipe: "Recipe", election: "Election" } as Record<string, string>,
+  part: {} as Record<string, string>, openTab: "Open tab", inHistory: "History",
 
   author: "By", licence: "Licence", unknownLicence: "The source doesn't say. Ask before you use it.", sizeOf: "Size", openPage: "Open the page", openPicture: "Open the picture", previousPicture: "Previous picture", nextPicture: "Next picture", picture: "Picture", noPicture: "The picture couldn't be loaded.",
   lengthSay: (m: string) => `${m} long`, seller: "Seller", seenAt: (d: string) => `Price seen ${d}`, seenUnknown: "The source doesn't say when it saw this price.", noOffers: "No shop or price source is switched on, so there is nothing real to show here.",
-  map: "Map", hours: "Hours", phone: "Phone", address: "Address", onMap: "Show on the map", searchHere: "Search this area", flat: "From above", tilted: "With buildings", zoomIn: "Closer", zoomOut: "Further away", north: "North up", noMap: "The map couldn't be loaded. The list is complete without it.", directions: "Open in OpenStreetMap", noHours: "Hours aren't known",
+  map: "Map", hours: "Hours", phone: "Phone", address: "Address", moved: "Moved by your rules", onMap: "Show on the map", searchHere: "Search this area", flat: "From above", tilted: "With buildings", zoomIn: "Closer", zoomOut: "Further away", north: "North up", noMap: "The map couldn't be loaded. The list is complete without it.", directions: "Open in OpenStreetMap", noHours: "Hours aren't known",
 
   settings: "Search settings", close: "Done", keys: "Keys", keyList: [
     ["/", "To the search field"], ["j k  ↓ ↑", "Next and previous result"], ["Enter", "Open"], ["Ctrl Enter", "Open in the background"], ["b", "Open beside the results"], ["x", "Choose to compare"], ["c", "Compare what is chosen"], ["h", "Hide the site"], ["w", "Why it is here"], ["m", "Everything for this result"], ["?", "This list"],
@@ -117,7 +121,7 @@ const ar: Said = {
   best: "الأنسب أولاً", use: "تطبيق", fromPrice: "من", toPrice: "إلى",
 
   choose: (site) => `اختر نتيجة ${site}`, chosen: counted("اخترت نتيجة واحدة", "اخترت نتيجتين", "اخترت # نتائج", "اخترت # نتيجة"), compare: "قارن جنباً إلى جنب", most: "تتسع المقارنة لأربع صفحات.", oneMore: "اختر نتيجة أخرى للمقارنة",
-  more: "المزيد عن هذه النتيجة", openBeside: "افتح بجانب النتائج", openBehind: "افتح في الخلفية", copyLink: "انسخ الرابط", copied: "نُسخ", noCopy: "لم يسمح Windows بالنسخ.",
+  more: "المزيد عن هذه النتيجة", openBeside: "افتح بجانب النتائج", openBehind: "افتح في الخلفية", copyLink: "انسخ الرابط", copied: "نُسخ", copy: "انسخ", noCopy: "لم يسمح Windows بالنسخ.",
   addCompare: "اختر للمقارنة", dropCompare: "أزل من المقارنة", bookmark: "أضف إشارة مرجعية", bookmarked: "أضيفت الإشارة المرجعية", unmarked: "أزيلت الإشارة المرجعية",
   raise: (site) => `ارفع ${site}`, lower: (site) => `أنزل ${site}`, hide: (site) => `أخفِ ${site}`, asIs: (site) => `أعد ${site} إلى ترتيبه`,
   raised: (site) => `سيظهر ${site} أعلى`, lowered: (site) => `سيظهر ${site} أدنى`, hidden: (site) => `أُخفي ${site}`, unhidden: (site) => `عاد ${site} إلى النتائج`, undo: "تراجع",
@@ -142,11 +146,15 @@ const ar: Said = {
   rulesOn: "غيّرت قواعدك هذا الترتيب.", rulesOff: "تظهر بلا قواعدك.", without: "اعرضها بدونها", withRules: "استخدمها مجدداً", unhide: "اعرضها",
 
   answer: "الجواب", about: "نبذة", pictures: "صور", allOf: (kind) => `كل ${kind}`, places: "أماكن", questions: "أسئلة", related: "عمليات بحث قريبة", website: "الموقع", source: "المصدر", asOf: (t) => `حتى ${t}`, gap: "غير متاح",
-  takenFrom: "منقول حرفياً من الصفحة", open: "افتح", shut: "أغلق",
+  takenFrom: "منقول حرفياً من الصفحة", open: "افتح", shut: "أغلق", amount: "المبلغ", swap: "اعكس الاتجاه", result: "الناتج", nowIs: (s) => `الآن ${s}`,
+  sky: { clear: "صافٍ", cloudy: "غائم جزئياً", overcast: "غائم", fog: "ضباب", drizzle: "رذاذ", rain: "مطر", snow: "ثلج", storm: "عاصفة رعدية" },
+  feels: "المحسوسة", wind: "الرياح", humidity: "الرطوبة", rainy: "احتمال المطر", sunrise: "الشروق", sunset: "الغروب", daylight: (h, m) => `النهار ${h} س ${m} د`, minutes: (n) => `${n} دقيقة`, serves: (n) => `يكفي ${n}`,
+  low: "الأدنى", high: "الأعلى", cardOf: { weather: "الطقس", sun: "الشمس", currency: "سعر الصرف", crypto: "عملة رقمية", stock: "سهم", definition: "المعنى", translation: "ترجمة", sport: "رياضة", event: "فعاليات", recipe: "وصفة", election: "انتخابات" },
+  part: { noun: "اسم", verb: "فعل", adjective: "صفة", adverb: "ظرف" }, openTab: "تبويب مفتوح", inHistory: "السجل",
 
   author: "تصوير", licence: "الترخيص", unknownLicence: "لا يذكره المصدر. استأذن قبل استخدامها.", sizeOf: "الأبعاد", openPage: "افتح الصفحة", openPicture: "افتح الصورة", previousPicture: "الصورة السابقة", nextPicture: "الصورة التالية", picture: "صورة", noPicture: "تعذّر تحميل الصورة.",
   lengthSay: (m) => `المدة ${m}`, seller: "البائع", seenAt: (d) => `شوهد السعر ${d}`, seenUnknown: "لا يذكر المصدر متى شاهد هذا السعر.", noOffers: "لا مصدر مفعّل للمتاجر والأسعار، فلا شيء حقيقي يُعرض هنا.",
-  map: "الخريطة", hours: "ساعات العمل", phone: "الهاتف", address: "العنوان", onMap: "أظهره على الخريطة", searchHere: "ابحث في هذه المنطقة", flat: "من الأعلى", tilted: "مع المباني", zoomIn: "تكبير", zoomOut: "تصغير", north: "الشمال إلى الأعلى", noMap: "تعذّر تحميل الخريطة. القائمة كاملة بدونها.", directions: "افتح في OpenStreetMap", noHours: "ساعات العمل غير معروفة",
+  map: "الخريطة", hours: "ساعات العمل", phone: "الهاتف", address: "العنوان", moved: "نقلته قواعدك", onMap: "أظهره على الخريطة", searchHere: "ابحث في هذه المنطقة", flat: "من الأعلى", tilted: "مع المباني", zoomIn: "تكبير", zoomOut: "تصغير", north: "الشمال إلى الأعلى", noMap: "تعذّر تحميل الخريطة. القائمة كاملة بدونها.", directions: "افتح في OpenStreetMap", noHours: "ساعات العمل غير معروفة",
 
   settings: "إعدادات البحث", close: "تم", keys: "لوحة المفاتيح", keyList: [
     ["/", "إلى خانة البحث"], ["j k  ↓ ↑", "النتيجة التالية والسابقة"], ["Enter", "افتح"], ["Ctrl Enter", "افتح في الخلفية"], ["b", "افتح بجانب النتائج"], ["x", "اختر للمقارنة"], ["c", "قارن ما اخترته"], ["h", "أخفِ الموقع"], ["w", "لماذا هو هنا"], ["m", "كل ما يخص هذه النتيجة"], ["?", "هذه القائمة"],
@@ -184,8 +192,8 @@ export class Writing {
     return `${price} ${currency}`.trim();
   }
   date = (at: number, year = true) => new Intl.DateTimeFormat(this.locale, { day: "numeric", month: "short", ...(year && { year: "numeric" }), timeZone: "UTC" }).format(at);
-  time = (at: number, zone?: string) => new Intl.DateTimeFormat(this.locale, { hour: "2-digit", minute: "2-digit", ...(zone && { timeZone: zone }) }).format(at);
-  moment = (at: number) => new Intl.DateTimeFormat(this.locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(at);
+  time = (at: number, zone?: string) => new Intl.DateTimeFormat(this.locale, { hour: "numeric", minute: "2-digit", ...(zone && { timeZone: zone }) }).format(at);
+  moment = (at: number) => new Intl.DateTimeFormat(this.locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(at);
   /** `3 hours ago` for the last week, the date before that. */
   when(at: number, now = Date.now()) {
     const minutes = Math.round((now - at) / 60_000), days = Math.round(minutes / 1440);
@@ -200,6 +208,9 @@ export class Writing {
       return code;
     }
   }
+  day = (at: number, zone?: string) => new Intl.DateTimeFormat(this.locale, { weekday: "short", ...(zone && { timeZone: zone }) }).format(at);
+  unit = (n: number, unit: string) => new Intl.NumberFormat(this.locale, { style: "unit", unit, maximumFractionDigits: 0 }).format(n);
+  days = (n: number) => (n > 0 ? new Intl.NumberFormat(this.locale, { style: "unit", unit: "day", unitDisplay: "long" }).format(n) : "");
   length(seconds: number) {
     const two = (n: number) => String(n).padStart(2, "0"), h = Math.floor(seconds / 3600), m = Math.floor(seconds / 60) % 60;
     return `${h ? `${h}:${two(m)}` : m}:${two(Math.round(seconds) % 60)}`;

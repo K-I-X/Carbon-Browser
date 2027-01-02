@@ -196,6 +196,8 @@ export async function start() {
   search.value = { ...read(location.search, usual()) };
 
   history.scrollRestoration = "manual";
+  // A picture picked on the page before this one.
+  if (search.value.kind === "images" && location.hash.length > 1) viewed.value = decodeURIComponent(location.hash.slice(1));
   back = restore();
   on<Results>("search.results", (next) => take(next));
   const given = begun.boot.results;

@@ -21,8 +21,8 @@ export type Block = { key: string } & (
 
 /** Questions stand after this many results: low enough not to push the results away, high enough to be met. */
 const QUESTIONS_AFTER = 5;
-/** Without room beside the results, what this computer knows stands between them. */
-const PERSONAL_AFTER = 3;
+/** Without room beside the results, what belongs there stands between them: after the best ones, not before. */
+const BESIDE_AFTER = 3;
 
 export function blocks(r: Results, wide: boolean): { main: Block[]; side: Block[] } {
   const main: Block[] = [], side: Block[] = [];
@@ -37,9 +37,12 @@ export function blocks(r: Results, wide: boolean): { main: Block[]; side: Block[
   // Cards are kept a place under their kind before anybody knows what is in them.
   first(r.answers, (a) => `answer ${a.kind} ${a.url}`, (answer, key) => ({ key, is: "answer", answer }));
   first(r.cards, (c) => `card ${c.kind}`, (card, key) => ({ key, is: "card", card }));
-  const personal: Block[] = r.personal.length ? [{ key: "personal", is: "personal", personal: r.personal }] : [];
-  if (r.about) (wide ? side : main).push({ key: "about", is: "about", about: r.about });
-  if (wide) side.push(...personal);
+  const beside: Block[] = [];
+  if (r.about) beside.push({ key: "about", is: "about", about: r.about });
+  if (r.personal.length) beside.push({ key: "personal", is: "personal", personal: r.personal });
+  if (wide) side.push(...beside);
+  // With hardly any results there is nothing it could stand between.
+  else if (r.items.length < BESIDE_AFTER) main.push(...beside);
 
   const groups = (after: number) => r.groups.filter((g) => g.after === after && g.items.length).forEach((group) => main.push({ key: `group ${group.kind}`, is: "group", group }));
   const met = new Set<string>();
@@ -47,7 +50,7 @@ export function blocks(r: Results, wide: boolean): { main: Block[]; side: Block[
   r.items.forEach((found, i) => {
     if (!met.has(found.url)) main.push({ key: found.url, is: "found", found });
     met.add(found.url);
-    if (!wide && i + 1 === Math.min(PERSONAL_AFTER, r.items.length)) main.push(...personal);
+    if (!wide && i + 1 === BESIDE_AFTER) main.push(...beside);
     if (i + 1 === QUESTIONS_AFTER && r.questions.length) main.push({ key: "questions", is: "questions", questions: r.questions });
     groups(i + 1);
   });

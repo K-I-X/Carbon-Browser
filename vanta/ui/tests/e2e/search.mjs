@@ -158,8 +158,7 @@ const asked = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("s
   await until("the program knows", async () => assert.deepEqual((await asked(page)).filter((a) => a.cmd === "hide").map((a) => a.hide), [true, false]) ?? true);
 
   await menu(0, "Show kuwait-towers.example higher");
-  await page.getByText("From the next search on.").waitFor();
-  await page.getByRole("button", { name: "Undo" }).click();
+  await page.locator(".v-toast", { hasText: "From the next search on." }).getByRole("button", { name: "Undo" }).click();
   await until("the weight is as before", async () => assert.deepEqual((await asked(page)).filter((a) => a.cmd === "weigh").map((a) => a.weight), [1, 0]) ?? true);
 
   await page.locator(".s-found h2 a").nth(0).focus();
@@ -193,6 +192,64 @@ const asked = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("s
   await page.getByText("Shown without your rules.").waitFor();
   await page.getByRole("link", { name: "Use them again" }).click();
   await page.waitForURL((url) => !url.search.includes("rules"));
+  await page.context().close();
+}
+{ // Pictures: a large view beside the wall, by keyboard too, and back to where one was.
+  const page = await open("?q=towers&kind=images");
+  const tile = page.locator(".s-tile a");
+  const rows = await page.locator(".s-wall > ul").evaluate((ul) => {
+    const ends = new Map();
+    for (const t of ul.children) ends.set(t.offsetTop, t.getBoundingClientRect().right);
+    return [...ends.values()].map((end) => ul.getBoundingClientRect().right - end);
+  });
+  assert.ok(rows.length > 4 && rows.slice(0, -1).every((gap) => gap >= 0 && gap < 1.5), `full rows are as wide as the wall: ${rows}`);
+  await tile.nth(9).focus();
+  const top = (await tile.nth(9).boundingBox()).y;
+  await page.keyboard.press("Enter");
+  const large = page.getByRole("region", { name: /^Picture:/ });
+  await large.waitFor();
+  await page.waitForTimeout(200);
+  assert.ok(Math.abs((await tile.nth(9).boundingBox()).y - top) < 2, "what was picked stays under the eye");
+  assert.match(await large.innerText(), /By\s+N. Muster|Licence/);
+  const name = await large.getAttribute("aria-label");
+  await page.keyboard.press("ArrowRight");
+  assert.notEqual(await large.getAttribute("aria-label"), name);
+  const kept = await large.getAttribute("aria-label");
+  await large.getByRole("link", { name: "Open the page" }).click();
+  await page.locator("h1", { hasText: "Elsewhere" }).waitFor();
+  await page.goBack();
+  await until("the same picture is open again", async () => (await page.locator(".s-large").getAttribute("aria-label")) === kept);
+  await page.keyboard.press("Escape");
+  assert.equal(await large.count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement.closest(".s-tile") !== null), true);
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await page.evaluate(() => document.activeElement.closest(".s-tile") !== null), true);
+  await page.goto(`${PAGE}?q=kuwait+towers`);
+  await page.locator(".s-strip a").nth(2).click();
+  await page.locator(".s-large").waitFor();
+  await page.context().close();
+}
+{ // Questions open in place, and are still open after coming back. A card keeps the room it was given.
+  const page = await open("?q=kuwait+towers");
+  await page.getByRole("button", { name: "Can one eat in the towers?" }).click();
+  await page.getByText("turns once in thirty minutes").waitFor();
+  await page.locator(".s-source a").first().click();
+  await page.locator("h1", { hasText: "Elsewhere" }).waitFor();
+  await page.goBack();
+  await page.getByText("turns once in thirty minutes").waitFor();
+  await page.goto(`${PAGE}?q=kuwait+weather&state=slow`);
+  const box = async () => (await page.locator("[data-card=weather]").boundingBox()).height;
+  const waiting = await box();
+  await page.getByText("Feels like").waitFor();
+  assert.equal(await box(), waiting);
+  assert.ok((await page.evaluate(() => shifts)) < 0.001);
+  await page.goto(`${PAGE}?q=currency`);
+  await page.getByLabel("Amount").fill("10");
+  await page.locator(".s-change output", { hasText: "32.55" }).waitFor();
+  await page.getByRole("button", { name: "The other way round" }).click();
+  await page.locator(".s-change output", { hasText: "3.0725" }).waitFor();
+  await page.goto(`${PAGE}?q=${encodeURIComponent("12*(3+4)")}`);
+  assert.equal(await page.locator(".s-sum output").innerText(), "84");
   await page.context().close();
 }
 { // Arabic: the whole page turns, each piece of text keeps its own direction, and nothing sticks out at any width.

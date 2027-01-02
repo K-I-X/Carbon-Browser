@@ -8,7 +8,8 @@ import { contextMenu, IconKey, Tick } from "../controls";
 import { Icon } from "../icons/Icon";
 import { choose, safe } from "./do";
 import { resultMenu } from "./menu";
-import { at, flag, isChosen, say, sourceName, writing } from "./state";
+import { at, flag, isChosen, say, search, sourceName, writing } from "./state";
+import { openWhy } from "./Why";
 import { plain } from "./words";
 
 export const Marked = ({ of }: { of: Words[] }) => <>{of.map((w, i) => (w.hit ? <b key={i}>{w.text}</b> : w.text))}</>;
@@ -34,24 +35,34 @@ export const From = ({ found, children }: { found: Found; children?: ComponentCh
   <div class="s-from" id={`from ${found.url}`}>
     <Site of={found.shown} />
     {found.date !== null && <time class="s-meta" dateTime={new Date(found.date).toISOString()}>{writing.value.when(found.date)}</time>}
+    {found.length !== null && <span class="s-heard-only">{say.value.lengthSay(writing.value.length(found.length))}</span>}
     <span class="s-meta">{sourcesOf(found)}</span>
     {children}
   </div>
 );
 
+/** The picture of a video with its length. The title beside it is the link for the keyboard. */
+export const Clip = ({ found }: { found: Found }) => (
+  <a class="s-clip" {...linkProps(found.url)} tabIndex={-1} aria-hidden="true">
+    {found.picture && <img src={found.picture.small} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />}
+    {found.length !== null && <span>{writing.value.length(found.length)}</span>}
+  </a>
+);
+
 export function Result({ found, children }: { found: Found; children?: ComponentChildren }) {
-  const words = say.value, on = isChosen(found.url), title = plain(found.title);
+  const words = say.value, on = isChosen(found.url), title = plain(found.title), video = search.value.kind === "videos";
   return (
-    <li class="s-row s-found" data-block={found.url} data-chosen={on || undefined} data-at={at.value === found.url || undefined} onContextMenu={(e) => (e.target as Element).closest("a") || getSelection()?.toString() ? undefined : contextMenu(e, resultMenu(found), words.more)}>
+    <li class="s-row s-found" data-block={found.url} data-video={video || undefined} data-chosen={on || undefined} data-at={at.value === found.url || undefined} onContextMenu={(e) => (e.target as Element).closest("a") || getSelection()?.toString() ? undefined : contextMenu(e, resultMenu(found), words.more)}>
       <From found={found} />
       <div class="s-axis"><Tick on={on} label={words.choose(found.shown.host)} onChange={(on) => choose(found, on)} /></div>
+      {video && <Clip found={found} />}
       <div class="s-says">
         <h2 dir="auto"><a {...linkProps(found.url)} data-result aria-describedby={`from ${found.url}`}>{title ? <Marked of={found.title} /> : found.shown.host}</a></h2>
         {found.snippet.length > 0 && <p dir="auto"><Marked of={found.snippet} /></p>}
         {children}
-        {(found.visited || found.moved) && <p class="s-flags">{found.visited && <span><Icon name="check" size={12} />{words.visited}</span>}{found.moved && <span><Icon name="sort" size={12} />{words.lens}</span>}</p>}
+        {(found.visited || found.moved) && <p class="s-flags">{found.visited && <span><Icon name="check" size={12} />{words.visited}</span>}{found.moved && <button type="button" onClick={() => openWhy(found)}><Icon name="sort" size={12} />{words.moved}</button>}</p>}
       </div>
-      {found.picture && <img class="s-thumb" src={found.picture.small} alt="" width={96} height={64} loading="lazy" decoding="async" referrerpolicy="no-referrer" />}
+      {found.picture && !video && <img class="s-thumb" src={found.picture.small} alt="" width={96} height={64} loading="lazy" decoding="async" referrerpolicy="no-referrer" />}
       <IconKey icon="more" label={words.more} class="s-more" aria-haspopup="menu" data-menu onClick={(e) => openResultMenu(e.currentTarget, found)} />
     </li>
   );
