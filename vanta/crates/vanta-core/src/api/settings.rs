@@ -1,0 +1,63 @@
+//! Area `settings`. A setting is one entry in a list (`crate::settings`), with its title, description, kind, default and
+//! section. The settings page, its search, its reset buttons and the command palette are all drawn from that list, so a
+//! setting can't exist in one place and be missing in another.
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use ts_rs::TS;
+
+/// Values by key, for example `"tabs.layout": "vertical"`. Only what differs from the default is stored.
+pub type Values = BTreeMap<String, serde_json::Value>;
+
+#[derive(Debug, Clone, Deserialize, TS)]
+#[serde(tag = "cmd", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[ts(export)]
+pub enum SettingsCmd {
+    /// Replies with every `Def`.
+    List,
+    Set { key: String, value: serde_json::Value },
+    /// Back to the default.
+    Reset { keys: Vec<String> },
+}
+
+/// Event `settings.changed` carries the `Values` that changed, to every window.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Def {
+    pub key: &'static str,
+    /// The page it is on, as in `vanta://settings/<section>`.
+    pub section: &'static str,
+    /// The heading it stands under on that page.
+    pub group: &'static str,
+    pub title: &'static str,
+    pub description: &'static str,
+    /// More words that should find it.
+    pub words: &'static str,
+    pub kind: Kind,
+    pub default: serde_json::Value,
+    /// Takes effect after VANTA starts again.
+    pub restart: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[ts(export)]
+pub enum Kind {
+    Toggle,
+    Choice { options: &'static [Choice] },
+    Number { min: f64, max: f64, step: f64, unit: &'static str },
+    Text { placeholder: &'static str },
+    Color,
+    /// A folder on this computer.
+    Folder,
+    /// A list of sites or words.
+    List { placeholder: &'static str },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Choice {
+    pub value: &'static str,
+    pub label: &'static str,
+}
