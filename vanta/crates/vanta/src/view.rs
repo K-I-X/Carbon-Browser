@@ -1,0 +1,176 @@
+//! One web view in a window, without a window of its own: drawn through the compositor, given its mouse by hand.
+use crate::{com::*, exec, scene::{Edges, Layer}, wait};
+use anyhow::{Context, Result};
+use std::cell::Cell;
+use webview2_com::{CoreWebView2EnvironmentOptions, Microsoft::Web::WebView2::Win32::*};
+use windows::Win32::Foundation::{HWND, POINT, RECT};
+use windows::core::{Interface, PCWSTR};
+
+/// Chromium's own process, shared by every view.
+#[derive(Clone)]
+pub struct Engine {
+    pub environment: ICoreWebView2Environment14,
+}
+
+/// Which cookies, storage and cache a view uses.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Profile {
+    pub name: String,
+    /// Kept in memory only and gone with its last view.
+    pub private: bool,
+}
+
+impl Engine {
+    pub async fn start(folder: &std::path::Path) -> Result<Self> {
+        let options = CoreWebView2EnvironmentOptions::default();
+        // Fixed for as long as the engine runs, so everything a later feature needs is on from the start.
+        unsafe {
+            options.set_are_browser_extensions_enabled(true);
+            // Video as an overlay could freeze in full screen on NVIDIA cards while its sound played on.
+            let mut arguments = "--disable-direct-composition-video-overlays".to_owned();
+            if cfg!(feature = "qa") {
+                arguments += " --mute-audio --autoplay-policy=no-user-gesture-required ";
+                arguments += &std::env::var("VANTA_QA_ENGINE").unwrap_or_default();
+            }
+            options.set_additional_browser_arguments(arguments);
+        }
+        let options: ICoreWebView2EnvironmentOptions = options.into();
+        let folder = wide(folder);
+        let environment = wait!(CreateCoreWebView2EnvironmentCompletedHandler, |done| {
+            CreateCoreWebView2EnvironmentWithOptions(PCWSTR::null(), folder.ptr(), &options, &done)
+        })
+        .context("The browser engine didn't start")?
+        .context("The browser engine didn't start")?;
+        Ok(Self { environment: environment.cast().context("The browser engine is too old. Update Microsoft Edge WebView2.")? })
+    }
+
+    pub fn version(&self) -> String {
+        text(|t| unsafe { self.environment.BrowserVersionString(t) })
+    }
+}
+
+pub struct View {
+    pub controller: ICoreWebView2Controller4,
+    pub composition: ICoreWebView2CompositionController3,
+    pub core: ICoreWebView2_22,
+    pub layer: Layer,
+    /// Listeners that end with the view.
+    pub events: Events,
+    place: Cell<Edges>,
+    shown: Cell<bool>,
+}
+
+impl View {
+    /// `clear` leaves what the page doesn't paint see-through.
+    pub async fn new(engine: &Engine, window: HWND, profile: &Profile, clear: bool) -> Result<Self> {
+        let options: ICoreWebView2ControllerOptions3 =
+            unsafe { engine.environment.CreateCoreWebView2ControllerOptions()?.cast()? };
+        let name = wide(&profile.name);
+        unsafe {
+            options.SetProfileName(name.ptr())?;
+            options.SetIsInPrivateModeEnabled(profile.private)?;
+            let white = COREWEBVIEW2_COLOR { A: 255, R: 255, G: 255, B: 255 };
+            options.SetDefaultBackgroundColor(if clear { Default::default() } else { white })?;
+        }
+        let composition = wait!(CreateCoreWebView2CompositionControllerCompletedHandler, |done| {
+            engine.environment.CreateCoreWebView2CompositionControllerWithOptions(window, &options, &done)
+        })
+        .context("A page couldn't be opened")?
+        .context("A page couldn't be opened")?;
+        let controller: ICoreWebView2Controller4 = composition.cast()?;
+        unsafe {
+            let layer = Layer::new()?;
+            composition.SetRootVisualTarget(&layer.visual)?;
+            controller.SetShouldDetectMonitorScaleChanges(false)?;
+            controller.SetBoundsMode(COREWEBVIEW2_BOUNDS_MODE_USE_RAW_PIXELS)?;
+            let core: ICoreWebView2_22 = controller.CoreWebView2()?.cast()?;
+            Ok(Self {
+                controller,
+                composition: composition.cast()?,
+                core,
+                layer,
+                events: Events::default(),
+                place: Cell::default(),
+                shown: Cell::new(true),
+            })
+        }
+    }
+
+    /// In the window's pixels. Nothing changes on screen before `scene::commit`.
+    pub fn place(&self, at: Edges, radius: f32, opacity: f32) -> Result<()> {
+        if self.place.replace(at) != at {
+            unsafe {
+                self.controller.SetBounds(RECT { left: at.left, top: at.top, right: at.right, bottom: at.bottom })?
+            };
+        }
+        self.layer.place(at, radius, opacity)
+    }
+
+    pub fn at(&self) -> Edges {
+        self.place.get()
+    }
+
+    pub fn show(&self, on: bool) -> Result<()> {
+        if self.shown.replace(on) != on {
+            unsafe { self.controller.SetIsVisible(on)? };
+        }
+        Ok(())
+    }
+
+    pub fn scale(&self, scale: f64) -> Result<()> {
+        Ok(unsafe { self.controller.SetRasterizationScale(scale) }?)
+    }
+
+    /// A point in the window as the view counts it.
+    pub fn inside(&self, point: POINT) -> POINT {
+        let at = self.place.get();
+        POINT { x: point.x - at.left, y: point.y - at.top }
+    }
+
+    /// The engine's mouse events have the numbers of Windows' own messages.
+    pub fn mouse(&self, message: u32, keys: u32, data: u32, point: POINT) -> Result<()> {
+        unsafe {
+            self.composition.SendMouseInput(
+                COREWEBVIEW2_MOUSE_EVENT_KIND(message as i32),
+                COREWEBVIEW2_MOUSE_EVENT_VIRTUAL_KEYS(keys as i32),
+                data,
+                self.inside(point),
+            )?
+        };
+        Ok(())
+    }
+
+    pub fn focus(&self, reason: COREWEBVIEW2_MOVE_FOCUS_REASON) -> Result<()> {
+        Ok(unsafe { self.controller.MoveFocus(reason) }?)
+    }
+
+    pub fn navigate(&self, address: &str) -> Result<()> {
+        let address = wide(address);
+        Ok(unsafe { self.core.Navigate(address.ptr()) }?)
+    }
+
+    pub fn source(&self) -> String {
+        text(|t| unsafe { self.core.Source(t) })
+    }
+
+    /// Runs a script in the page and returns what it came to.
+    pub async fn eval(&self, script: &str) -> Result<serde_json::Value> {
+        let script = wide(script);
+        let core = self.core.clone();
+        let json = wait!(ExecuteScriptCompletedHandler, |done| core.ExecuteScript(script.ptr(), &done))?;
+        Ok(serde_json::from_str(&json)?)
+    }
+
+    pub fn post(&self, json: &str) -> Result<()> {
+        let json = wide(json);
+        Ok(unsafe { self.core.PostWebMessageAsJson(json.ptr()) }?)
+    }
+}
+
+impl Drop for View {
+    fn drop(&mut self) {
+        // Closing a view inside one of its own events would pull it out from under the engine.
+        let controller = self.controller.clone();
+        exec::spawn(exec::PROGRAM, async move { _ = unsafe { controller.Close() } });
+    }
+}

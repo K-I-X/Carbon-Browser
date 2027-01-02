@@ -1,0 +1,28 @@
+// Filled in by build.rs.
+1 ICON "@HERE@/vanta.ico"
+1 24 "@HERE@/vanta.manifest"
+1 VERSIONINFO
+FILEVERSION @NUMBERS@
+PRODUCTVERSION @NUMBERS@
+FILEOS 0x40004
+FILETYPE 1
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "VANTA"
+            VALUE "FileDescription", "VANTA"
+            VALUE "FileVersion", "@VERSION@"
+            VALUE "InternalName", "VANTA"
+            VALUE "LegalCopyright", "AGPL-3.0-or-later"
+            VALUE "OriginalFilename", "VANTA.exe"
+            VALUE "ProductName", "VANTA"
+            VALUE "ProductVersion", "@VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

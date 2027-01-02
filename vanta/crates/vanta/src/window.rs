@@ -1,0 +1,591 @@
+//! One browser window: a borderless native window with the interface and the pages drawn in it.
+use crate::{
+    access,
+    app::app,
+    com::wide,
+    drop::DropTarget,
+    exec::{self, Scope},
+    input::Input,
+    log,
+    pages::Page,
+    place::{self, Size},
+    scene::{self, Edges, Scene},
+    view::View,
+};
+use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    sync::Once,
+};
+use vanta_core::api::{
+    Id, Rect,
+    window::{LayoutReport, WindowState},
+};
+use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC;
+use windows::Win32::{
+    Foundation::*,
+    Graphics::{Dwm::*, Gdi::*},
+    System::{
+        Com::{CLSCTX_INPROC_SERVER, CoCreateInstance},
+        LibraryLoader::GetModuleHandleW,
+        Ole::{RegisterDragDrop, RevokeDragDrop},
+    },
+    UI::{
+        Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW},
+        Controls::MARGINS,
+        HiDpi::*,
+        Shell::*,
+        WindowsAndMessaging::*,
+    },
+};
+use windows::core::{PCWSTR, w};
+
+const CLASS: PCWSTR = w!("VantaWindow");
+/// The smallest window, in CSS pixels.
+const SMALLEST: (f64, f64) = (420.0, 320.0);
+
+/// Where a window was, for the next start. In screen pixels, as if it weren't maximized.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Spot {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+    pub maximized: bool,
+}
+
+pub struct Window {
+    pub handle: HWND,
+    pub id: Id,
+    pub ghost: bool,
+    /// Its tasks. They end with it.
+    pub scope: Scope,
+    pub scene: Scene,
+    pub input: Input,
+    pub interface: RefCell<Option<Rc<View>>>,
+    /// The interface has asked for its `Boot`, so it can hear events.
+    pub ready: Cell<bool>,
+    pub layout: RefCell<LayoutReport>,
+    /// The pages on screen, in the order of the report.
+    pub showing: RefCell<Vec<Rc<Page>>>,
+    backdrop: Cell<bool>,
+    /// What to go back to when full screen ends.
+    before_fullscreen: Cell<Option<WINDOWPLACEMENT>>,
+    pub fullscreen: Cell<bool>,
+    pub page_fullscreen: Cell<bool>,
+    last_state: RefCell<Option<WindowState>>,
+}
+
+thread_local! {
+    static OPEN: RefCell<Vec<Rc<Window>>> = RefCell::default();
+}
+
+pub fn all() -> Vec<Rc<Window>> {
+    OPEN.with_borrow(Clone::clone)
+}
+
+pub fn find(handle: HWND) -> Option<Rc<Window>> {
+    OPEN.with_borrow(|o| o.iter().find(|w| w.handle == handle).cloned())
+}
+
+fn pixels(css: f64, dpi: u32) -> i32 {
+    (css * dpi as f64 / 96.0).round() as i32
+}
+
+fn attribute<T>(window: HWND, which: DWMWINDOWATTRIBUTE, value: T) -> bool {
+    unsafe { DwmSetWindowAttribute(window, which, (&raw const value).cast(), size_of::<T>() as u32) }.is_ok()
+}
+
+fn monitor_of(handle: HWND) -> MONITORINFO {
+    let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    unsafe { _ = GetMonitorInfoW(MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST), &mut info) };
+    info
+}
+
+/// `spot`, moved onto a screen that is there now; or a comfortable window on the screen with the mouse.
+fn starting_place(spot: Option<Spot>) -> Spot {
+    unsafe {
+        let mut mouse = POINT::default();
+        _ = GetCursorPos(&mut mouse);
+        let monitor = match spot {
+            Some(s) => {
+                let at = RECT { left: s.x, top: s.y, right: s.x + s.w, bottom: s.y + s.h };
+                MonitorFromRect(&at, MONITOR_DEFAULTTONEAREST)
+            }
+            None => MonitorFromPoint(mouse, MONITOR_DEFAULTTOPRIMARY),
+        };
+        let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        _ = GetMonitorInfoW(monitor, &mut info);
+        let (mut dpi, mut same) = (96, 96);
+        _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut same);
+        let work = info.rcWork;
+        let (width, height) = (work.right - work.left, work.bottom - work.top);
+        let mut spot = spot.unwrap_or_else(|| {
+            let (w, h) = (pixels(1280.0, dpi).min(width * 9 / 10), pixels(820.0, dpi).min(height * 9 / 10));
+            Spot { x: work.left + (width - w) / 2, y: work.top + (height - h) / 2, w, h, maximized: false }
+        });
+        spot.w = spot.w.clamp(pixels(SMALLEST.0, dpi), width.max(pixels(SMALLEST.0, dpi)));
+        spot.h = spot.h.clamp(pixels(SMALLEST.1, dpi), height.max(pixels(SMALLEST.1, dpi)));
+        // Enough of the title bar stays on the screen to take hold of.
+        spot.x = spot.x.clamp(work.left - spot.w / 2, work.right - spot.w / 2);
+        spot.y = spot.y.clamp(work.top, (work.bottom - spot.h / 2).max(work.top));
+        spot
+    }
+}
+
+impl Window {
+    pub fn open(id: Id, ghost: bool, spot: Option<Spot>, active: bool) -> Result<Rc<Self>> {
+        static REGISTER: Once = Once::new();
+        unsafe {
+            let program = GetModuleHandleW(None)?;
+            REGISTER.call_once(|| {
+                let class = WNDCLASSEXW {
+                    cbSize: size_of::<WNDCLASSEXW>() as u32,
+                    style: CS_DBLCLKS,
+                    lpfnWndProc: Some(procedure),
+                    hInstance: program.into(),
+                    hIcon: LoadIconW(Some(program.into()), PCWSTR(1 as _)).unwrap_or_default(),
+                    hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
+                    lpszClassName: CLASS,
+                    ..Default::default()
+                };
+                RegisterClassExW(&class);
+            });
+            let spot = starting_place(spot);
+            let handle = CreateWindowExW(
+                // Nothing is drawn by the window itself, so Windows' own material shows wherever the interface is see-through.
+                WS_EX_NOREDIRECTIONBITMAP,
+                CLASS,
+                w!("VANTA"),
+                WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+                spot.x,
+                spot.y,
+                spot.w,
+                spot.h,
+                None,
+                None,
+                Some(program.into()),
+                None,
+            )
+            .context("Windows couldn't open a window")?;
+            let window = Rc::new(Self {
+                handle,
+                id,
+                ghost,
+                scope: exec::new_scope(),
+                scene: Scene::new(handle)?,
+                input: Input::default(),
+                interface: RefCell::default(),
+                ready: Cell::default(),
+                layout: RefCell::default(),
+                showing: RefCell::default(),
+                backdrop: Cell::default(),
+                before_fullscreen: Cell::default(),
+                fullscreen: Cell::default(),
+                page_fullscreen: Cell::default(),
+                last_state: RefCell::default(),
+            });
+            OPEN.with_borrow_mut(|o| o.push(window.clone()));
+            attribute(handle, DWMWA_USE_IMMERSIVE_DARK_MODE, windows::core::BOOL(1));
+            window.dress();
+            let target: windows::Win32::System::Ole::IDropTarget = DropTarget::new(handle).into();
+            RegisterDragDrop(handle, &target).context("Nothing can be dropped on the window")?;
+            // The frame was measured before the window was known here.
+            SetWindowPos(handle, None, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)?;
+            let show = match (spot.maximized, active) {
+                (true, _) => SW_SHOWMAXIMIZED,
+                (false, true) => SW_SHOW,
+                (false, false) => SW_SHOWNOACTIVATE,
+            };
+            _ = ShowWindow(handle, show);
+            Ok(window)
+        }
+    }
+
+    pub fn spawn(self: &Rc<Self>, doing: &'static str, work: impl Future<Output = Result<()>> + 'static) {
+        exec::spawn(self.scope, async move {
+            if let Err(error) = work.await {
+                log::error(doing, &error);
+            }
+        });
+    }
+
+    pub fn dpi(&self) -> u32 {
+        unsafe { GetDpiForWindow(self.handle) }.max(96)
+    }
+
+    pub fn scale(&self) -> f64 {
+        self.dpi() as f64 / 96.0
+    }
+
+    pub fn maximized(&self) -> bool {
+        unsafe { IsZoomed(self.handle) }.as_bool()
+    }
+
+    pub fn minimized(&self) -> bool {
+        unsafe { IsIconic(self.handle) }.as_bool()
+    }
+
+    pub fn focused(&self) -> bool {
+        unsafe { GetForegroundWindow() == self.handle }
+    }
+
+    pub fn covers_screen(&self) -> bool {
+        self.fullscreen.get() || self.page_fullscreen.get()
+    }
+
+    /// Rounded corners and the material behind the window.
+    fn dress(&self) {
+        unsafe {
+            let contrast = high_contrast();
+            // Square when it covers the screen, or the corners would show what is behind.
+            let corners = if self.covers_screen() { DWMWCP_DONOTROUND } else { DWMWCP_ROUND };
+            attribute(self.handle, DWMWA_WINDOW_CORNER_PREFERENCE, corners);
+            let material = if contrast { DWMSBT_NONE } else { DWMSBT_MAINWINDOW };
+            let set = attribute(self.handle, DWMWA_SYSTEMBACKDROP_TYPE, material);
+            self.backdrop.set(set && !contrast);
+            // The material reaches under the whole window, not only the title bar.
+            let all = MARGINS { cxLeftWidth: -1, cxRightWidth: -1, cyTopHeight: -1, cyBottomHeight: -1 };
+            _ = DwmExtendFrameIntoClientArea(self.handle, &all);
+        }
+    }
+
+    pub fn state(&self) -> WindowState {
+        WindowState {
+            id: self.id.clone(),
+            ghost: self.ghost,
+            focused: self.focused(),
+            maximized: self.maximized(),
+            fullscreen: self.fullscreen.get(),
+            page_fullscreen: self.page_fullscreen.get(),
+            backdrop: self.backdrop.get(),
+            reduced_motion: !animations(),
+            high_contrast: high_contrast(),
+        }
+    }
+
+    /// Tells the interface when something about the window itself changed.
+    pub fn tell(&self) {
+        let state = self.state();
+        if self.last_state.borrow().as_ref() == Some(&state) {
+            return;
+        }
+        self.send("window.state", &state);
+        *self.last_state.borrow_mut() = Some(state);
+    }
+
+    /// An event for this window's interface.
+    pub fn send(&self, name: &str, data: &impl Serialize) {
+        let interface = self.interface.borrow().clone();
+        let Some(view) = interface.filter(|_| self.ready.get()) else { return };
+        let sent = serde_json::to_value(data)
+            .map_err(anyhow::Error::from)
+            .and_then(|data| Ok(serde_json::to_string(&vanta_core::api::Outgoing::Event { ev: name, data })?))
+            .and_then(|json| view.post(&json));
+        if let Err(error) = sent {
+            log::error("sending an event to the interface", &error);
+        }
+    }
+
+    pub fn size(&self) -> Size {
+        let mut r = RECT::default();
+        unsafe { _ = GetClientRect(self.handle, &mut r) };
+        let scale = self.scale();
+        Size { w: r.right as f64 / scale, h: r.bottom as f64 / scale }
+    }
+
+    fn edges(&self, r: &Rect) -> Edges {
+        let s = self.scale();
+        let at = |v: f64| (v * s).round() as i32;
+        Edges { left: at(r.x), top: at(r.y), right: at(r.x + r.w), bottom: at(r.y + r.h) }
+    }
+
+    /// The interface says where things are.
+    pub fn take_layout(self: &Rc<Self>, report: LayoutReport) -> Result<()> {
+        *self.layout.borrow_mut() = report;
+        self.arrange()
+    }
+
+    /// Puts every view where it belongs: after a new report, a new size, or a page that came or went.
+    pub fn arrange(self: &Rc<Self>) -> Result<()> {
+        if self.minimized() {
+            return Ok(());
+        }
+        let size = self.size();
+        let interface = self.interface.borrow().clone();
+        if let Some(view) = &interface {
+            view.place(self.edges(&Rect { x: 0.0, y: 0.0, w: size.w, h: size.h }), 0.0, 1.0)?;
+        }
+        let panes = {
+            let report = self.layout.borrow();
+            place::stretch(&report.panes, Size { w: report.width, h: report.height }, size)
+        };
+        let mut showing = Vec::new();
+        for pane in &panes {
+            let Some(page) = app().page(&pane.tab) else { continue };
+            page.view.place(self.edges(&pane.rect), (pane.radius * self.scale()) as f32, pane.opacity as f32)?;
+            showing.push(page);
+        }
+        let before = self.showing.replace(showing.clone());
+        let same = before.len() == showing.len() && before.iter().zip(&showing).all(|(a, b)| Rc::ptr_eq(a, b));
+        if !same {
+            self.scene.show_pages(showing.iter().map(|p| &p.view.layer))?;
+            for page in &before {
+                if !showing.iter().any(|p| Rc::ptr_eq(p, page)) {
+                    page.view.show(false)?;
+                }
+            }
+            for page in &showing {
+                page.view.show(true)?;
+            }
+        }
+        scene::commit()?;
+        if !same {
+            self.input.pages_changed(self);
+        }
+        Ok(())
+    }
+
+    /// The keyboard goes to the page in use, if there is one.
+    pub fn focus_page(&self) -> Result<()> {
+        let page = app().active_page(self);
+        if let Some(page) = page {
+            page.view.focus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC)?;
+        }
+        Ok(())
+    }
+
+    pub fn focus_interface(&self) -> Result<()> {
+        let interface = self.interface.borrow().clone();
+        if let Some(view) = interface {
+            view.focus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC)?;
+        }
+        Ok(())
+    }
+
+    pub fn minimize(&self) {
+        unsafe { _ = ShowWindow(self.handle, SW_MINIMIZE) };
+    }
+
+    pub fn toggle_maximize(&self) {
+        let way = if self.maximized() { SW_RESTORE } else { SW_MAXIMIZE };
+        unsafe { _ = ShowWindow(self.handle, way) };
+    }
+
+    pub fn bring_forward(&self) {
+        unsafe {
+            if self.minimized() {
+                _ = ShowWindow(self.handle, SW_RESTORE);
+            }
+            _ = SetForegroundWindow(self.handle);
+        }
+    }
+
+    pub fn spot(&self) -> Spot {
+        let placement = self.before_fullscreen.get().unwrap_or_else(|| placement(self.handle));
+        let r = placement.rcNormalPosition;
+        // That rectangle counts from the corner of the work area, windows are placed from the corner of the screen.
+        let monitor = monitor_of(self.handle);
+        let (dx, dy) = (monitor.rcWork.left - monitor.rcMonitor.left, monitor.rcWork.top - monitor.rcMonitor.top);
+        let maximized = placement.showCmd == SW_SHOWMAXIMIZED.0 as u32
+            || placement.showCmd == SW_SHOWMINIMIZED.0 as u32 && placement.flags.contains(WPF_RESTORETOMAXIMIZED);
+        Spot { x: r.left + dx, y: r.top + dy, w: r.right - r.left, h: r.bottom - r.top, maximized }
+    }
+
+    /// The person's full screen (F11) and a page's (a video) are two things: leaving one leaves the other alone.
+    pub fn set_fullscreen(self: &Rc<Self>, person: Option<bool>, page: Option<bool>) -> Result<()> {
+        let was = self.covers_screen();
+        self.fullscreen.set(person.unwrap_or(self.fullscreen.get()));
+        self.page_fullscreen.set(page.unwrap_or(self.page_fullscreen.get()));
+        let now = self.covers_screen();
+        if was != now {
+            const FRAME: u32 = WS_CAPTION.0 | WS_THICKFRAME.0;
+            unsafe {
+                let style = GetWindowLongW(self.handle, GWL_STYLE) as u32;
+                if now {
+                    self.before_fullscreen.set(Some(placement(self.handle)));
+                    // A maximized window can't be given a size of its own.
+                    SetWindowLongW(self.handle, GWL_STYLE, (style & !FRAME & !WS_MAXIMIZE.0) as i32);
+                    self.cover_screen()?;
+                } else {
+                    SetWindowLongW(self.handle, GWL_STYLE, (style | FRAME) as i32);
+                    if let Some(before) = self.before_fullscreen.take() {
+                        SetWindowPlacement(self.handle, &before)?;
+                    }
+                    let flags = SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER;
+                    SetWindowPos(self.handle, None, 0, 0, 0, 0, flags)?;
+                }
+                // Tells the taskbar to stay under this window.
+                if let Ok(bar) = CoCreateInstance::<_, ITaskbarList2>(&TaskbarList, None, CLSCTX_INPROC_SERVER) {
+                    _ = bar.HrInit().and_then(|()| bar.MarkFullscreenWindow(self.handle, now));
+                }
+            }
+            self.dress();
+        }
+        self.tell();
+        self.arrange()
+    }
+
+    fn cover_screen(&self) -> Result<()> {
+        let r = monitor_of(self.handle).rcMonitor;
+        let flags = SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER;
+        Ok(unsafe { SetWindowPos(self.handle, None, r.left, r.top, r.right - r.left, r.bottom - r.top, flags) }?)
+    }
+
+    fn views(&self) -> Vec<Rc<View>> {
+        let pages = self.showing.borrow().iter().map(|p| p.view.clone()).collect::<Vec<_>>();
+        self.interface.borrow().iter().cloned().chain(pages).collect()
+    }
+
+    /// Takes the window off the screen and ends its tasks. The tabs in it are the caller's business.
+    pub fn destroy(self: &Rc<Self>) {
+        unsafe {
+            _ = RevokeDragDrop(self.handle);
+            _ = DestroyWindow(self.handle);
+        }
+    }
+
+    fn message(self: &Rc<Self>, kind: u32, w: WPARAM, l: LPARAM) -> Result<Option<LRESULT>> {
+        if let Some(answer) = self.input.message(self, kind, w, l)? {
+            return Ok(Some(answer));
+        }
+        match kind {
+            WM_NCCALCSIZE if w.0 != 0 => {
+                let sizes = unsafe { &mut *(l.0 as *mut NCCALCSIZE_PARAMS) };
+                self.measure_frame(&mut sizes.rgrc[0], w, l);
+            }
+            WM_ERASEBKGND => return Ok(Some(LRESULT(1))),
+            WM_SIZE => {
+                self.arrange()?;
+                self.tell();
+                app().window_moved(self);
+            }
+            WM_MOVE => {
+                // The engine's own pop-ups (select lists, autofill) are placed by this.
+                for view in self.views() {
+                    unsafe { view.controller.NotifyParentWindowPositionChanged()? };
+                }
+                app().window_moved(self);
+            }
+            WM_GETMINMAXINFO => {
+                let info = unsafe { &mut *(l.0 as *mut MINMAXINFO) };
+                let dpi = self.dpi();
+                info.ptMinTrackSize = POINT { x: pixels(SMALLEST.0, dpi), y: pixels(SMALLEST.1, dpi) };
+            }
+            WM_DPICHANGED => {
+                let scale = (w.0 & 0xffff) as f64 / 96.0;
+                for view in self.views() {
+                    view.scale(scale)?;
+                }
+                let r = unsafe { *(l.0 as *const RECT) };
+                let flags = SWP_NOZORDER | SWP_NOACTIVATE;
+                unsafe { SetWindowPos(self.handle, None, r.left, r.top, r.right - r.left, r.bottom - r.top, flags)? };
+                if self.covers_screen() {
+                    self.cover_screen()?;
+                }
+                self.arrange()?;
+            }
+            WM_DISPLAYCHANGE if self.covers_screen() => self.cover_screen()?,
+            WM_ACTIVATE => {
+                let window = self.clone();
+                // Which window is in front is only settled once this message is done.
+                self.spawn("following the window's focus", async move {
+                    window.tell();
+                    app().window_activated(&window);
+                    Ok(())
+                });
+                return Ok(None);
+            }
+            WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED | WM_DWMCOMPOSITIONCHANGED => {
+                self.dress();
+                self.tell();
+                return Ok(None);
+            }
+            WM_GETOBJECT => return Ok(access::answer(self, w, l)),
+            WM_CLOSE => app().close_window(self),
+            WM_QUERYENDSESSION => {
+                app().save_now();
+                return Ok(Some(LRESULT(1)));
+            }
+            WM_DESTROY => {
+                OPEN.with_borrow_mut(|o| o.retain(|other| !Rc::ptr_eq(other, self)));
+                exec::end(self.scope);
+                self.showing.take();
+                self.interface.take();
+            }
+            _ => return Ok(None),
+        }
+        Ok(Some(LRESULT(0)))
+    }
+
+    /// The window keeps Windows' frame on the sides and below, where it is the invisible edge to resize by, and has none
+    /// above: there the interface draws to the edge.
+    fn measure_frame(&self, area: &mut RECT, w: WPARAM, l: LPARAM) {
+        if self.covers_screen() {
+            return;
+        }
+        let whole = *area;
+        unsafe { DefWindowProcW(self.handle, WM_NCCALCSIZE, w, l) };
+        area.top = whole.top;
+        if !self.maximized() {
+            return;
+        }
+        let dpi = self.dpi();
+        // A maximized window hangs over the screen by the width of its frame.
+        area.top += unsafe { GetSystemMetricsForDpi(SM_CYFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi) };
+        let screen = monitor_of(self.handle).rcMonitor;
+        for (edge, side) in [(ABE_LEFT, 0), (ABE_TOP, 1), (ABE_RIGHT, 2), (ABE_BOTTOM, 3)] {
+            let mut bar = APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, uEdge: edge, rc: screen, ..Default::default() };
+            // A hidden taskbar only comes out if the mouse can reach a line of the screen that isn't ours.
+            if unsafe { SHAppBarMessage(ABM_GETAUTOHIDEBAREX, &mut bar) } != 0 {
+                match side {
+                    0 => area.left += 2,
+                    1 => area.top += 2,
+                    2 => area.right -= 2,
+                    _ => area.bottom -= 2,
+                }
+            }
+        }
+    }
+}
+
+fn placement(handle: HWND) -> WINDOWPLACEMENT {
+    let mut placement = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+    unsafe { _ = GetWindowPlacement(handle, &mut placement) };
+    placement
+}
+
+pub fn animations() -> bool {
+    let mut on = windows::core::BOOL(1);
+    unsafe {
+        _ = SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some((&raw mut on).cast()), Default::default());
+    }
+    on.as_bool()
+}
+
+fn high_contrast() -> bool {
+    let mut state = HIGHCONTRASTW { cbSize: size_of::<HIGHCONTRASTW>() as u32, ..Default::default() };
+    unsafe {
+        _ = SystemParametersInfoW(SPI_GETHIGHCONTRAST, state.cbSize, Some((&raw mut state).cast()), Default::default());
+    }
+    state.dwFlags.contains(HCF_HIGHCONTRASTON)
+}
+
+/// A plain message from Windows itself, for when there is no interface to say it.
+pub fn alert(owner: Option<HWND>, text: &str) {
+    let text = wide(text);
+    unsafe { MessageBoxW(owner, text.ptr(), w!("VANTA"), MB_OK | MB_ICONWARNING) };
+}
+
+unsafe extern "system" fn procedure(handle: HWND, kind: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    if let Some(window) = find(handle) {
+        match window.message(kind, w, l) {
+            Ok(Some(answer)) => return answer,
+            Ok(None) => {}
+            Err(error) => log::error(&format!("handling window message {kind:#06x}"), &error),
+        }
+    }
+    unsafe { DefWindowProcW(handle, kind, w, l) }
+}

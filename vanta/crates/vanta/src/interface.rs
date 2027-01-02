@@ -1,0 +1,141 @@
+//! The interface's own web view: its files, its address and its link to the program.
+use crate::{app::app, areas, com::*, exec, input, log, on, view::*, window::{self, Window}};
+use anyhow::{Context, Result};
+use std::rc::Rc;
+use vanta_core::api::{Outgoing, Request};
+use crate::route::Target;
+use webview2_com::Microsoft::Web::WebView2::Win32::*;
+use windows::Win32::UI::Shell::SHCreateMemStream;
+use windows::core::{Interface, w};
+
+include!(concat!(env!("OUT_DIR"), "/files.rs"));
+
+const ORIGIN: &str = "https://vanta.ui/";
+const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; \
+    font-src 'self'; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+fn kind(path: &str) -> &'static str {
+    match path.rsplit('.').next().unwrap_or_default() {
+        "html" => "text/html; charset=utf-8",
+        "js" => "text/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "json" => "application/json",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "webp" => "image/webp",
+        "avif" => "image/avif",
+        "ico" => "image/x-icon",
+        "woff2" => "font/woff2",
+        "mp3" => "audio/mpeg",
+        "mp4" => "video/mp4",
+        "webm" => "video/webm",
+        "wasm" => "application/wasm",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Nothing but the files inside the program is ever answered, whatever was asked.
+fn file(address: &str) -> Option<(&'static str, &'static [u8])> {
+    let path = address.strip_prefix(ORIGIN)?.split(['?', '#']).next()?;
+    let path = if path.is_empty() { "index.html" } else { path };
+    FILES.iter().find(|(name, _)| &name[1..] == path).map(|(name, bytes)| (kind(name), *bytes))
+}
+
+/// Opens the interface in `window`.
+pub async fn open(window: &Rc<Window>) -> Result<()> {
+    let engine = app().engine().context("The browser engine isn't running")?;
+    let profile = Profile { name: "Shell".into(), private: false };
+    let view = Rc::new(View::new(&engine, window.handle, &profile, true).await?);
+    unsafe {
+        let settings: ICoreWebView2Settings8 = view.core.Settings()?.cast()?;
+        settings.SetAreDefaultContextMenusEnabled(false)?;
+        settings.SetAreDevToolsEnabled(cfg!(feature = "qa"))?;
+        settings.SetAreHostObjectsAllowed(false)?;
+        settings.SetAreBrowserAcceleratorKeysEnabled(false)?;
+        settings.SetAreDefaultScriptDialogsEnabled(false)?;
+        settings.SetIsStatusBarEnabled(false)?;
+        settings.SetIsZoomControlEnabled(false)?;
+        settings.SetIsPinchZoomEnabled(false)?;
+        settings.SetIsSwipeNavigationEnabled(false)?;
+        settings.SetIsPasswordAutosaveEnabled(false)?;
+        settings.SetIsGeneralAutofillEnabled(false)?;
+        view.core.AddWebResourceRequestedFilterWithRequestSourceKinds(
+            w!("*"),
+            COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+            COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL,
+        )?;
+    }
+    let (events, core) = (&view.events, &view.core);
+    let environment = engine.environment.clone();
+    on!(events, core, add_WebResourceRequested, remove_WebResourceRequested, WebResourceRequestedEventHandler, |args| {
+        let Some(args) = args else { return Ok(()) };
+        let request = unsafe { args.Request()? };
+        let found = file(&text(|t| unsafe { request.Uri(t) }));
+        let (status, reason) = if found.is_some() { (200, w!("OK")) } else { (404, w!("Not Found")) };
+        let (kind, bytes) = found.unwrap_or(("text/plain", b""));
+        let headers = wide(format!(
+            "Content-Type: {kind}\r\nContent-Security-Policy: {POLICY}\r\nX-Content-Type-Options: nosniff\r\n\
+             Referrer-Policy: no-referrer\r\nCache-Control: no-store"
+        ));
+        unsafe {
+            let body = SHCreateMemStream(Some(bytes));
+            args.SetResponse(&environment.CreateWebResourceResponse(body.as_ref(), status, reason, headers.ptr())?)?;
+        }
+    });
+    on!(events, core, add_NavigationStarting, remove_NavigationStarting, NavigationStartingEventHandler, |args| {
+        let Some(args) = args else { return Ok(()) };
+        if !text(|t| unsafe { args.Uri(t) }).starts_with(ORIGIN) {
+            unsafe { args.SetCancel(true)? };
+        }
+    });
+    on!(events, core, add_NewWindowRequested, remove_NewWindowRequested, NewWindowRequestedEventHandler, |args| {
+        if let Some(args) = args {
+            unsafe { args.SetHandled(true)? };
+        }
+    });
+    let handle = window.handle;
+    on!(events, core, add_WebMessageReceived, remove_WebMessageReceived, WebMessageReceivedEventHandler, |args| {
+        let (Some(args), Some(window)) = (args, window::find(handle)) else { return Ok(()) };
+        if !text(|t| unsafe { args.Source(t) }).starts_with(ORIGIN) {
+            return Ok(());
+        }
+        let message = text(|t| unsafe { args.WebMessageAsJson(t) });
+        let request: Request = serde_json::from_str(&message).context("The interface said something that isn't a request")?;
+        // The engine is in the middle of its own work here, so the answer starts from the loop.
+        exec::spawn(window.scope, answer(window.clone(), request));
+    });
+    on!(events, core, add_ProcessFailed, remove_ProcessFailed, ProcessFailedEventHandler, |args| {
+        let Some(args) = args else { return Ok(()) };
+        let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+        unsafe { args.ProcessFailedKind(&mut kind)? };
+        app().process_failed(kind, None);
+        if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
+            && let Some(window) = window::find(handle)
+        {
+            app().reopen_interface(&window);
+        }
+    });
+    input::follow(&view, Target::Interface, move || window::find(handle))?;
+    view.scale(window.scale())?;
+    window.scene.show_interface(&view.layer)?;
+    *window.interface.borrow_mut() = Some(view.clone());
+    window.arrange()?;
+    view.navigate(ORIGIN)
+}
+
+async fn answer(window: Rc<Window>, request: Request) {
+    let id = request.id;
+    let area = request.area.clone();
+    let reply = match areas::run(&window, request).await {
+        Ok(ok) => Outgoing::Ok { re: id, ok },
+        Err(error) => {
+            log::error(&format!("a request to {area}"), &error);
+            Outgoing::Err { re: id, err: error.to_string() }
+        }
+    };
+    let view = window.interface.borrow().clone();
+    let sent = serde_json::to_string(&reply).map_err(Into::into).and_then(|json| view.map_or(Ok(()), |v| v.post(&json)));
+    if let Err(error) = sent {
+        log::error("answering the interface", &error);
+    }
+}
