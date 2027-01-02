@@ -54,7 +54,7 @@ fn manners(source: &str, many: bool) -> Manners {
         "npm" => (&[(10, 60)], 300),
         "hackernews" => (&[(30, 60)], 120),
         "weather" => (&[(20, 60)], 600),
-        "money" => (&[(20, 60)], 3600),
+        "frankfurter" | "exchange-api" => (&[(20, 60)], 3600),
         "globalvoices" => (&[(1, 10)], 3600),
         "gdelt" => (&[(1, 6)], 600),
         "stackexchange" => (&[(1, 1), (200, 86400)], 600),
@@ -290,7 +290,8 @@ impl Client {
             }
             if let Some(quiet) = wants_quiet(&answer) {
                 lock(&self.records).entry(source.into()).or_default().leave_alone(quiet, Instant::now());
-                return Err("It is asked too often right now.".into());
+                // Wikimedia answers 200 when its servers are behind and it was asked to say so.
+                return Err(if matches!(answer.status, 429 | 403) { "It is asked too often right now." } else { "It is too busy right now." }.into());
             }
             if !(200..300).contains(&answer.status) {
                 return Err(match answer.status {

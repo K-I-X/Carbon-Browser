@@ -1,15 +1,18 @@
 //! Asks every source that may be on a few real questions, as the browser would. Samples can't show that a source has changed.
-use super::now;
+use super::{lock, now};
 use std::{
     collections::HashMap,
-    sync::atomic::AtomicBool,
+    sync::{Mutex, atomic::AtomicBool},
     thread,
     time::{Duration, Instant},
 };
-use vanta_core::api::search::{Search, SearchKind};
+use vanta_core::api::{
+    Id,
+    search::{Search, SearchKind},
+};
 use vanta_search::{
     run::converse,
-    source::{Ask, Fetch, Reply},
+    source::{Ask, Fetch, Reply, Request},
     sources::{self, CHANGED, net::Client},
     understand,
 };
@@ -51,6 +54,21 @@ const QUESTIONS: &[(&str, SearchKind, &str, Has)] = &[
     ("exchange-api", SearchKind::Web, "سعر الإيثيريوم", Has::Card),
 ];
 
+/// Keeps what came last, so that a change can be seen in the log.
+struct Seen {
+    client: Client,
+    last: Mutex<String>,
+}
+
+impl Fetch for Seen {
+    fn fetch(&self, source: &Id, request: &Request, stop: &AtomicBool) -> Result<Vec<u8>, String> {
+        lock(&self.last).clear();
+        let answer = self.client.fetch(source, request, stop)?;
+        *lock(&self.last) = String::from_utf8_lossy(&answer).chars().take(1500).collect();
+        Ok(answer)
+    }
+}
+
 #[derive(Debug, PartialEq)]
 enum Verdict {
     /// What came, in a few words.
@@ -84,7 +102,7 @@ fn judge(came: Result<Reply, String>, wanted: Has) -> Verdict {
 
 /// An error when a source has changed. One that is down is only told.
 pub fn run() -> Result<(), String> {
-    let client = Client::new();
+    let client = Seen { client: Client::new(), last: Mutex::default() };
     let sources: HashMap<String, _> = sources::all(&sources::Setup::default()).into_iter().filter(|s| s.about().needs.is_none()).map(|s| (s.about().id, s)).collect();
     let mut changed = 0;
     let mut tell = |id: &str, question: &str, ms: u128, verdict: Verdict| match verdict {
@@ -94,6 +112,7 @@ pub fn run() -> Result<(), String> {
         Verdict::Changed(why) => {
             changed += 1;
             println!("::error title={id}::{question}: {why} ({ms} ms)");
+            println!("{id:<13} sent: {}", lock(&client.last).replace(char::is_control, " "));
         }
     };
     for &(id, kind, text, wanted) in QUESTIONS {
