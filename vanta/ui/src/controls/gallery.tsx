@@ -18,9 +18,9 @@ connect(mock);
 watchLayout();
 await start();
 const from = new URLSearchParams(location.search);
-const set = (key: string, value: string | number | boolean) => void call("settings", { cmd: "set", key, value });
-for (const [key, value] of from) if (key.includes(".")) set(key, value === "true" ? true : value === "false" ? false : isNaN(Number(value)) || key === "appearance.rows" ? value : Number(value));
-if (from.has("theme")) set("appearance.theme", from.get("theme")!);
+const set = (key: string, value: string | number | boolean) => call("settings", { cmd: "set", key, value });
+for (const [key, value] of from) if (key.includes(".")) await set(key, value === "true" ? true : value === "false" ? false : isNaN(Number(value)) || key === "appearance.rows" ? value : Number(value));
+if (from.has("theme")) await set("appearance.theme", from.get("theme")!);
 const only = from.get("only");
 
 // A state is a pseudo-class, which a page can't switch on. So every rule with one gets a twin with a class.
@@ -35,7 +35,7 @@ function twins() {
   };
   for (const sheet of document.styleSheets) walk(sheet.cssRules);
   const style = document.createElement("style");
-  style.textContent = `@layer controls { ${made.join("\n")} .is-focus { outline: 1.5px solid var(--point); outline-offset: 2px } .v-line.is-focus.is-focus { outline: 0 } }`;
+  style.textContent = `@layer controls { ${made.join("\n")} .is-focus { outline: 1.5px solid var(--point); outline-offset: 2px } .v-line.is-focus.is-focus, .v-field.is-focus { outline: 0 } }`;
   document.head.append(style);
 }
 

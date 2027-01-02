@@ -109,7 +109,10 @@ function Frame({ layer }: { layer: Layer }) {
       if (!layer.at || layer.gone) return;
       element.style.maxHeight = "";
       const size = { w: element.offsetWidth, h: element.offsetHeight };
-      const spot = place(rectOf(layer.at), size, { w: innerWidth, h: innerHeight }, layer.side ?? "below", layer.align ?? "start", layer.gap ?? 4);
+      const at = rectOf(layer.at);
+      // The first line of a submenu stands level with the line it belongs to.
+      if (layer.parent && layer.kind === "menu") at.y -= 6;
+      const spot = place(at, size, { w: innerWidth, h: innerHeight }, layer.side ?? "below", layer.align ?? "start", layer.gap ?? 4);
       Object.assign(element.style, { left: `${Math.round(spot.x)}px`, top: `${Math.round(spot.y)}px`, maxHeight: `${Math.floor(spot.height)}px` });
       element.dataset.side = spot.side;
       remeasure();
@@ -128,7 +131,7 @@ function Frame({ layer }: { layer: Layer }) {
   }, []);
   const { body: Body } = layer;
   return (
-    <div class={`v-layer v-${layer.kind}`} ref={box} tabIndex={-1} data-lamp={layer.kind === "tip" ? undefined : ""} data-gone={layer.gone || undefined} style={{ zIndex: layer.kind === "tip" ? 1 : undefined }}>
+    <div class={`v-layer v-${layer.kind}`} ref={box} tabIndex={-1} data-lamp={layer.kind === "tip" ? undefined : "rim"} data-gone={layer.gone || undefined} style={{ zIndex: layer.kind === "tip" ? 1 : undefined }}>
       <Body layer={layer} />
     </div>
   );

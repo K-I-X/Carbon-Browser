@@ -3,6 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { Icon } from "../icons/Icon";
 import type { IconName } from "../icons/icons";
+import { plate } from "../motion";
 import { focusable, isOpen, openLayer, type At, type Layer, type LayerWish } from "./layer";
 import { heading } from "./place";
 import { ariaKeys, keyWords, letters, typed } from "./words";
@@ -39,7 +40,11 @@ function Lines({ layer, items, label, list }: { layer: Layer; items: Items; labe
   const shown = items.filter((i) => !!i).filter((i, at, now) => i !== "-" || (at > 0 && at < now.length - 1 && now[at - 1] !== "-"));
   const slot = shown.some((i) => i !== "-" && !("row" in i) && (i.icon || i.on !== undefined));
 
-  useLayoutEffect(() => () => clearTimeout(mine.timer), []);
+  const lit = useRef<ReturnType<typeof plate>>(null);
+  useLayoutEffect(() => {
+    lit.current = plate(box.current!, { items: ".v-line", kind: "silver", follow: false });
+    return () => (clearTimeout(mine.timer), lit.current!.stop());
+  }, []);
 
   const choose = (item: Item) => {
     let root = layer;
@@ -53,7 +58,7 @@ function Lines({ layer, items, label, list }: { layer: Layer; items: Items; labe
     mine.of = at;
     at.setAttribute("aria-expanded", "true");
     mine.sub = openMenu(at, typeof item.items === "function" ? item.items() : item.items!, item.label, {
-      parent: layer, side: "right", gap: -3, keyboard, closed: () => at.setAttribute("aria-expanded", "false"),
+      parent: layer, side: "right", gap: 3, keyboard, closed: () => at.setAttribute("aria-expanded", "false"),
       // Opened by pointing, it waits: the keyboard stays on the line that opened it.
       ...(!keyboard && { first: () => at as HTMLElement }),
     });
@@ -114,7 +119,9 @@ function Lines({ layer, items, label, list }: { layer: Layer; items: Items; labe
   };
 
   return (
-    <div class="v-lines scroll" ref={box} role={list ? "listbox" : "menu"} aria-label={label} onKeyDown={keyDown} onContextMenu={(e) => e.preventDefault()}>
+    <div class="v-lines scroll" ref={box} role={list ? "listbox" : "menu"} aria-label={label} onKeyDown={keyDown}
+      onFocusIn={(e) => lit.current!.show((e.target as Element).closest<HTMLElement>(".v-line"))} onFocusOut={(e) => box.current!.contains(e.relatedTarget as Node) || lit.current!.show(null)}
+      onContextMenu={(e) => e.preventDefault()}>
       {shown.map((item, i) => {
         if (item === "-") return <hr key={i} role={list ? "presentation" : "separator"} />;
         if ("row" in item) return <div key={i} class="v-line-row" data-row role="group" aria-label={item.label}>{item.row}</div>;

@@ -11,11 +11,12 @@ http://localhost:5300/gallery.html for every control in every state and theme.
   ground); on is `--face` with `--on-plate` and `--on-plate2`; `--warn` `--bad` `--good`; folders `--f1` to `--f7`.
 - Type: `font: var(--base)`, `--fine`, `--second`, `--read`, `--section`, `--title`, `--readout`, `--readout-big`. Classes `second`,
   `dim`, `cut` (one line with an ellipsis), `link`, `scroll` (thin bars), `hidden` (for screen readers only).
-- Movement: `var(--t-key)`, `--t-menu`, `--t-page`, `--t-needle` and `--ease`. Multiply distances by `var(--move)`, which is 0
+- Anything a hand moves, and the lamp and the plate, come from `ui/src/motion/`. For simple fades and slides: `var(--t-key)`, `--t-menu`, `--t-page`, `--t-needle` and `--ease`. Multiply distances by `var(--move)`, which is 0
   when movement is off. In scripts: `element.animate(…, ms(180))` from `look/look`, and `calm` to know.
 - **The window's own ground is `--window`**, which lets Windows' material through. Paint it on the bars, never on `body`:
   web pages lie under the interface and would be covered.
-- Heights of rows: `--row` in CSS, `row.value` in a script. A person can change it, so don't write 28.
+- Heights of rows: `--row` in CSS (32; 28 compact, 36 roomy), `row.value` in a script, and `--row-icon` for the icons of tabs (20; 16
+  compact). A person can change them, so don't write numbers.
 - Give any text from outside `dir="auto"`, and numbers in `style` a unit (Preact 11 adds none).
 - Styles of `look` and `controls` are in layers, so plain rules in your own file always win. Our classes start with `v-`.
 - A theme is plain data (`look/theme.ts`). `readTheme(json)` checks one from a file or says what is wrong with it,
@@ -56,5 +57,23 @@ Opening things:
 - All of these, and every tooltip, go through `openLayer` in `controls/layer.tsx`. It tells the layout report, gives the
   keyboard back where it was, and closes on Escape, a click outside and leaving the window. Don't build your own; a card
   that appears on hover is `openLayer({ kind: "card", at, body })`, which leaves the mouse and keyboard alone.
+- Keys, menus, cards, dialogs and toasts already catch the lamp, and menus and choices already have the gliding plate. On your own
+  surfaces with words on them use `data-lamp="rim"`.
 - A tooltip is `data-tip="…"` on any element, with `data-keys` for the shortcut.
 - After a menu from the toolbar closes, the keyboard is on its button. Pass `closed` to give it back to the page.
+
+## The logo, the dials and the first launch: `ui/src/dial/`, `ui/src/intro/`, `brand/`
+
+Look at them at http://localhost:5300/tests/dial/bench.html (`?dials`, `?empty`, `?theme=glacier`) and `/tests/dial/intro.html` (`?hold=2.5` stops
+the film there, `?starting` is the starting mark).
+
+- The logo is numbers in `dial/mark.ts`; the interface, the film and `node brand/make.mjs` (every icon and picture) draw from them.
+  `<Mark size={17} />` picks the right cut for its size; `flat` is one colour, `onLight` the dark one for light ground.
+- `<DayDial slices planned since onTurn onSlice onPlanned />` fills its parent. Slices are five minutes long, in order, and may hold any
+  more fields: the callbacks give your own object back. Fetch a day in `onTurn`. Without data it is a clock. Put what you lay on the metal in `--ink`.
+- `<AssistantDial seconds busy />`, `<FocusDial total left>`, `<LoadingScale stage />`, `<MemoryScale used target />`, `<Swatch of={theme} />`. Give them
+  measured values only. They draw when a value changes and never in between, so there is nothing to stop.
+- A dial of your own: `useCanvas(draw, deps)` is sharp on every screen and follows theme, type and high contrast; `usePixels` is for
+  metal, which comes after the first frame. Read colours with `token("--mark")`.
+- `<Intro onDone><Welcome /></Intro>`: what is inside is drawn under the end of the film. Mark an element there with `data-intro-mark` and put
+  a `<Mark>` in it: the logo travels to it. `autofocus` gets the keyboard. Times for the picture, the lettering and the sound are all in `CUE` (`film.ts`).

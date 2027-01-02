@@ -3,6 +3,7 @@ import type { ButtonHTMLAttributes } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { Icon } from "../icons/Icon";
 import type { IconName } from "../icons/icons";
+import { plate } from "../motion";
 import { isOpen } from "./layer";
 import { openMenu, type Items } from "./menu";
 import { letters, px, typed } from "./words";
@@ -38,18 +39,12 @@ export function Choice<V extends string>({ options, value, onChange, label, disa
   const box = useRef<HTMLDivElement>(null);
   const all = options.map(full);
   const words = all.map((o) => o.label).join();
+  const under = useRef<ReturnType<typeof plate>>(null);
   useLayoutEffect(() => {
-    const element = box.current!;
-    const measure = () => {
-      const on = element.querySelector<HTMLElement>("[aria-checked=true]");
-      element.style.setProperty("--x", `${on?.offsetLeft ?? 0}px`);
-      element.style.setProperty("--w", `${on?.offsetWidth ?? 0}px`);
-    };
-    measure();
-    const seen = new ResizeObserver(measure);
-    seen.observe(element);
-    return () => seen.disconnect();
-  }, [value, words]);
+    under.current = plate(box.current!, { items: "button", kind: "silver", follow: false });
+    return under.current.stop;
+  }, []);
+  useLayoutEffect(() => under.current!.show(box.current!.querySelector<HTMLElement>("[aria-checked=true]")), [value, words]);
   const keyDown = (e: KeyboardEvent) => {
     const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     const can = all.filter((o) => !o.off);

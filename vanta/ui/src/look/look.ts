@@ -1,6 +1,7 @@
 // Puts the chosen look on the page. Importing this is enough: it follows the settings from then on. Components read CSS
 // variables; the few that draw or measure by themselves (a dial, a long list) read the signals below.
 import { computed, effect, signal } from "@preact/signals";
+import { life } from "../motion";
 import { boot, settings, win } from "../state/store";
 import "./look.css";
 import { THEMES } from "./themes";
@@ -39,12 +40,6 @@ export const worn = computed(() => colours(theme.value, wish.value));
 /** The height of a tab, a line in a list and so on, in pixels. In CSS it is `--row`. */
 export const row = computed(() => Number(read("appearance.rows", "32")));
 
-/** How much VANTA moves. Windows' own wish for less wins, unless the person said in Accessibility that it shouldn't. */
-export const life = computed((): "full" | "calm" | "off" => {
-  const motion = read("accessibility.motion", "system"), wanted = read("appearance.life", "full");
-  if (motion === "less" || (motion === "system" && win.value?.reducedMotion)) return "off";
-  return wanted === "calm" || wanted === "off" ? wanted : "full";
-});
 /** Nothing slides or grows, things only fade. */
 export const calm = computed(() => life.value === "off");
 /** How long something that takes `n` milliseconds should take for this person, for `element.animate`. */
@@ -75,7 +70,6 @@ effect(() => {
   root.style.setProperty("--r-pane", `${read("appearance.corners", 7)}px`);
   root.style.setProperty("--speed", String(read("appearance.speed", 1)));
   root.style.setProperty("--row-icon", row.value < 32 ? "16px" : "20px");
-  root.dataset.life = life.value;
   root.dataset.focus = read("accessibility.focus", false) ? "always" : "keyboard";
   // The first theme is simply there. Later ones fade in.
   if (!root.dataset.worn) requestAnimationFrame(() => requestAnimationFrame(() => (root.dataset.worn = "")));
