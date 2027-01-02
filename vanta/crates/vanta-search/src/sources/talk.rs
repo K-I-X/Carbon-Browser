@@ -4,6 +4,7 @@ use crate::{
     source::{Ask, Reply, Request, Source},
     understand::Want,
 };
+use std::time::Duration;
 use vanta_core::api::search::{SearchKind, Source as About};
 
 const TALK: &str = "hacker news|hackernews|forum|discussion|discussions|opinions|reddit";
@@ -45,7 +46,8 @@ impl Source for HackerNews {
         if !when.is_empty() {
             asked.push(("numericFilters", &when));
         }
-        vec![Request::get(address(base, &asked))]
+        // Three of six live questions took longer than the usual four seconds. Late answers stand below, so waiting costs nothing.
+        vec![Request { wait: Duration::from_secs(7), ..Request::get(address(base, &asked)) }]
     }
 
     fn read(&self, ask: &Ask, had: &[Vec<u8>]) -> Result<Reply, String> {
