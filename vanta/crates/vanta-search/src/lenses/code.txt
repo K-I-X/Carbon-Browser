@@ -1,0 +1,23 @@
+! name: Documentation for programmers
+! description: Official documentation and questions with answers before tutorials that copy them
+! author: VANTA
+! license: CC0-1.0
+
+$boost=5,site=developer.mozilla.org
+$boost=5,site=docs.python.org
+$boost=5,site=doc.rust-lang.org
+$boost=5,site=docs.rs
+$boost=5,site=learn.microsoft.com
+$boost=5,site=go.dev
+$boost=5,site=nodejs.org
+$boost=4,site=kernel.org
+$boost=4,site=sqlite.org
+$boost=4,site=postgresql.org
+$boost=3,site=stackoverflow.com
+$boost=3,site=stackexchange.com
+$boost=3,site=github.com
+$boost=3,site=wiki.archlinux.org
+|https://docs.$boost=2
+/documentation/$boost=2
+$downrank=4,site=w3schools.com
+$downrank=4,site=geeksforgeeks.org

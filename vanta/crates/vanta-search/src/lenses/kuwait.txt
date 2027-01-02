@@ -1,0 +1,13 @@
+! name: Kuwait first · الكويت أولًا
+! description: Kuwait's own sites and its government before others · مواقع الكويت وجهاتها الحكومية قبل غيرها
+! author: VANTA
+! license: CC0-1.0
+
+$boost=6,site=gov.kw
+$boost=4,site=edu.kw
+$boost=4,site=kw
+$boost=3,site=kuna.net.kw
+/kuwait$boost=2
+/الكويت$boost=2
+kuwait$intitle,boost=2
+الكويت$intitle,boost=2

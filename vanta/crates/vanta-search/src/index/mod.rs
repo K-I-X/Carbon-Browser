@@ -9,7 +9,7 @@ mod write;
 
 pub use near::{apart, print};
 pub use read::{Entry, Known, Reader};
-pub(crate) use write::{cut, language};
+pub(crate) use write::{bare_title, cut, file_type, language};
 pub use write::{Added, Writer};
 
 use serde::{Deserialize, Serialize};

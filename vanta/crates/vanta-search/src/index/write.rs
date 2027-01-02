@@ -455,9 +455,7 @@ fn tags(document: &Document, host: &str, path: &str) -> String {
     if document.official {
         tags.push("=official".into());
     }
-    if let Some(date) = document.date {
-        tags.push(format!("=y{}", crate::time::year(date)));
-    }
+    tags.push(document.date.map_or("=undated".into(), |date| format!("=y{}", crate::time::year(date))));
     tags.join(" ")
 }
 

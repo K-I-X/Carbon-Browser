@@ -16,6 +16,22 @@ pub struct Shortcut {
     pub url: String,
 }
 
+/// The shortcut that begins or ends what was typed, and the rest of the words. The person's own come first. `None` when
+/// nobody knows the name: `css !important` is a search.
+pub fn take(text: &str, own: &[Shortcut], arabic: bool) -> Option<(Shortcut, String)> {
+    let text = text.trim();
+    let name = |word: &str| word.strip_prefix('!').filter(|n| is_name(n)).map(str::to_lowercase);
+    let (first, after) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
+    let (before, last) = text.rsplit_once(char::is_whitespace).unwrap_or(("", text));
+    [(first, after), (last, before)].into_iter().find_map(|(word, rest)| {
+        let name = name(word)?;
+        let found = own.iter().find(|s| s.name.to_lowercase() == name).cloned().or_else(|| find(&name))?;
+        // Wikipedia in the language of the page.
+        let found = if arabic && found.site == "wikipedia.org" { find("war").unwrap_or(found) } else { found };
+        Some((found, rest.trim().to_string()))
+    })
+}
+
 pub(crate) fn is_name(name: &str) -> bool {
     (1..=30).contains(&name.chars().count()) && name.chars().all(|c| c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | '+')) && name.contains(char::is_alphanumeric)
 }
@@ -90,6 +106,20 @@ mod tests {
         assert_eq!(find("!YOUTUBE").unwrap().name, "yt");
         assert_eq!(find("w").unwrap().go(" "), "https://wikipedia.org/");
         assert_eq!(find("no-such-thing"), None);
+    }
+
+    #[test]
+    fn a_shortcut_is_taken_from_either_end_and_only_when_it_is_known() {
+        let took = |text: &str| take(text, &[], false).map(|(s, words)| (s.name, words));
+        assert_eq!(took("!w sea otters"), Some(("wikipedia".into(), "sea otters".into())));
+        assert_eq!(took("sea otters !YT"), Some(("yt".into(), "sea otters".into())));
+        assert_eq!(took("!yt"), Some(("yt".into(), String::new())));
+        for text in ["css !important", "sea !w otters", "hello! world", "!", "", "!! x"] {
+            assert_eq!(took(text), None, "{text}");
+        }
+        let own = Shortcut { name: "W".into(), url: "https://my.wiki/?q=%s".into(), site: "my.wiki".into(), ..find("w").unwrap() };
+        assert_eq!(take("!w x", &[own], true).unwrap().0.go("x"), "https://my.wiki/?q=x");
+        assert_eq!(take("!w x", &[], true).unwrap().0.site, "ar.wikipedia.org");
     }
 
     #[test]

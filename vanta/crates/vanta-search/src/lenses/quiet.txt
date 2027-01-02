@@ -1,0 +1,14 @@
+! name: Less noise
+! description: Leaves out picture boards and pages that only collect what others wrote
+! author: VANTA
+! license: CC0-1.0
+
+never pinterest.com
+never pinterest.co.uk
+never quora.com
+lower scribd.com 4
+lower slideshare.net 3
+/tag/$downrank=3
+/tags/$downrank=3
+/category/$downrank=2
+/amp/$downrank=2

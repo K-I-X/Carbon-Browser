@@ -1,0 +1,398 @@
+//! Puts results in order, VANTA's own and those of every source by the same rules. Every factor is in `weights`.
+use crate::{
+    index::{Entry, apart, bare_title, site_and_path},
+    look::{Hit, Sought},
+    rules::{Ruled, Rules},
+    understand::{Field, Query, Want},
+    weights::{self, Factor},
+    words::{self, Word},
+};
+use std::collections::HashMap;
+use vanta_core::{
+    address::page_key,
+    api::{
+        Id, Millis,
+        search::{Found, Offer, SearchKind},
+    },
+};
+
+/// What the order depends on besides the words.
+pub struct Scene<'a> {
+    pub query: &'a Query,
+    pub sought: &'a Sought,
+    pub kind: SearchKind,
+    /// The person's country.
+    pub region: Option<&'a str>,
+    /// Where `near` is.
+    pub origin: Option<(f64, f64)>,
+    pub now: Millis,
+    pub rules: &'a Rules,
+}
+
+/// A result being judged. One from a source has what the source said; `entry.id` is 0 then.
+#[derive(Debug, Clone, Default)]
+pub struct Item {
+    pub entry: Entry,
+    /// The text of a page of the index, or a source's snippet.
+    pub text: String,
+    pub offer: Option<Offer>,
+    title: Vec<Word>,
+    names: Vec<Vec<Word>>,
+    address: Vec<Word>,
+    pub(crate) body: Vec<Word>,
+    /// Who found it, and for external sources at which place, from 0.
+    pub sources: Vec<(Id, Option<usize>)>,
+    pub parts: Vec<(Factor, f64)>,
+    pub score: f64,
+    /// What a lens says about it.
+    pub ruled: Option<Ruled>,
+    /// How much of what was asked it has, 0 to 1.
+    pub covers: f64,
+}
+
+impl Item {
+    pub fn new(entry: Entry, text: String, source: Id, order: Option<usize>) -> Item {
+        Item {
+            title: words::split(bare_title(&entry.title, &entry.site, &entry.host)),
+            names: entry.names.iter().map(|n| words::split(n)).collect(),
+            address: words::split(&vanta_core::address::show_text(&entry.url)),
+            body: words::split(&text),
+            sources: vec![(source, order)],
+            entry,
+            text,
+            ..Item::default()
+        }
+    }
+
+    /// From an external source.
+    pub fn from(found: &Found, kind: SearchKind, source: Id, order: usize, standing: Option<f64>) -> Item {
+        let join = |words: &[vanta_core::api::search::Words]| words.iter().map(|w| w.text.as_str()).collect::<String>();
+        let entry = Entry {
+            url: found.url.clone(),
+            title: join(&found.title),
+            kind,
+            language: found.language.as_deref().map(crate::index::language),
+            host: site_and_path(&found.url).0,
+            date: found.date,
+            standing: standing.unwrap_or(weights::UNKNOWN_STANDING),
+            place: found.place.clone(),
+            picture: found.picture.clone(),
+            length: found.length,
+            ..Entry::default()
+        };
+        Item { offer: found.offer.clone(), ..Item::new(entry, join(&found.snippet), source, Some(order)) }
+    }
+
+    /// The text of a page of the index is read only when the page has a chance.
+    pub fn read(&mut self, text: String) {
+        self.body = words::split(&text);
+        self.text = text;
+    }
+
+    fn part(&mut self, factor: Factor, value: f64) {
+        if value != 0.0 {
+            self.parts.push((factor, value * factor.weight()));
+        }
+    }
+
+    /// Judges the result. `whole` is false for a first look without the text: then the text gets the benefit of the doubt.
+    pub fn judge(&mut self, scene: &Scene, whole: bool) {
+        let (query, sought) = (scene.query, scene.sought);
+        self.parts.clear();
+        let hits = |words: &[Word]| sought.hits(words);
+        let (title, address, body) = (hits(&self.title), hits(&self.address), hits(&self.body));
+        let names: Vec<Vec<Hit>> = self.names.iter().map(|n| hits(n)).collect();
+
+        let total: f64 = sought.clauses.iter().map(|c| c.weight).sum();
+        let best = |lists: &[&[Hit]]| -> Vec<f64> {
+            let mut best = vec![0.0f64; sought.clauses.len()];
+            for hit in lists.iter().copied().flatten() {
+                if let Some(b) = best.get_mut(hit.clause) {
+                    *b = b.max(hit.fit);
+                }
+            }
+            best
+        };
+        let share = |best: &[f64]| -> f64 {
+            if total <= 0.0 { 0.0 } else { best.iter().zip(&sought.clauses).map(|(b, c)| b * c.weight).sum::<f64>() / total }
+        };
+        let (named, _) = (names.iter().map(Vec::as_slice).chain([title.as_slice()]).map(|h| (share(&best(&[h])), h)))
+            .fold((0.0, title.as_slice()), |a, b| if b.0 > a.0 { b } else { a });
+        let everywhere: Vec<&[Hit]> = names.iter().map(Vec::as_slice).chain([title.as_slice(), &address, &body]).collect();
+        let mut there = best(&everywhere);
+        if !whole {
+            // The index found it, so the words are there; only how well isn't known yet.
+            there.iter_mut().for_each(|b| *b = b.max(0.75));
+        }
+        self.covers = share(&there);
+        self.part(Factor::Words, self.covers * self.covers);
+        self.part(Factor::Title, named);
+
+        let exact_name = self.names.iter().zip(&names).chain([(&self.title, &title)]).map(|(words, hits)| sameness(words, hits, sought)).fold(0.0, f64::max);
+        self.part(Factor::Whole, exact_name);
+
+        if whole {
+            self.part(Factor::Text, density(&body, self.body.len(), sought, total));
+            self.part(Factor::Close, closeness(&title, sought).max(closeness(&body, sought)));
+        }
+        self.part(Factor::Address, share(&best(&[&address])));
+
+        // A front page whose name was typed. `facebook login` counts: the cue is weak.
+        let front = site_and_path(&self.entry.url).1.len() <= 4;
+        let label = main_label(&self.entry.host);
+        let typed: String = sought.strong().filter_map(|(_, c)| Some(c.forms.first()?.words.iter().map(|w| w.0.as_str()).collect::<String>())).collect();
+        let official = if self.entry.official && exact_name > 0.9 {
+            1.0
+        } else if front && !typed.is_empty() && typed == label {
+            0.6
+        } else {
+            0.0
+        };
+        self.part(Factor::Official, official);
+        self.part(Factor::Standing, self.entry.standing);
+
+        let news = query.wants(Want::News) || self.entry.kind == SearchKind::News;
+        if let Some(date) = self.entry.date
+            && (query.wants(Want::Fresh) || news)
+        {
+            let days = ((scene.now - date) / 86_400_000.0).max(0.0);
+            self.part(Factor::Fresh, 0.5f64.powf(days / if news { weights::NEWS_DAYS } else { weights::PAGE_DAYS }));
+        }
+        if query.language.is_none()
+            && let Some(language) = &self.entry.language
+        {
+            // Who asks in Arabic mostly reads English too, and a name in Latin letters says little about the language.
+            self.part(Factor::Language, if language == query.speaks { 1.0 } else if language == "en" { 0.0 } else { -1.0 });
+        }
+        let region = query.region.as_deref().or(scene.region);
+        if let Some(region) = region {
+            let ending = self.entry.host.rsplit('.').next().unwrap_or_default();
+            let local = query.place.is_some() || query.wants(Want::Near) || query.wants(Want::Buy);
+            let value = match self.entry.region.as_deref() {
+                Some(r) if r == region => 1.0,
+                _ if ending.eq_ignore_ascii_case(region) => 1.0,
+                Some(_) if local => -0.7,
+                _ => 0.0,
+            };
+            self.part(Factor::Region, value);
+        }
+        if let (Some(from), Some(place)) = (scene.origin, &self.entry.place)
+            && (query.wants(Want::Near) || query.place.is_some())
+        {
+            self.part(Factor::Near, 1.0 / (1.0 + kilometres(from, (place.latitude, place.longitude)) / weights::NEAR_KM));
+        }
+        self.part(Factor::Fits, if fits(query, &self.entry, &self.title) { 1.0 } else { 0.0 });
+
+        let places = self.sources.iter().filter_map(|s| s.1);
+        self.part(Factor::Order, places.map(|n| 1.0 / (1.0 + n as f64 * 0.2)).fold(0.0, f64::max));
+        self.part(Factor::Agreed, if self.sources.len() > 1 { 1.0 } else { 0.0 });
+        self.part(Factor::You, f64::from(scene.rules.weight(&self.entry.host)));
+        self.ruled = scene.rules.judge(&self.entry.url, &self.entry.title, &self.text);
+        self.part(Factor::Lens, self.ruled.as_ref().map_or(0.0, |r| f64::from(r.strength)));
+        self.score = self.parts.iter().map(|p| p.1).sum();
+    }
+
+    /// Nothing is there that may not be, and everything that was put in quotes is, as far as it can be told: of a source's page only
+    /// its title, address and snippet are known.
+    pub fn allows(&self, sought: &Sought, all_known: bool) -> bool {
+        let whole: Vec<(Field, Vec<Hit>)> = [(Field::Title, &self.title), (Field::Body, &self.body), (Field::Address, &self.address)]
+            .into_iter()
+            .map(|(field, words)| (field, sought.hits(words)))
+            .chain(self.names.iter().map(|n| (Field::Title, sought.hits(n))))
+            .collect();
+        let there = |n: usize, field: Field| {
+            whole.iter().any(|(at, hits)| {
+                let counts = match field {
+                    Field::Any => true,
+                    Field::Page => *at != Field::Address,
+                    field => *at == field,
+                };
+                counts && hits.iter().any(|h| h.clause == n)
+            })
+        };
+        let forbidden = sought.none.iter().enumerate().any(|(n, c)| there(sought.clauses.len() + n, c.field));
+        let missing = sought.clauses.iter().enumerate().any(|(n, c)| (c.exact && all_known || c.field == Field::Title) && !there(n, c.field));
+        !forbidden && !missing
+    }
+
+    /// Moved by the person or by the lens.
+    pub fn moved(&self) -> bool {
+        self.parts.iter().any(|(f, _)| matches!(f, Factor::You | Factor::Lens))
+    }
+}
+
+/// How nearly a title is what was asked and nothing else, 0 to 1.
+fn sameness(words: &[Word], hits: &[Hit], sought: &Sought) -> f64 {
+    let mut covered = vec![false; words.len()];
+    let mut found = vec![0.0f64; sought.clauses.len()];
+    for hit in hits {
+        if let Some(f) = found.get_mut(hit.clause) {
+            *f = f.max(hit.fit);
+            covered[hit.at..hit.at + hit.long].fill(true);
+        }
+    }
+    let strong: f64 = sought.strong().map(|(_, c)| c.weight).sum();
+    let has: f64 = sought.strong().map(|(n, c)| c.weight * if found[n] > 0.0 { 1.0 } else { 0.0 }).sum();
+    let content = words.iter().zip(&covered).filter(|(w, c)| **c || !words::is_small(&w.exact)).count();
+    if strong <= 0.0 || content == 0 {
+        return 0.0;
+    }
+    (has / strong).powi(2) * covered.iter().filter(|c| **c).count() as f64 / content as f64
+}
+
+/// How much of a text is about the clauses: every further mention counts less, and long texts need more of them.
+fn density(hits: &[Hit], long: usize, sought: &Sought, total: f64) -> f64 {
+    let mut times = vec![0.0f64; sought.clauses.len()];
+    for hit in hits {
+        if let Some(t) = times.get_mut(hit.clause) {
+            *t += hit.fit;
+        }
+    }
+    let slow = 1.2 * (0.4 + 0.6 * (long as f64 / 400.0).min(8.0));
+    if total <= 0.0 { 0.0 } else { times.iter().zip(&sought.clauses).map(|(t, c)| c.weight * t / (t + slow)).sum::<f64>() / total }
+}
+
+/// 1 when all strong clauses stand side by side, less the further apart. Nothing for a question of one word.
+fn closeness(hits: &[Hit], sought: &Sought) -> f64 {
+    let strong: Vec<usize> = sought.strong().map(|(n, _)| n).collect();
+    if strong.len() < 2 {
+        return 0.0;
+    }
+    let mut last: HashMap<usize, usize> = HashMap::new();
+    let mut best: f64 = 0.0;
+    for hit in hits.iter().filter(|h| strong.contains(&h.clause)) {
+        last.insert(hit.clause, hit.at);
+        // From the nearest back: with each further clause the stretch grows.
+        let mut places: Vec<usize> = last.values().copied().collect();
+        places.sort_unstable_by(|a, b| b.cmp(a));
+        places.dedup();
+        for (n, place) in places.iter().enumerate().skip(1) {
+            let apart = (hit.at - place) as f64 / n as f64;
+            best = best.max((n + 1) as f64 / strong.len() as f64 / (1.0 + (apart - 1.0).max(0.0) * 0.25));
+        }
+        // One spelling stands for two typed words: `powershell`.
+        if places.len() < last.len() {
+            best = best.max(last.len() as f64 / strong.len() as f64);
+        }
+    }
+    best.min(1.0)
+}
+
+/// `bbc` of `news.bbc.co.uk`.
+fn main_label(host: &str) -> &str {
+    family(host).split('.').next().unwrap_or_default()
+}
+
+/// The part of a host that one owner has: `bbc.co.uk` of `news.bbc.co.uk`.
+pub fn family(host: &str) -> &str {
+    let host = host.split(':').next().unwrap_or_default();
+    let dots: Vec<usize> = host.rmatch_indices('.').map(|d| d.0).collect();
+    let second = |from: usize, to: usize| matches!(&host[from + 1..to], "co" | "com" | "org" | "net" | "gov" | "edu" | "ac" | "or" | "ne" | "go" | "mil" | "sch");
+    match dots.as_slice() {
+        // `github.io` and the like give each of their sites to someone else.
+        [last, before, rest @ ..] if second(*before, *last) && host.len() - last <= 3 || SHARED.iter().any(|s| host.ends_with(s)) => {
+            rest.first().map_or(host, |at| &host[at + 1..])
+        }
+        [_, before, ..] => &host[before + 1..],
+        _ => host,
+    }
+}
+const SHARED: &[&str] = &[".github.io", ".gitlab.io", ".blogspot.com", ".wordpress.com", ".tumblr.com", ".substack.com", ".medium.com", ".netlify.app", ".vercel.app", ".pages.dev"];
+
+fn kilometres(a: (f64, f64), b: (f64, f64)) -> f64 {
+    let (la, lb) = (a.0.to_radians(), b.0.to_radians());
+    let half = ((lb - la) / 2.0).sin().powi(2) + la.cos() * lb.cos() * ((b.1 - a.1).to_radians() / 2.0).sin().powi(2);
+    2.0 * 6371.0 * half.sqrt().clamp(0.0, 1.0).asin()
+}
+
+fn fits(query: &Query, entry: &Entry, title: &[Word]) -> bool {
+    let has = |words: &[&str]| title.iter().any(|w| words.contains(&w.exact.as_str()));
+    query.wants.iter().any(|(want, _)| match want {
+        Want::HowTo => has(&["how", "guide", "tutorial", "install", "كيف", "كيفيه", "طريقه", "خطوات", "شرح", "دليل"]),
+        Want::Error => has(&["error", "errors", "fix", "troubleshooting", "troubleshoot", "خطا", "حل", "مشكله", "مشاكل"]) || entry.kind == SearchKind::Discussions,
+        Want::Definition | Want::Fact => !entry.short.is_empty(),
+        Want::Near => entry.kind == SearchKind::Maps,
+        Want::News => entry.kind == SearchKind::News,
+        Want::Videos => entry.kind == SearchKind::Videos,
+        Want::Pictures => entry.kind == SearchKind::Images,
+        Want::Talk => entry.kind == SearchKind::Discussions,
+        Want::Buy => entry.kind == SearchKind::Shopping,
+        Want::Site => entry.official,
+        Want::Download => has(&["download", "downloads", "install", "تحميل", "تنزيل"]),
+        _ => false,
+    })
+}
+
+/// The same page, or the same words on the same site.
+pub fn same(a: &Item, b: &Item) -> bool {
+    if page_key(&a.entry.url) == page_key(&b.entry.url) {
+        return true;
+    }
+    if a.entry.kind != b.entry.kind || matches!(a.entry.kind, SearchKind::Images | SearchKind::Maps) {
+        return false;
+    }
+    if a.entry.print != 0 && b.entry.print != 0 && a.entry.size >= 24 && b.entry.size >= 24 {
+        return apart(a.entry.print, b.entry.print) <= 3;
+    }
+    let exact = |words: &[Word]| -> Vec<String> { words.iter().map(|w| w.exact.clone()).collect() };
+    let titles = a.title.len() >= 3 && exact(&a.title) == exact(&b.title);
+    // `en.m.wikipedia.org` and `en.wikipedia.org`, but not the English and the Arabic page.
+    let path = |i: &Item| site_and_path(&i.entry.url).1;
+    titles && (family(&a.entry.host) == family(&b.entry.host) && path(a) == path(b) || overlap(&a.body, &b.body) > 0.6)
+}
+
+fn overlap(a: &[Word], b: &[Word]) -> f64 {
+    if a.len() < 8 || b.len() < 8 {
+        return 0.0;
+    }
+    let set = |words: &[Word]| words.iter().map(|w| w.exact.clone()).collect::<std::collections::HashSet<_>>();
+    let (a, b) = (set(a), set(b));
+    // Of the shorter one: a snippet is a part of the page's text.
+    a.intersection(&b).count() as f64 / a.len().min(b.len()) as f64
+}
+
+/// Adds one that may be there already. Returns false when it was: then the two are one result with both sources.
+pub fn merge(items: &mut Vec<Item>, item: Item) -> bool {
+    let Some(old) = items.iter_mut().find(|i| same(i, &item)) else {
+        items.push(item);
+        return true;
+    };
+    for source in item.sources {
+        if !old.sources.iter().any(|s| s.0 == source.0) {
+            old.sources.push(source);
+        }
+    }
+    old.entry.date = old.entry.date.or(item.entry.date);
+    old.entry.picture = old.entry.picture.take().or(item.entry.picture);
+    old.offer = old.offer.take().or(item.offer);
+    if old.entry.place.is_none() {
+        old.entry.place = item.entry.place;
+    }
+    false
+}
+
+/// Puts judged items in order: the best first, but no site fills the page. `above` are the hosts that stand there already.
+pub fn order(mut items: Vec<Item>, above: &[String], one_site: bool) -> Vec<Item> {
+    items.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.entry.url.cmp(&b.entry.url)));
+    if one_site {
+        return items;
+    }
+    let mut times: HashMap<String, usize> = HashMap::new();
+    for host in above {
+        *times.entry(family(host).to_string()).or_default() += 1;
+    }
+    let mut out: Vec<Item> = Vec::with_capacity(items.len());
+    let mut families: Vec<String> = items.iter().map(|i| family(&i.entry.host).to_string()).collect();
+    while !items.is_empty() {
+        let worth = |n: usize| {
+            let more = (times.get(&families[n]).copied().unwrap_or(0) + 1).saturating_sub(weights::CROWD_FREE);
+            items[n].score - more as f64 * weights::CROWD
+        };
+        // The first of equals, so the order of above stays. What comes far behind can't win: the loss is the same for all of a site.
+        let best = (0..items.len().min(60)).fold(0, |a, b| if worth(b) > worth(a) { b } else { a });
+        let item = items.remove(best);
+        *times.entry(families.remove(best)).or_default() += 1;
+        out.push(item);
+    }
+    out
+}

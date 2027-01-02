@@ -344,7 +344,20 @@ fn beats(word: &[u8]) -> usize {
     (0..word.len()).filter(|&n| vowel(n) && (n == 0 || !vowel(n - 1))).count()
 }
 
+/// Common words that change inside, and what they are the past or the plural of.
+const CHANGED: &[(&str, &str)] = &[
+    ("became", "become"), ("began", "begin"), ("begun", "begin"), ("built", "build"), ("bought", "buy"), ("made", "make"), ("wrote", "write"),
+    ("written", "write"), ("went", "go"), ("gone", "go"), ("died", "die"), ("sold", "sell"), ("sent", "send"), ("paid", "pay"), ("broke", "break"),
+    ("broken", "break"), ("chose", "choose"), ("chosen", "choose"), ("taken", "take"), ("took", "take"), ("gave", "give"), ("given", "give"),
+    ("grew", "grow"), ("grown", "grow"), ("frozen", "freeze"), ("froze", "freeze"), ("stolen", "steal"), ("taught", "teach"), ("children", "child"),
+    ("women", "woman"), ("people", "person"), ("feet", "foot"), ("teeth", "tooth"), ("mice", "mouse"), ("wives", "wife"), ("knives", "knife"),
+    ("leaves", "leaf"), ("wolves", "wolf"), ("lives", "life"),
+];
+
 fn english_stem(word: &str) -> String {
+    if let Some((_, whole)) = CHANGED.iter().find(|(changed, _)| *changed == word) {
+        return english_stem(whole);
+    }
     let bytes = word.as_bytes();
     if bytes.len() < 4 || !bytes.iter().all(u8::is_ascii_lowercase) || whole().contains(word) {
         return word.to_string();
@@ -605,7 +618,7 @@ mod tests {
 
     #[test]
     fn a_stem_keeps_its_stem() {
-        for word in ["installing", "updates", "companies", "viruses", "السيارات", "الكويتية", "مطاعم", "شركتها"] {
+        for word in ["became", "people", "built", "installing", "updates", "companies", "viruses", "السيارات", "الكويتية", "مطاعم", "شركتها"] {
             let once = split(word)[0].stem.clone();
             assert_eq!(stem(&once), once, "{word}");
         }

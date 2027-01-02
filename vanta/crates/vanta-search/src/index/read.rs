@@ -36,6 +36,8 @@ pub struct Entry {
     pub adult: Option<bool>,
     /// How many words the text has.
     pub size: u32,
+    /// See `near`. Only for texts of 24 words and more.
+    pub print: u64,
     pub short: String,
     pub facts: Vec<(String, String)>,
     pub website: String,
@@ -56,7 +58,7 @@ pub struct Known {
 }
 
 const ENTRY: &str = "SELECT d.id, d.url, d.title, d.names, d.kind, d.language, d.region, s.name, s.host, d.collection, d.licence, d.date, \
-    d.standing, d.official, d.adult, d.size, d.extra FROM docs d JOIN sites s ON s.id = d.site";
+    d.standing, d.official, d.adult, d.size, d.extra, d.print FROM docs d JOIN sites s ON s.id = d.site";
 
 impl Reader {
     pub fn open(path: &Path) -> Result<Reader, Trouble> {
@@ -105,6 +107,12 @@ impl Reader {
     pub fn text(&self, id: i64) -> Result<String, Trouble> {
         let mut ask = self.db.prepare_cached("SELECT text FROM docs WHERE id = ?")?;
         Ok(ask.query_row([id], |r| r.get(0)).optional()?.unwrap_or_default())
+    }
+
+    /// The best standing any document of a site has. `None` for a site that isn't in the index.
+    pub fn site_standing(&self, host: &str) -> Result<Option<f64>, Trouble> {
+        let mut ask = self.db.prepare_cached("SELECT standing FROM sites WHERE host = ?")?;
+        Ok(ask.query_row([host], |r| r.get(0)).optional()?)
     }
 
     /// Places in a square of this many degrees around a point, in no order.
@@ -208,6 +216,7 @@ fn entry(row: &Row) -> rusqlite::Result<Entry> {
         official: row.get(13)?,
         adult: row.get(14)?,
         size: row.get(15)?,
+        print: row.get::<_, i64>(17)? as u64,
         short: extra.short,
         facts: extra.facts,
         website: extra.website,

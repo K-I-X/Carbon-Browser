@@ -6,6 +6,11 @@ pub fn year(at: Millis) -> i16 {
     stamp(at).to_zoned_datetime(TimeZone::UTC).year()
 }
 
+/// `2026-05-01`
+pub fn day(at: Millis) -> String {
+    stamp(at).to_zoned_datetime(TimeZone::UTC).date().to_string()
+}
+
 fn stamp(at: Millis) -> Timestamp {
     Timestamp::from_millisecond(at as i64).unwrap_or(Timestamp::UNIX_EPOCH)
 }

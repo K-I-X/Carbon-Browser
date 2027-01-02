@@ -4,7 +4,7 @@ use crate::understand::Query;
 use std::{sync::atomic::AtomicBool, time::Duration};
 use vanta_core::api::{
     Id, Millis,
-    search::{About, Answer, Card, Found, Group, Question, Search},
+    search::{About, Answer, Card, Found, Group, Note, Question, Search},
 };
 
 /// What a source is asked. It may use less of it than there is, and has to say so in its `sees`.
@@ -48,11 +48,15 @@ pub struct Reply {
     pub about: Option<About>,
     pub questions: Vec<Question>,
     pub related: Vec<String>,
+    /// What the person has to know, like a country the source doesn't have: kind `region`, `what` the source's name.
+    pub notes: Vec<Note>,
     /// There is another page.
     pub more: bool,
 }
 
 pub trait Source: Send + Sync {
+    /// Who it is. Its `filters` say what it can do; with `safe` among them it is also asked when SafeSearch is strict. A source
+    /// with `needs` isn't asked.
     fn about(&self) -> vanta_core::api::search::Source;
 
     /// What to fetch next, after the answers in `had` (one for each request so far, in order). At first `had` is empty; an
@@ -62,6 +66,12 @@ pub trait Source: Send + Sync {
 
     /// Reads the answers. An error is a short sentence for the person, like `It is asked too often right now.`
     fn read(&self, ask: &Ask, had: &[Vec<u8>]) -> Result<Reply, String>;
+
+    /// The kinds of `Card` it will try to give for this question, like `weather`. The page keeps a place for them, so only when
+    /// the question clearly asks for one.
+    fn cards(&self, _ask: &Ask) -> Vec<&'static str> {
+        vec![]
+    }
 
     /// Words people search for that begin like these, for the list under the search field: what to fetch and how to read it.
     fn suggest(&self, _text: &str, _language: Option<&str>) -> Option<Request> {

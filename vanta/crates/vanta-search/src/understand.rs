@@ -2,7 +2,6 @@
 use crate::{
     index::{language, site_and_path},
     places::{self, Place},
-    shortcuts,
     time,
     words::{self, Word},
 };
@@ -91,8 +90,10 @@ pub struct Query {
     pub place: Option<(&'static Place, Range<usize>)>,
     /// What is wanted and what said so, strongest first.
     pub wants: Vec<(Want, String)>,
-    /// The name in front of a `!` shortcut, without the `!`.
-    pub shortcut: Option<String>,
+    /// The country came from `loc:`, so only what is about it counts. Otherwise it only comes first.
+    pub only_region: bool,
+    /// Operators nobody knows, or with a value that makes no sense. They were taken as words, and the page says so.
+    pub odd: Vec<String>,
 }
 
 impl Query {
@@ -204,6 +205,12 @@ const OPERATORS: &[&str] = &[
     "site", "filetype", "ext", "intitle", "inbody", "intext", "inpage", "inurl", "lang", "language", "loc", "location", "before", "after",
 ];
 
+/// Operators of other search engines that VANTA has nothing for.
+const FOREIGN: &[&str] = &[
+    "contains", "inanchor", "ip", "prefer", "feed", "hasfeed", "url", "related", "cache", "info", "link", "allintitle", "allinurl", "allintext", "source",
+    "define", "imagesize",
+];
+
 pub fn read(search: &Search) -> Query {
     let hidden = |c: &char| !matches!(c, '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}' | '\u{61c}');
     let text: String = crate::index::cut(search.text.trim(), LONGEST).chars().filter(hidden).collect();
@@ -233,54 +240,65 @@ pub fn read(search: &Search) -> Query {
                     not = true;
                     continue;
                 }
-                value => {
-                    if let Some(name) = value.strip_prefix('!').filter(|n| shortcuts::is_name(n))
-                        && query.shortcut.is_none()
-                    {
-                        query.shortcut = Some(name.to_lowercase());
-                        continue;
-                    }
-                }
+                _ => {}
             }
         }
         let without = std::mem::take(&mut not) || piece.sign == Some('-');
         let (mut field, value) = (Field::Any, piece.value.as_str());
-        match piece.name.as_str() {
-            "" => {}
+        // Filters take their piece away; a value that makes no sense leaves it as words.
+        let filter = match piece.name.as_str() {
             "site" => {
                 let site = site(value);
-                if !site.0.is_empty() {
+                let good = !site.0.is_empty();
+                if good {
                     if without { &mut query.no_sites } else { &mut query.sites }.push(site);
                 }
-                continue;
+                Some(good)
             }
             "filetype" | "ext" => {
                 let ending = value.trim_start_matches('.').to_lowercase();
-                if !ending.is_empty() && ending.len() <= 8 && ending.bytes().all(|b| b.is_ascii_alphanumeric()) {
+                let good = (1..=8).contains(&ending.len()) && ending.bytes().all(|b| b.is_ascii_alphanumeric());
+                if good {
                     if without { &mut query.no_files } else { &mut query.files }.push(ending);
                 }
-                continue;
+                Some(good)
             }
             "lang" | "language" => {
-                query.language = tongue(value).or(query.language);
-                continue;
+                let code = tongue(value);
+                query.language = code.clone().or(query.language);
+                Some(code.is_some())
             }
             "loc" | "location" => {
-                query.region = places::country(value).map(String::from).or(query.region);
+                let country = places::country(value);
+                query.only_region |= country.is_some();
+                query.region = country.map(String::from).or(query.region);
                 // A town also has to be looked for by its name; a country is a filter.
                 if let Some(place) = places::find(value).filter(|p| p.size != places::Size::Country) {
                     query.place = Some((place, 0..0));
                 }
-                continue;
+                Some(country.is_some())
             }
             "before" => {
-                query.to = time::date(value).or(query.to);
-                continue;
+                let day = time::date(value);
+                query.to = day.or(query.to);
+                Some(day.is_some())
             }
             "after" => {
-                query.from = time::date(value).or(query.from);
-                continue;
+                let day = time::date(value);
+                query.from = day.or(query.from);
+                Some(day.is_some())
             }
+            _ => None,
+        };
+        match filter {
+            Some(true) => continue,
+            Some(false) => query.odd.push(format!("{}:{value}", piece.name)),
+            None => {}
+        }
+        if let Some((name, _)) = value.split_once(':').filter(|(name, rest)| !piece.quoted && !rest.is_empty() && FOREIGN.contains(name)) {
+            query.odd.push(format!("{name}:"));
+        }
+        match piece.name.as_str() {
             "intitle" => field = Field::Title,
             "inbody" | "intext" => field = Field::Body,
             "inpage" => field = Field::Page,
@@ -536,6 +554,7 @@ mod tests {
         assert_eq!(ask("site:kw visa").sites[0].0, "kw");
         assert_eq!(ask("loc:salmiya coffee").place.unwrap().0.name, "Salmiya");
         assert!(ask("loc:zzz after:zzz lang:zzzzz site:@ x").sites.is_empty());
+        assert_eq!(drawn(&ask("(cats OR dogs) food")), "{cats|dogs} food");
         let from_filters = read(&Search { text: "x".into(), language: Some("ar-KW".into()), region: Some("kw".into()), ..Default::default() });
         assert_eq!((from_filters.language.as_deref(), from_filters.region.as_deref()), (Some("ar"), Some("KW")));
     }
@@ -579,12 +598,12 @@ mod tests {
     }
 
     #[test]
-    fn a_shortcut_is_told_from_an_exclamation() {
-        assert_eq!(ask("!w otters").shortcut.as_deref(), Some("w"));
-        assert_eq!(ask("sea otters !YT").shortcut.as_deref(), Some("yt"));
-        assert_eq!(ask("sea otters !YT").plain, "sea otters");
-        assert_eq!(ask("hello! world").shortcut, None);
-        assert_eq!(ask("\"!w\" x").shortcut, None);
+    fn what_makes_no_sense_is_words_and_said() {
+        let q = ask("report lang:zzzzz before:soon contains:pdf filetype:???");
+        assert_eq!(q.odd, ["lang:zzzzz", "before:soon", "contains:", "filetype:???"]);
+        assert_eq!(drawn(&q), "report zzzzz soon contains pdf");
+        assert!(ask("http://a.b:80 10:30 foo:bar \"cache:x\"").odd.is_empty());
+        assert!(ask("loc:kw visa").only_region && !ask("visa kuwait").only_region);
     }
 
     #[test]
