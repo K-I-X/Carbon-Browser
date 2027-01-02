@@ -139,7 +139,7 @@ impl Source for OpenMeteo {
             })
             .take(7)
             .collect();
-        let gap = (hours.is_empty() || days.is_empty()).then(|| "The forecast is missing.".to_string());
+        let gap = (hours.is_empty() || days.is_empty()).then(|| "The forecast.".to_string());
         let data = json!({
             "now": {"temp": temp, "feels": degrees(&now["apparent_temperature"]), "sky": sky(&now["weather_code"]), "wind": now["wind_speed_10m"].as_f64(), "humidity": now["relative_humidity_2m"].as_f64()},
             "hours": hours, "days": days, "zone": zone.0,

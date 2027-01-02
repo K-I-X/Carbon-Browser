@@ -163,6 +163,11 @@ fn wanted(ask: &Ask) -> Option<Wanted> {
     (from != to).then_some(Wanted { amount: amount.unwrap_or(1.0), from, to, crypto: is_crypto(from) || is_crypto(to) })
 }
 
+/// The question is about what money is worth, so nobody else has to be asked.
+pub(super) fn is_meant(ask: &Ask) -> bool {
+    wanted(ask).is_some()
+}
+
 fn card(wanted: &Wanted, value: f64, at: Millis, url: &str) -> Card {
     let kind = if wanted.crypto { "crypto" } else { "currency" };
     let data = json!({"value": value, "from": wanted.from, "to": wanted.to, "amount": wanted.amount});
@@ -250,7 +255,7 @@ impl Source for ExchangeApi {
         let wanted = wanted(ask).ok_or(CHANGED)?;
         let rate = answer[wanted.from.to_lowercase()][wanted.to.to_lowercase()].as_f64().filter(is_rate).ok_or(CHANGED)?;
         let at = answer["date"].as_str().and_then(when).ok_or(CHANGED)?;
-        let card = Card { gap: Some("It changes once a day, so it is no price to trade by.".into()), ..card(&wanted, rate, at, "https://github.com/fawazahmed0/exchange-api") };
+        let card = Card { gap: Some("A price of this minute. This one is renewed once a day.".into()), ..card(&wanted, rate, at, "https://github.com/fawazahmed0/exchange-api") };
         Ok(Reply { cards: vec![card], ..Default::default() })
     }
 }

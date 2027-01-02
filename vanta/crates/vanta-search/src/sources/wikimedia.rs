@@ -21,7 +21,7 @@ fn edition(language: Option<&str>, speaks: &'static str) -> Option<&'static str>
 
 /// Something else answers these, or nobody does.
 fn is_for_others(ask: &Ask) -> bool {
-    [Want::Weather, Want::Time, Want::Money, Want::Translate].iter().any(|w| ask.query.wants(*w)) || calc::answer(&ask.query.text).is_some()
+    [Want::Weather, Want::Time, Want::Money, Want::Translate].iter().any(|w| ask.query.wants(*w)) || calc::answer(&ask.query.text).is_some() || super::money::is_meant(ask)
 }
 
 /// An extra that the rest can do without.
@@ -343,7 +343,7 @@ fn asked(ask: &Ask) -> Option<(String, Option<usize>)> {
 
 /// `currency of Kuwait` is about money and is still a fact.
 fn is_for_others_than_facts(ask: &Ask) -> bool {
-    [Want::Weather, Want::Time, Want::Translate].iter().any(|w| ask.query.wants(*w)) || calc::answer(&ask.query.text).is_some()
+    [Want::Weather, Want::Time, Want::Translate].iter().any(|w| ask.query.wants(*w)) || calc::answer(&ask.query.text).is_some() || super::money::is_meant(ask)
 }
 
 /// The first hit, when its name is what was asked about.

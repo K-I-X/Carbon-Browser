@@ -209,6 +209,8 @@ fn who_is_asked_what() {
     for (id, search, wanted) in [
         ("wikipedia", web("طقس الكويت"), ""),
         ("wikipedia", web("5 kg to lb"), ""),
+        ("wikipedia", web("100 kwd to usd"), ""),
+        ("wikidata", web("100 kwd to usd"), ""),
         ("wikipedia", web("أبراج الكويت"), "https://ar.wikipedia.org/w/rest.php/v1/search/page?q=%D8%A3%D8%A8%D8%B1%D8%A7%D8%AC+%D8%A7%D9%84%D9%83%D9%88%D9%8A%D8%AA&limit=5"),
         ("wikipedia", web("\"kuwait towers\" -hotel"), "https://en.wikipedia.org/w/rest.php/v1/search/page?q=%22kuwait+towers%22+-hotel&limit=5"),
         ("wikipedia", web("towers site:kuna.net.kw"), ""),

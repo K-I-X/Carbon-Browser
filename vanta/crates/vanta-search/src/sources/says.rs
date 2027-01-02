@@ -45,8 +45,8 @@ const ALL: &[(&str, &str)] = &[
     ("It leads to an address that isn't allowed.", "يقود إلى عنوان غير مسموح به."),
     ("The search was stopped.", "أُوقف البحث."),
     ("Nothing outside is asked here.", "لا يُسأل أحد خارج هذا الحاسوب هنا."),
-    ("The forecast is missing.", "التوقعات غير متوفرة."),
-    ("It changes once a day, so it is no price to trade by.", "يتغير مرة في اليوم، فلا يصلح سعرًا للتداول."),
+    ("The forecast.", "التوقعات."),
+    ("A price of this minute. This one is renewed once a day.", "سعر هذه اللحظة. هذا السعر يتجدد مرة في اليوم."),
 ];
 const UNREAD: (&str, &str) = ("Its terms have to be read first: ", "يجب أن تُقرأ شروطه أولًا: ");
 const UNKNOWN_TOWN: (&str, &str) = ("It doesn't know a town called ", "لا يعرف مدينة اسمها ");

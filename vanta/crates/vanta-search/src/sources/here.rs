@@ -163,7 +163,7 @@ fn holidays(ask: &Ask) -> Option<Card> {
     const WHICH: &str = "public holidays|public holiday|bank holidays|national holidays|official holidays|holidays|holiday|national day|liberation day|hala february|eid|eid al fitr|eid al adha|eid holiday|عطله|عطل|العطل الرسميه|عطله رسميه|العطله الرسميه|الاجازات الرسميه|اجازات رسميه|العيد الوطني|عيد التحرير|عيد الفطر|عيد الاضحي|العيد";
     let arabic = ask.query.speaks == "ar";
     let mut said = Said::of(ask);
-    let cue = said.take(WHICH)?;
+    said.take(WHICH)?;
     said.take_all(WHICH);
     // Kuwait is meant when it is named or is where the person is.
     let country = ask.query.place.as_ref().map(|p| p.0.country).or(ask.search.region.as_deref());
@@ -173,7 +173,6 @@ fn holidays(ask: &Ask) -> Option<Card> {
     if country != Some("KW") || !rest(ask, said).is_empty() {
         return None;
     }
-    let _ = cue;
     let year = year.unwrap_or(this);
     let today = time::day(ask.now);
     let fixed = [
@@ -202,7 +201,7 @@ fn holidays(ask: &Ask) -> Option<Card> {
     }
     days.sort();
     let (expected, past) = if arabic { ("متوقع", "مضى") } else { ("expected", "past") };
-    let facts: Vec<(String, String)> = days
+    let mut facts: Vec<(String, String)> = days
         .into_iter()
         .map(|(date, english, in_arabic, sure)| {
             let notes: Vec<&str> = [(!sure).then_some(expected), (date < today).then_some(past)].into_iter().flatten().collect();
@@ -210,12 +209,13 @@ fn holidays(ask: &Ask) -> Option<Card> {
             (if arabic { in_arabic } else { english }.to_string(), format!("{date}{notes}"))
         })
         .collect();
-    let (title, gap) = if arabic {
-        (format!("العطل الرسمية في الكويت {year}"), "مواعيد العطل الإسلامية تقررها رؤية الهلال وقرار الحكومة، وقد تتغير يومًا أو يومين.")
+    let (title, why) = if arabic {
+        (format!("العطل الرسمية في الكويت {year}"), "تقرره رؤية الهلال وقرار الحكومة، وقد يتغير يومًا أو يومين")
     } else {
-        (format!("Public holidays in Kuwait {year}"), "The Islamic holidays follow the moon and the government's decision, and can move by a day or two.")
+        (format!("Public holidays in Kuwait {year}"), "follows the moon and the government's decision, and can move by a day or two")
     };
-    Some(Card { kind: "holidays".into(), title, data: json!({"facts": facts}), at: Some(ask.now), gap: Some(gap.into()), ..Default::default() })
+    facts.push((format!("({expected})"), why.into()));
+    Some(Card { kind: "holidays".into(), title, data: json!({"facts": facts}), at: Some(ask.now), ..Default::default() })
 }
 
 /// The day a date of the Islamic calendar is expected on, by the calendar that is worked out with fixed months.
@@ -295,13 +295,14 @@ mod tests {
     #[test]
     fn holidays_say_which_dates_are_certain() {
         let card = ask("kuwait public holidays 2027", cards).remove(0);
-        let facts: Vec<(String, String)> = serde_json::from_value(card.data["facts"].clone()).unwrap();
+        let mut facts: Vec<(String, String)> = serde_json::from_value(card.data["facts"].clone()).unwrap();
+        assert!(facts.pop().unwrap().1.contains("can move"));
         let of = |name: &str| facts.iter().find(|f| f.0.starts_with(name)).unwrap_or_else(|| panic!("{name}")).1.clone();
         assert_eq!((of("New Year").as_str(), of("National").as_str(), of("Liberation").as_str()), ("2027-01-01 (past)", "2027-02-25", "2027-02-26"));
         // Astronomers expect it on 9 or 10 March, and the other on 16 or 17 May.
         assert!(["2027-03-09 (expected)", "2027-03-10 (expected)"].contains(&of("Eid al-Fitr").as_str()), "{facts:?}");
         assert!(["2027-05-16 (expected)", "2027-05-17 (expected)"].contains(&of("Eid al-Adha").as_str()), "{facts:?}");
-        assert!(facts.windows(2).all(|w| w[0].1 <= w[1].1) && card.gap.is_some());
+        assert!(facts.windows(2).all(|w| w[0].1 <= w[1].1) && card.gap.is_none());
         assert_eq!(ask("العطل الرسمية في الكويت", cards).len(), 1);
         assert_eq!(ask("عيد الفطر 2027", cards).len(), 1);
         for text in ["holidays in spain", "holiday inn kuwait", "eid cake recipe", "public holidays 1990"] {
