@@ -2,6 +2,7 @@
 pub mod answer;
 pub mod index;
 mod look;
+pub mod mine;
 mod names;
 pub mod page;
 pub mod places;

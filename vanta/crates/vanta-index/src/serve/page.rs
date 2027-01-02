@@ -18,13 +18,13 @@ use vanta_core::{
     address::{Engines, encode, show_text},
     api::{
         address::{Suggestion, SuggestionKind, Suggestions},
-        search::{Lens, Results, Search, SearchBoot, SearchCmd, Shortcut, Weighed},
+        search::{Results, Search, SearchBoot, SearchCmd},
     },
     settings::Settings,
 };
 use vanta_search::{
+    mine::{Mine, read_lens},
     page::{self, Usual},
-    rules::{self, Lens as Rule, Rules},
     run::{Engine, OWN, Running, You},
     shortcuts, sources,
 };
@@ -46,17 +46,6 @@ pub struct Page {
     pub mine: Mutex<Mine>,
     pub views: Mutex<Vec<(String, Arc<View>)>>,
     pub begun: Mutex<Vec<(Instant, Search, Arc<Live>)>>,
-}
-
-/// What the person decided.
-#[derive(Default)]
-pub struct Mine {
-    weights: Vec<Weighed>,
-    hidden: Vec<String>,
-    lenses: Vec<Lens>,
-    followed: Vec<String>,
-    shortcuts: Vec<Shortcut>,
-    count: u32,
 }
 
 /// One open page.
@@ -149,7 +138,7 @@ impl Page {
 
     fn first_frame(&self, asked: &Asked, stream: &mut TcpStream) -> io::Result<()> {
         let search = page::read(&asked.query, &Usual::default(), super::now());
-        let own: Vec<_> = lock(&self.mine).shortcuts.iter().map(theirs).collect();
+        let own = lock(&self.mine).own_shortcuts();
         let mut heads = self.heads("text/html; charset=utf-8");
         if let Some(to) = page::leads(&search.text, &own, arabic(&search.text)) {
             heads.push(("Location", to));
@@ -171,7 +160,6 @@ impl Page {
             begun.push((Instant::now(), search, live));
             results
         };
-        let mine = lock(&self.mine);
         let boot = SearchBoot {
             results,
             sources: self.engine.sources(&you),
@@ -180,17 +168,14 @@ impl Page {
             space: String::new(),
             spaces: vec![],
             engines: Engines::from(&Settings::load(Default::default())).all().to_vec(),
-            lenses: mine.all_lenses().into_iter().filter(|l| l.followed).map(|l| Lens { text: String::new(), ..l }).collect(),
+            lenses: lock(&self.mine).offered(),
         };
-        drop(mine);
         heads.push(("Cache-Control", "no-cache".into()));
         http::answer(stream, 200, &heads, page::fill(&built, &boot).as_bytes())
     }
 
     fn you(&self, search: &Search) -> You {
-        let mine = lock(&self.mine);
-        let lens = search.lens.as_ref().and_then(|id| mine.all_lenses().into_iter().find(|l| l.id == *id)).and_then(|l| Rule::read(&l.text).ok());
-        You { rules: Rules::new(&mine.weights, &mine.hidden, lens), off: vec![], arabic: arabic(&search.text) }
+        lock(&self.mine).you(search, vec![], arabic(&search.text))
     }
 
     fn begin(&self, search: Search, you: You) -> Arc<Live> {
@@ -309,22 +294,18 @@ impl Page {
             SearchCmd::Suggest { text, .. } => ok(self.suggest(text)),
             SearchCmd::Sources => ok(self.engine.sources(&You::default())),
             SearchCmd::Why { url } => ok(live().and_then(|l| lock(&l.running).as_ref().map(|r| r.why(&url))).unwrap_or_default()),
-            SearchCmd::CheckLens { text } => ok(rules::check(&text)),
             SearchCmd::TryLens { text } => {
                 let lens = read_lens(&text)?;
                 ok(live().and_then(|l| lock(&l.running).as_ref().map(|r| r.with_lens(&lens))).unwrap_or_default())
             }
             SearchCmd::FetchLens { .. } => Err("Lenses are fetched by the browser itself. Paste its text here instead.".into()),
-            SearchCmd::Save { .. } | SearchCmd::Unsave { .. } | SearchCmd::Compare { .. } | SearchCmd::Bookmark { .. } | SearchCmd::Show { .. } | SearchCmd::Set { .. } => Err(NOT_HERE.into()),
             SearchCmd::Saved => Ok(json!([])),
-            // Nothing is collected here.
-            SearchCmd::Judge { .. } => ok(()),
-            other => lock(&self.mine).change(other),
+            other => lock(&self.mine).change(other).unwrap_or_else(|| Err(NOT_HERE.into())),
         }
     }
 
     fn suggest(&self, text: String) -> Suggestions {
-        let own: Vec<_> = lock(&self.mine).shortcuts.iter().map(theirs).collect();
+        let own = lock(&self.mine).own_shortcuts();
         let to = |words: &str| format!("?q={}", encode(words));
         let line = |kind, title: String, url: String| Suggestion { kind, title, url, shown: String::new(), icon: None, tab: None };
         let words = text.trim();
@@ -387,110 +368,6 @@ fn range(text: &str, size: u64) -> Option<(u64, u64)> {
     let from: u64 = from.parse().ok()?;
     let to = if to.is_empty() { size } else { to.parse().ok()? }.min(size.checked_sub(1)?).min(from.checked_add(4 * 1024 * 1024 - 1)?);
     (from <= to).then_some((from, to))
-}
-
-fn read_lens(text: &str) -> Result<Rule, String> {
-    Rule::read(text).map_err(|faults| faults.first().map(|(line, what)| format!("Line {line}: {what}")).unwrap_or_default())
-}
-
-fn theirs(own: &Shortcut) -> shortcuts::Shortcut {
-    let Shortcut { name, title, site, url, .. } = own.clone();
-    shortcuts::Shortcut { name, also: vec![], title, site, url }
-}
-
-impl Mine {
-    fn all_lenses(&self) -> Vec<Lens> {
-        let offered = rules::OFFERED.iter().filter_map(|(id, text)| Some(Lens { id: id.to_string(), followed: self.followed.iter().any(|f| f == id), ..lens(text).ok()? }));
-        self.lenses.iter().cloned().chain(offered).collect()
-    }
-
-    fn change(&mut self, command: SearchCmd) -> Result<Value, String> {
-        let clean = |domain: String| domain.trim().trim_start_matches("www.").to_lowercase();
-        let weight = |weights: &[Weighed], domain: &str| weights.iter().find(|w| w.domain == domain).map_or(0, |w| w.weight);
-        match command {
-            SearchCmd::Hide { domain, hide } => {
-                let domain = clean(domain);
-                let before = weight(&self.weights, &domain);
-                self.hidden.retain(|h| *h != domain);
-                if hide {
-                    self.hidden.push(domain);
-                }
-                ok(before)
-            }
-            SearchCmd::Hidden => ok(&self.hidden),
-            SearchCmd::Weigh { domain, weight: new } => {
-                let domain = clean(domain);
-                let before = weight(&self.weights, &domain);
-                self.weights.retain(|w| w.domain != domain);
-                if new != 0 {
-                    self.weights.push(Weighed { domain, weight: new.clamp(-2, 2) });
-                }
-                ok(before)
-            }
-            SearchCmd::Weighed => ok(&self.weights),
-            SearchCmd::Lenses => ok(self.all_lenses()),
-            SearchCmd::SaveLens { id, text } => {
-                self.count += 1;
-                let id = id.filter(|id| self.lenses.iter().any(|l| l.id == *id)).unwrap_or_else(|| format!("own{}", self.count));
-                let new = Lens { id: id.clone(), own: true, followed: true, ..lens(&text)? };
-                self.lenses.retain(|l| l.id != id);
-                self.lenses.push(new.clone());
-                ok(new)
-            }
-            SearchCmd::FollowLens { id, follow } => {
-                self.followed.retain(|f| *f != id);
-                if follow {
-                    self.followed.push(id);
-                }
-                ok(())
-            }
-            SearchCmd::RemoveLens { id } => {
-                self.lenses.retain(|l| l.id != id);
-                ok(())
-            }
-            SearchCmd::Shortcuts { text } => {
-                let find = text.trim().trim_start_matches('!').to_lowercase();
-                let own = self.shortcuts.iter().filter(|s| format!("{} {} {}", s.name, s.title, s.site).to_lowercase().contains(&find)).cloned();
-                let all = shortcuts::search(&text, 60).into_iter().map(|s| Shortcut { name: s.name, title: s.title, site: s.site, url: s.url, own: false });
-                ok(own.chain(all).take(60).collect::<Vec<_>>())
-            }
-            SearchCmd::SaveShortcut { mut shortcut, was } => {
-                let url = &shortcut.url;
-                if !url.starts_with("https://") || url.matches("%s").count() != 1 || show_text(url).is_empty() {
-                    return Err("The address begins with https:// and has one %s where the words go.".into());
-                }
-                let name = shortcut.name.trim().trim_start_matches('!').to_string();
-                if name.is_empty() || name.contains(char::is_whitespace) || name.chars().count() > 30 {
-                    return Err("A shortcut's name is one word of at most 30 letters.".into());
-                }
-                self.shortcuts.retain(|s| s.name != name && Some(&s.name) != was.as_ref());
-                if shortcut.site.is_empty() {
-                    shortcut.site = vanta_core::address::show(url).host;
-                }
-                self.shortcuts.push(Shortcut { name, own: true, ..shortcut });
-                ok(())
-            }
-            SearchCmd::RemoveShortcut { name } => {
-                self.shortcuts.retain(|s| s.name != name);
-                ok(())
-            }
-            _ => Err(NOT_HERE.into()),
-        }
-    }
-}
-
-fn lens(text: &str) -> Result<Lens, String> {
-    let read = read_lens(text)?;
-    Ok(Lens {
-        rules: read.rules(),
-        name: read.name,
-        about: read.about,
-        author: read.author,
-        licence: read.licence,
-        url: read.homepage,
-        text: text.into(),
-        ..Lens::default()
-    })
 }
 
 /// For the log line at the start.
