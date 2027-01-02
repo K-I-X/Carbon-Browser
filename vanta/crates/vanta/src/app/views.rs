@@ -31,7 +31,7 @@ impl App {
         let here = match &step {
             PageDo::Load(url) => return self.make_page(tab, url.clone(), None),
             PageDo::Unload => return self.drop_page(tab),
-            PageDo::Go(url) if url.starts_with("vanta:") => return self.drop_page(tab),
+            PageDo::Go(url) if is_drawn(url) => return self.drop_page(tab),
             _ => self.page(tab),
         };
         if let Some(page) = here {

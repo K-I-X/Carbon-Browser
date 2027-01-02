@@ -5,7 +5,7 @@ fn main() {
     let interface = Path::new("../../ui/dist");
     println!("cargo:rerun-if-changed={}", interface.display());
     assert!(
-        interface.join("index.html").exists(),
+        interface.join("index.html").exists() && interface.join("search.html").exists(),
         "The interface isn't built yet. Run: cd vanta/ui && npm ci && npm run build"
     );
     let mut files = Vec::new();

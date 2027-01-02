@@ -20,6 +20,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use vanta_core::{
+    address::is_drawn,
     api::{
         Id, Millis,
         tabs::{Life, Place, Tab, TabsCmd, Trouble},
@@ -286,7 +287,7 @@ impl App {
         let missing: Vec<(Id, String)> = {
             let book = self.book.borrow();
             let (pages, making) = (self.pages.borrow(), self.making.borrow());
-            let wants = |t: &&Tab| t.life != Life::Unloaded && !t.url.starts_with("vanta:");
+            let wants = |t: &&Tab| t.life != Life::Unloaded && !is_drawn(&t.url);
             book.tabs()
                 .filter(wants)
                 .filter(|t| !pages.contains_key(&t.id) && !making.contains_key(&t.id))

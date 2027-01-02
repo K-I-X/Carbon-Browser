@@ -3,10 +3,13 @@ use super::{
     Closed, Window,
     book::{Book, State},
 };
-use crate::api::{
-    Id,
-    spaces::Space,
-    tabs::{Folder, Life, Split, Tab},
+use crate::{
+    address::is_drawn,
+    api::{
+        Id,
+        spaces::Space,
+        tabs::{Folder, Life, Split, Tab},
+    },
 };
 use serde::Serialize;
 use std::{collections::BTreeSet, rc::Rc};
@@ -121,9 +124,8 @@ pub(super) fn kept(tab: &Tab) -> Tab {
     }
 }
 
-/// VANTA's own pages are drawn by the interface and have no web page.
 pub(super) fn has_page(tab: &Tab) -> bool {
-    !tab.url.starts_with("vanta:")
+    !is_drawn(&tab.url)
 }
 
 impl Book {

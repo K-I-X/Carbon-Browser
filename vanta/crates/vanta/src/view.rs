@@ -3,7 +3,7 @@ use crate::{com::*, exec, scene::{Edges, Layer}, wait};
 use anyhow::{Context, Result, bail};
 use serde_json::json;
 use std::cell::Cell;
-use webview2_com::{CoreWebView2EnvironmentOptions, Microsoft::Web::WebView2::Win32::*};
+use webview2_com::{CoreWebView2CustomSchemeRegistration, CoreWebView2EnvironmentOptions, Microsoft::Web::WebView2::Win32::*};
 use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::core::{Interface, PCWSTR};
 
@@ -27,6 +27,11 @@ impl Engine {
         // Fixed for as long as the engine runs, so everything a later feature needs is on from the start.
         unsafe {
             options.set_are_browser_extensions_enabled(true);
+            // VANTA Search is a page at `vanta://search/`. No origin is allowed to ask for anything there but itself.
+            let vanta = CoreWebView2CustomSchemeRegistration::new("vanta".into());
+            vanta.set_treat_as_secure(true);
+            vanta.set_has_authority_component(true);
+            options.set_scheme_registrations(vec![Some(vanta.into())]);
             // Video as an overlay could freeze in full screen on NVIDIA cards while its sound played on.
             let mut arguments = "--disable-direct-composition-video-overlays".to_owned();
             if cfg!(feature = "qa") {

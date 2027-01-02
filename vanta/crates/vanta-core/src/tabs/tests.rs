@@ -1145,3 +1145,15 @@ fn vantas_own_pages_have_names() {
     let named = ["vanta://newtab", "vanta://settings/tabs", "vanta://history", "https://example.com/a"].map(title);
     assert_eq!(named, ["New tab", "Settings", "History", "example.com/a"]);
 }
+
+#[test]
+fn vanta_search_is_a_page_and_settings_are_not() {
+    let mut d = Desk::new();
+    let done = d.run(TabsCmd::Open { url: Some("vanta://settings/tabs".into()), background: false, place: None });
+    assert_eq!(done.changes.pages, []);
+    let tab = id(done);
+    let steps = d.run(TabsCmd::Navigate { tab: tab.clone(), url: "vanta://search?q=otters".into() }).changes.pages;
+    assert_eq!(steps, [(tab, PageDo::Go("vanta://search/?q=otters".into()))]);
+    let done = d.run(TabsCmd::Open { url: Some("vanta://search/?q=herons".into()), background: false, place: None });
+    assert!(matches!(&done.changes.pages[..], [(_, PageDo::Load(url))] if url == "vanta://search/?q=herons"));
+}

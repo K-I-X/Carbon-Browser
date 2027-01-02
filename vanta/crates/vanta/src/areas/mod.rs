@@ -9,6 +9,7 @@ mod address;
 mod bookmarks;
 mod history;
 mod keys;
+pub mod search;
 mod settings;
 mod spaces;
 mod tabs;

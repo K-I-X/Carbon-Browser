@@ -1,5 +1,5 @@
 //! What was typed: an address, or words to search for.
-use super::{Engines, encode};
+use super::{Engines, encode, search_page};
 use std::{collections::HashSet, net::Ipv4Addr, sync::LazyLock};
 use url::{Host, Url};
 
@@ -90,7 +90,8 @@ fn with_scheme(text: &str) -> Option<Go> {
             Some(Go::Refused(why)) => Some(Go::Refused(why)),
             _ => None,
         },
-        "file" | "vanta" => Url::parse(text).ok().and_then(to),
+        "vanta" => Url::parse(text).ok().and_then(|url| to(search_page(url.as_str()).unwrap_or(url.into()))),
+        "file" => Url::parse(text).ok().and_then(to),
         _ if BARE.contains(&scheme.as_str()) && !rest.is_empty() && !rest.starts_with(' ') => to(text),
         // `steam://run/440`, but not `see http://…`, which has no plain scheme.
         _ if rest.starts_with("//") && rest.len() > 2 && !text.contains(' ') => to(text),

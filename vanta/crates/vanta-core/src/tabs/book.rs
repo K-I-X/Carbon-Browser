@@ -5,7 +5,7 @@ use super::{
     rest::Known,
 };
 use crate::{
-    address::{Engines, Go, page_key, read, show_text},
+    address::{Engines, Go, is_drawn, page_key, read, show_text},
     api::{
         Id, Millis,
         spaces::Space,
@@ -370,7 +370,7 @@ impl Book {
                     t.life = Life::Awake;
                 } else {
                     t.life = Life::Awake;
-                    let vanta = url.starts_with("vanta:");
+                    let vanta = is_drawn(&url);
                     // The engine says when it gets to a website; nobody else says it for VANTA's own pages.
                     if vanta {
                         *t = Tab { url: url.clone(), title: title(&url), icon: None, color: None, loading: false, ..t.clone() };

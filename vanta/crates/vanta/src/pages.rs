@@ -1,9 +1,10 @@
 //! Web pages: one view per tab that is awake or asleep, and everything a page says about itself.
 use crate::{
     app::app,
+    areas,
     com::{flag, text, wide},
     exec::{self, Sender},
-    input, log, on,
+    input, interface, log, on,
     view::*,
     wait,
     window::{self, Window},
@@ -20,12 +21,12 @@ use std::{
 use vanta_core::{
     address,
     api::{
-        Id,
+        Id, Request,
         tabs::{Life, Security, Stage, Trouble},
     },
     route::Target,
     store,
-    tabs::{Facts, PageDo},
+    tabs::{Facts, Open, PageDo},
 };
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use windows::Win32::{Foundation::HWND, System::Com::IStream};
@@ -44,6 +45,10 @@ pub struct Page {
     /// Somebody waits for the page to agree to being closed.
     leaving: RefCell<Option<Sender<()>>>,
     downloads: Cell<u32>,
+    /// Where VANTA itself sends the page, when that is VANTA Search.
+    sent: RefCell<Option<String>>,
+    /// The page of VANTA Search that is coming, and may come.
+    search: RefCell<Option<String>>,
     /// The page that is coming is a new one, not one from before or the same again.
     fresh: Cell<bool>,
     /// The last address in the history, so one page isn't there twice.
@@ -96,6 +101,10 @@ impl Drop for NewWindow {
     }
 }
 
+const SEARCH: &str = "vanta://search/";
+const SEARCH_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; \
+    connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+
 /// Opens the page of a tab that should have one. `address` is loaded, unless the page belongs to another page's call.
 pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: Option<NewWindow>) -> Result<Rc<Page>> {
     let engine = app().engine().context("The browser engine isn't running")?;
@@ -114,6 +123,8 @@ pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: 
         said: RefCell::default(),
         leaving: RefCell::default(),
         downloads: Cell::default(),
+        sent: RefCell::default(),
+        search: RefCell::default(),
         fresh: Cell::default(),
         visit: RefCell::default(),
         connection: RefCell::default(),
@@ -136,7 +147,7 @@ pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: 
     view.devtools("Security.enable", json!({})).await?;
     match by {
         Some(new) => unsafe { new.args.SetNewWindow(&view.core)? },
-        None => view.navigate(address)?,
+        None => page.go(address)?,
     }
     Ok(page)
 }
@@ -168,7 +179,7 @@ impl Page {
         let core = &self.view.core;
         unsafe {
             match step {
-                PageDo::Load(url) | PageDo::Go(url) => self.view.navigate(&url)?,
+                PageDo::Load(url) | PageDo::Go(url) => self.go(&url)?,
                 PageDo::Back => core.GoBack()?,
                 PageDo::Forward => core.GoForward()?,
                 PageDo::Reload { hard: false } => core.Reload()?,
@@ -189,6 +200,25 @@ impl Page {
             }
         }
         Ok(())
+    }
+
+    fn go(&self, url: &str) -> Result<()> {
+        *self.sent.borrow_mut() = address::search_page(url);
+        self.view.navigate(url)
+    }
+
+    /// It is showing VANTA Search now.
+    fn searches(&self) -> bool {
+        address::search_page(&self.view.source()).is_some()
+    }
+
+    /// Whether it may go to this `vanta:` address: when VANTA sends it there, from the search page itself, and back to where
+    /// it was. A website can't.
+    fn may_search(&self, url: &str, kind: COREWEBVIEW2_NAVIGATION_KIND) -> bool {
+        let Some(url) = address::search_page(url) else { return false };
+        self.sent.borrow_mut().take_if(|sent| *sent == url).is_some()
+            || kind != COREWEBVIEW2_NAVIGATION_KIND_NEW_DOCUMENT
+            || self.searches()
     }
 
     fn sleep(self: &Rc<Self>) {
@@ -341,9 +371,45 @@ fn listen(page: &Rc<Page>) -> Result<()> {
         let mut kind = COREWEBVIEW2_NAVIGATION_KIND::default();
         if let Some(args) = args {
             unsafe { args.cast::<ICoreWebView2NavigationStartingEventArgs3>()?.NavigationKind(&mut kind)? };
+            let url = text(|t| unsafe { args.Uri(t) });
+            if url.starts_with("vanta:") && !page.may_search(&url, kind) {
+                unsafe { args.SetCancel(true)? };
+                return Ok(());
+            }
+            *page.search.borrow_mut() = address::search_page(&url);
         }
         page.fresh.set(kind == COREWEBVIEW2_NAVIGATION_KIND_NEW_DOCUMENT);
         app().update(&page.tab, |t| (t.loading, t.stage, t.trouble) = (true, Some(Stage::Asked), None));
+    });
+    on!(events, core, add_FrameNavigationStarting, remove_FrameNavigationStarting, NavigationStartingEventHandler, |args| {
+        let Some(args) = args else { return Ok(()) };
+        if text(|t| unsafe { args.Uri(t) }).starts_with("vanta:") {
+            unsafe { args.SetCancel(true)? };
+        }
+    });
+    // Only what documents ask for. A worker's request gets no answer, and VANTA Search has no workers.
+    unsafe {
+        core.AddWebResourceRequestedFilterWithRequestSourceKinds(
+            windows::core::w!("vanta:*"),
+            COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+            COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_DOCUMENT,
+        )?;
+    }
+    let me = here();
+    on!(events, core, add_WebResourceRequested, remove_WebResourceRequested, WebResourceRequestedEventHandler, |args| {
+        let (Some(args), Some(engine)) = (args, app().engine()) else { return Ok(()) };
+        let page = still(&me)?;
+        let url = text(|t| unsafe { args.Request()?.Uri(t) });
+        let mut context = COREWEBVIEW2_WEB_RESOURCE_CONTEXT::default();
+        unsafe { args.ResourceContext(&mut context)? };
+        let coming = page.search.borrow().clone();
+        let ours = if context == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT {
+            coming.is_some() && coming == address::search_page(&url)
+        } else {
+            coming.is_some() || page.searches()
+        };
+        let found = ours.then(|| interface::file(&url, SEARCH, "search.html")).flatten();
+        interface::respond(&engine.environment, &args, SEARCH_POLICY, found)?;
     });
     let id = tab.clone();
     on!(events, core, add_DOMContentLoaded, remove_DOMContentLoaded, DOMContentLoadedEventHandler, |_| {
@@ -480,7 +546,21 @@ fn listen(page: &Rc<Page>) -> Result<()> {
     let me = here();
     on!(events, core, add_WebMessageReceived, remove_WebMessageReceived, WebMessageReceivedEventHandler, |args| {
         let Some(args) = args else { return Ok(()) };
-        still(&me)?.hear(0, &text(|t| unsafe { args.WebMessageAsJson(t) }));
+        let (page, message) = (still(&me)?, text(|t| unsafe { args.WebMessageAsJson(t) }));
+        if address::search_page(&text(|t| unsafe { args.Source(t) })).is_some()
+            && let Ok(request) = serde_json::from_str::<Request>(&message)
+        {
+            exec::spawn(exec::PROGRAM, async move {
+                let (id, area) = (request.id, request.area.clone());
+                let done = areas::search::run(&page, request).await;
+                // By now another page may be there, and the answer isn't for it.
+                if page.searches() {
+                    interface::reply(&page.view, id, &area, done);
+                }
+            });
+            return Ok(());
+        }
+        page.hear(0, &message);
     });
     // shortcut: frames inside frames don't report, add them when a site that matters types or calls in one
     let me = here();
@@ -580,6 +660,22 @@ fn ask_new_window(page: &Page, args: ICoreWebView2NewWindowRequestedEventArgs) -
             return Ok(());
         }
         let url = text(|t| args.Uri(t));
+        if page.searches() {
+            // What the search page opens is a tab like any other, and has no hold on the page it came from.
+            args.SetHandled(true)?;
+            let Some(window) = page.window() else { return Ok(()) };
+            let what = Open { url, opener: Some(page.tab.clone()), background: window.input.wants_background(), place: None };
+            exec::spawn(exec::PROGRAM, async move {
+                if let Err(error) = app().open_page(&window.id, what) {
+                    log::error("opening a result", &error);
+                }
+            });
+            return Ok(());
+        }
+        if url.starts_with("vanta:") {
+            args.SetHandled(true)?;
+            return Ok(());
+        }
         let features = args.WindowFeatures()?;
         let (mut w, mut h) = (0, 0);
         let sized = flag(|f| features.HasSize(f));

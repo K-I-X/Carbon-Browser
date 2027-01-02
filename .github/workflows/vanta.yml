@@ -31,20 +31,30 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: npm ci --no-audit --no-fund && npm run build
+      # Built here because names that differ only in case (`mark.ts`, `Mark.tsx`) are one file to the tools on Windows.
+      - run: npm ci --no-audit --no-fund && npx vite build
+        working-directory: vanta/ui
+      - uses: actions/upload-artifact@v4
+        with:
+          name: interface
+          path: vanta/ui/dist
+          retention-days: 1
+      # Last, so a wrong type somewhere doesn't keep the program from being tried.
+      - run: npx tsc --noEmit
         working-directory: vanta/ui
   windows:
+    needs: interface
+    if: ${{ !cancelled() }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: The interface
-        timeout-minutes: 5
-        # The types are checked below: names that differ only in case (`mark.ts`, `Mark.tsx`) are one file to TypeScript here.
-        run: npm ci --no-audit --no-fund && npx vite build
-        working-directory: vanta/ui
+      - uses: actions/download-artifact@v4
+        with:
+          name: interface
+          path: vanta/ui/dist
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: vanta

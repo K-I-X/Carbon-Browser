@@ -4,7 +4,21 @@ use icu_properties::{
     CodePointMapData,
     props::{GeneralCategory, Script},
 };
-use url::Url;
+use url::{Position, Url};
+
+/// An address of VANTA Search in the form the engine reports it, or nothing for any other address. Its results are a real
+/// page, which the program answers itself.
+pub fn search_page(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("vanta://search").filter(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#']))?;
+    // To the engine the scheme is one like http, with the same rules for which letters are written as `%…`.
+    let parsed = Url::parse(&format!("http://search{rest}")).ok()?;
+    Some(format!("vanta://search{}", &parsed[Position::BeforePath..]))
+}
+
+/// One of VANTA's other own pages, which the interface draws without a web page.
+pub fn is_drawn(url: &str) -> bool {
+    url.starts_with("vanta:") && search_page(url).is_none()
+}
 
 pub fn show(url: &str) -> Shown {
     if let Some(inner) = url.strip_prefix("view-source:") {
@@ -221,6 +235,25 @@ pub fn page_key(url: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_vanta_search_is_a_page_of_the_engine() {
+        for (url, page) in [
+            ("vanta://search", "vanta://search/"),
+            ("vanta://search?q=a", "vanta://search/?q=a"),
+            ("vanta://search/?q=it's \"here\"", "vanta://search/?q=it%27s%20%22here%22"),
+            ("vanta://search/?q=%D8%A7&kind=images#3", "vanta://search/?q=%D8%A7&kind=images#3"),
+        ] {
+            assert_eq!(search_page(url).as_deref(), Some(page));
+            assert!(!is_drawn(url));
+        }
+        for url in ["vanta://searches/", "vanta://search.evil/", "vanta://search@evil/", "vanta://search:80/", "vanta:search/", "vanta://settings/search"] {
+            assert_eq!(search_page(url), None, "{url}");
+            assert!(is_drawn(url));
+        }
+        assert!(search_page("https://search/").is_none() && !is_drawn("https://search/"));
+    }
+
 
     fn shown(url: &str) -> [String; 3] {
         let Shown { before, host, after } = show(url);

@@ -34,23 +34,24 @@ fn kind(path: &str) -> &'static str {
     }
 }
 
-/// Nothing but the files inside the program is ever answered, whatever was asked.
-fn file(address: &str) -> Option<(&'static str, &'static [u8])> {
-    let path = address.strip_prefix(ORIGIN)?.split(['?', '#']).next()?;
-    let path = if path.is_empty() { "index.html" } else { path };
+/// Nothing but the files inside the program is ever answered, whatever was asked. `home` is the page of the origin itself.
+pub fn file(address: &str, origin: &str, home: &str) -> Option<(&'static str, &'static [u8])> {
+    let path = address.strip_prefix(origin)?.split(['?', '#']).next()?;
+    let path = if path.is_empty() { home } else { path };
     FILES.iter().find(|(name, _)| &name[1..] == path).map(|(name, bytes)| (kind(name), *bytes))
 }
 
-fn respond(
+pub fn respond(
     environment: &ICoreWebView2Environment14,
     args: &ICoreWebView2WebResourceRequestedEventArgs,
+    policy: &str,
     found: Option<(&str, &[u8])>,
 ) -> Result<()> {
     let (status, reason) = if found.is_some() { (200, w!("OK")) } else { (404, w!("Not Found")) };
     let (kind, bytes) = found.unwrap_or(("text/plain", b""));
     let headers = wide(format!(
-        "Content-Type: {kind}\r\nContent-Security-Policy: {POLICY}\r\nX-Content-Type-Options: nosniff\r\n\
-         Referrer-Policy: no-referrer\r\nCache-Control: no-store"
+        "Content-Type: {kind}\r\nContent-Security-Policy: {policy}\r\nX-Content-Type-Options: nosniff\r\n\
+         Cross-Origin-Resource-Policy: same-origin\r\nReferrer-Policy: no-referrer\r\nCache-Control: no-store"
     ));
     unsafe {
         let body = SHCreateMemStream(Some(bytes));
@@ -93,7 +94,7 @@ pub async fn open(window: &Rc<Window>) -> Result<()> {
             exec::spawn(exec::PROGRAM, async move {
                 let bytes = app().icon(&icon).await;
                 let found = bytes.as_deref().map(|bytes| ("image/png", bytes));
-                if let Err(error) = respond(&environment, &args, found) {
+                if let Err(error) = respond(&environment, &args, POLICY, found) {
                     log::error("showing a site's icon", &error);
                 }
                 _ = unsafe { deferral.Complete() };
@@ -102,10 +103,10 @@ pub async fn open(window: &Rc<Window>) -> Result<()> {
         }
         if let Some(tab) = address.strip_prefix(ORIGIN).and_then(|path| path.strip_prefix("thumb/")) {
             let picture = app().picture(tab.split('?').next().unwrap_or_default());
-            respond(&environment, &args, picture.as_deref().map(|bytes| ("image/jpeg", bytes)))?;
+            respond(&environment, &args, POLICY, picture.as_deref().map(|bytes| ("image/jpeg", bytes)))?;
             return Ok(());
         }
-        respond(&environment, &args, file(&address))?;
+        respond(&environment, &args, POLICY, file(&address, ORIGIN, "index.html"))?;
     });
     on!(events, core, add_NavigationStarting, remove_NavigationStarting, NavigationStartingEventHandler, |args| {
         let Some(args) = args else { return Ok(()) };
@@ -159,16 +160,22 @@ pub async fn open(window: &Rc<Window>) -> Result<()> {
 async fn answer(window: Rc<Window>, request: Request) {
     let id = request.id;
     let area = request.area.clone();
-    let reply = match areas::run(&window, request).await {
+    let done = areas::run(&window, request).await;
+    let view = window.interface.borrow().clone();
+    if let Some(view) = view {
+        reply(&view, id, &area, done);
+    }
+}
+
+pub fn reply(view: &View, id: u32, area: &str, done: Result<serde_json::Value>) {
+    let reply = match done {
         Ok(ok) => Outgoing::Ok { re: id, ok },
         Err(error) => {
             log::error(&format!("a request to {area}"), &error);
             Outgoing::Err { re: id, err: error.to_string() }
         }
     };
-    let view = window.interface.borrow().clone();
-    let sent = serde_json::to_string(&reply).map_err(Into::into).and_then(|json| view.map_or(Ok(()), |v| v.post(&json)));
-    if let Err(error) = sent {
-        log::error("answering the interface", &error);
+    if let Err(error) = serde_json::to_string(&reply).map_err(Into::into).and_then(|json| view.post(&json)) {
+        log::error("answering a request", &error);
     }
 }
