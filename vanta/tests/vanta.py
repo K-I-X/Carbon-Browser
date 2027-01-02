@@ -115,6 +115,8 @@ class Vanta:
         self.pipe = self.process = None
 
     def __enter__(self):
+        # A test before this one may have ended in the middle of a movement.
+        mouse(4)
         return self.start()
 
     def __exit__(self, kind, *_):
@@ -160,14 +162,32 @@ class Vanta:
         return file.read_text("utf-8", "replace") if file.exists() else ""
 
     def ask(self, op, **more):
-        self.pipe.write((json.dumps({"op": op, **more}) + "\n").encode())
-        line = b""
-        while not line.endswith(b"\n"):
-            part = self.pipe.read(1 << 16)
-            if not part:
-                raise Failed("the test channel closed")
-            line += part
-        reply = json.loads(line)
+        if not self.pipe:
+            raise Failed("VANTA has stopped answering")
+        pipe, lines = self.pipe, []
+
+        def talk():
+            line = b""
+            try:
+                pipe.write((json.dumps({"op": op, **more}) + "\n").encode())
+                while not line.endswith(b"\n"):
+                    part = pipe.read(1 << 16)
+                    if not part:
+                        return
+                    line += part
+                lines.append(line)
+            except OSError:
+                pass
+
+        talker = threading.Thread(target=talk, daemon=True)
+        talker.start()
+        talker.join(20)
+        if talker.is_alive():
+            self.pipe = None
+            raise Failed(f"VANTA didn't answer {op!r} for 20 seconds")
+        if not lines:
+            raise Failed("the test channel closed")
+        reply = json.loads(lines[0])
         if "err" in reply:
             raise Failed(f"{op}: {reply['err']}")
         return reply["ok"]
@@ -187,8 +207,7 @@ class Vanta:
 
     def kill_page(self, tab=None):
         """Ends the process that runs the page."""
-        self.pipe.write((json.dumps({"op": "devtools", "tab": tab or self.active(), "method": "Page.crash", "args": {}}) + "\n").encode())
-        self.pipe.readline()
+        self.ask("devtools", tab=tab or self.active(), method="Page.crash", args={})
 
     def end_process(self, id):
         subprocess.run(["taskkill", "/F", "/PID", str(id)], check=True, capture_output=True)
@@ -252,6 +271,7 @@ class Vanta:
             mouse(1)
             time.sleep(0.02)
         mouse(4)
+        time.sleep(0.05)
 
     def tap(self, x, y, at=0):
         """A finger."""
@@ -279,12 +299,7 @@ class Vanta:
             time.sleep(0.03)
 
     def drag(self, start, end, at=0, steps=12):
-        self.move(*start, at)
-        mouse(2)
-        for step in range(1, steps + 1):
-            self.move(start[0] + (end[0] - start[0]) * step / steps, start[1] + (end[1] - start[1]) * step / steps, at)
-        mouse(4)
-        time.sleep(0.05)
+        self.pull(self.screen(*start, at), self.screen(*end, at), steps)
 
     def wheel(self, x, y, turns, at=0, sideways=False):
         self.move(x, y, at)

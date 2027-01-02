@@ -42,6 +42,8 @@ pub struct Page {
     /// Somebody waits for the page to agree to being closed.
     leaving: RefCell<Option<Sender<()>>>,
     downloads: Cell<u32>,
+    /// What the engine last said about the connection.
+    connection: RefCell<String>,
     /// Its `https` was VANTA's guess, so `http` may be tried once.
     pub guessed: Cell<bool>,
     /// It has shown something, so "about:blank" is no longer just the empty start.
@@ -106,6 +108,7 @@ pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: 
         said: RefCell::default(),
         leaving: RefCell::default(),
         downloads: Cell::default(),
+        connection: RefCell::default(),
         guessed: Cell::default(),
         begun: Cell::new(by.is_some()),
         asked_key: RefCell::default(),
@@ -206,12 +209,10 @@ impl Page {
         if self.view.devtools("Page.close", json!({})).await.is_err() {
             return true;
         }
-        matches!(exec::within(Duration::from_secs(1), agreed).await, Some(Ok(())))
-    }
-
-    /// Nobody waits for it any more.
-    pub fn stays(&self) {
+        let soon = matches!(exec::within(Duration::from_secs(1), agreed).await, Some(Ok(())));
+        // From now on nobody waits for it.
         self.leaving.take();
+        soon
     }
 
     /// What it is doing, for the rules about sleeping.
@@ -287,7 +288,9 @@ fn listen(page: &Rc<Page>) -> Result<()> {
         let url = page.view.source();
         if url != "about:blank" || page.begun.get() {
             page.begun.set(true);
-            app().update(&page.tab, |t| t.url = url);
+            // The engine speaks about the connection before the address has changed.
+            let security = security_of(&url, &page.connection.borrow());
+            app().update(&page.tab, |t| (t.url, t.security) = (url, security));
         }
     });
     let me = here();
@@ -468,6 +471,7 @@ fn listen(page: &Rc<Page>) -> Result<()> {
             let said: Value = serde_json::from_str(&text(|t| unsafe { args.ParameterObjectAsJson(t) }))?;
             let state = said["visibleSecurityState"]["securityState"].as_str().unwrap_or_default();
             let security = security_of(&page.view.source(), state);
+            *page.connection.borrow_mut() = state.into();
             app().update(&page.tab, |t| t.security = security);
         }
     );
@@ -480,7 +484,8 @@ fn security_of(url: &str, state: &str) -> Security {
     let web = url.starts_with("http:") || url.starts_with("https:") || url.starts_with("ws");
     match state {
         _ if !web => Security::Local,
-        "secure" => Security::Secure,
+        // The last word may still be about the page before.
+        "secure" if !url.starts_with("http:") => Security::Secure,
         "insecure-broken" => Security::Broken,
         _ => Security::NotSecure,
     }

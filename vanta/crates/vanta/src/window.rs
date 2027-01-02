@@ -542,8 +542,7 @@ impl Window {
         }
         match kind {
             WM_NCCALCSIZE if w.0 != 0 => {
-                let sizes = unsafe { &mut *(l.0 as *mut NCCALCSIZE_PARAMS) };
-                self.measure_frame(&mut sizes.rgrc[0], w, l);
+                self.measure_frame(w, l);
             }
             WM_ERASEBKGND => return Ok(Some(LRESULT(1))),
             WM_SIZE => {
@@ -613,13 +612,18 @@ impl Window {
 
     /// The window keeps Windows' frame on the sides and below, where it is the invisible edge to resize by, and has none
     /// above: there the interface draws to the edge.
-    fn measure_frame(&self, area: &mut RECT, w: WPARAM, l: LPARAM) {
+    fn measure_frame(&self, w: WPARAM, l: LPARAM) {
         if self.covers_screen() {
             return;
         }
-        let whole = *area;
-        unsafe { DefWindowProcW(self.handle, WM_NCCALCSIZE, w, l) };
-        area.top = whole.top;
+        // Windows writes to the same place, so a reference may only exist once it is done.
+        let area = l.0 as *mut RECT;
+        let area = unsafe {
+            let top = (*area).top;
+            DefWindowProcW(self.handle, WM_NCCALCSIZE, w, l);
+            (*area).top = top;
+            &mut *area
+        };
         if !self.maximized() {
             return;
         }

@@ -17,7 +17,8 @@ def go(v, path, at=0):
 
 def test_a_page_loads_and_says_what_it_is(v):
     go(v, "/")
-    tab = until("its icon arrives", lambda: v.tab()["icon"] and v.tab()["color"] and v.tab())
+    until("its colour arrives", lambda: v.tab()["color"])
+    tab = until("its icon arrives", lambda: v.tab()["icon"] and v.tab())
     check(tab["title"], "Home page")
     check(tab["security"], "notSecure")
     check(tab["color"], "#123456")

@@ -109,9 +109,6 @@ impl App {
             let (_, asking) = self.ask_to_close(&tabs).await;
             if let Some(tab) = asking.first() {
                 _ = self.tabs(&window.id, &TabsCmd::Activate { tab: tab.clone() });
-                for page in tabs.iter().filter(|t| !asking.contains(t)).filter_map(|t| self.page(t)) {
-                    page.stays();
-                }
                 return;
             }
             self.end_window(&window);

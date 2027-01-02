@@ -1,12 +1,13 @@
 """The pages the tests use, served from this computer."""
-import time
+import io, time
+from PIL import Image
 from vanta import Site
 
 STYLE = "<meta charset=utf-8><style>body{margin:0;font:18px sans-serif}p,button,input,a{margin:12px;font-size:18px}.tall{height:3000px;background:linear-gradient(#fe8,#8ef)}</style>"
 SEEN = """<script>const seen=[];for(const e of ['click','auxclick','contextmenu','mousedown','mouseup','dblclick','touchstart','pointerdown'])
 addEventListener(e,x=>seen.push(e+':'+(x.button??'')+':'+(x.target.id||'')),true)</script>"""
-PIXEL = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c63f8cfc0f01f0005000"
-                      "1ff5d0a2db40000000049454e44ae426082")
+icon = io.BytesIO()
+Image.new("RGB", (32, 32), "#3366ff").save(icon, "PNG")
 
 
 def slow(handler):
@@ -36,7 +37,7 @@ site = Site({
     "/two": f"<title>Second page</title>{STYLE}<p>Two</p><a id=home href=/>Home</a>",
     "/slow": slow,
     "/cookie": cookie,
-    "/icon.png": ("image/png", PIXEL),
+    "/icon.png": ("image/png", icon.getvalue()),
     "/opens": f"""<title>Opens</title>{STYLE}{SEEN}<p><a id=tab href=/opened target=_blank rel=opener>New tab</a>
         <button id=window onclick="w=window.open('/opened','small','width=420,height=320')">Window</button></p>
         <p id=heard></p><script>onmessage=e=>heard.textContent=e.data;if(location.hash=='#uninvited')window.open('/opened')</script>""",

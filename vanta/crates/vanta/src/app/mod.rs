@@ -36,6 +36,7 @@ use windows::Win32::{
     System::{
         Ole::OleInitialize,
         SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX},
+        Threading::{GetCurrentProcess, TerminateProcess},
     },
     UI::{Input::Pointer::EnableMouseInPointer, WindowsAndMessaging::*},
 };
@@ -197,6 +198,8 @@ fn run() -> Result<()> {
     exec::spawn(PROGRAM, app.start_engine());
     exec::spawn(PROGRAM, app.look_after_tabs());
     exec::run_loop();
+    // Everything is saved and closed. Taking the program apart piece by piece could only go wrong.
+    unsafe { _ = TerminateProcess(GetCurrentProcess(), 0) };
     Ok(())
 }
 

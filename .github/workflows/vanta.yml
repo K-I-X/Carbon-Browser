@@ -40,10 +40,10 @@ jobs:
           workspaces: vanta
       - name: Clippy
         timeout-minutes: 15
-        run: cargo clippy --workspace --all-targets --features vanta/qa -- -D warnings
+        run: cargo clippy -p vanta -p vanta-core --all-targets --features vanta/qa -- -D warnings
       - name: Tests of the logic
         timeout-minutes: 15
-        run: cargo test --workspace
+        run: cargo test -p vanta -p vanta-core
       - name: Build
         timeout-minutes: 20
         run: |

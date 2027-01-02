@@ -1,5 +1,5 @@
 """run.py <VANTA.exe> [part of a test's name]: runs every test in the test_*.py files here, each with a fresh VANTA."""
-import importlib, inspect, pathlib, sys, time, traceback
+import importlib, inspect, pathlib, re, sys, time, traceback
 
 from vanta import Vanta
 
@@ -26,6 +26,8 @@ for file in sorted(pathlib.Path(__file__).parent.glob("test_*.py")):
             print(f"BAD   {name} ({time.time() - start:.1f} s): {error}", flush=True)
             print("      " + "      ".join(traceback.format_exc().splitlines(True)[-7:]), flush=True)
             if v:
-                print("      errors.log: " + "\n      ".join(v.log.splitlines()[-12:]), flush=True)
+                # Without the lines of a panic's stack that are Windows' own.
+                lines = [l for l in v.log.splitlines() if not re.match(r"\s+(\d+: (?!vanta|VANTA)|at )", l)]
+                print("      errors.log: " + "\n      ".join(lines[-25:]), flush=True)
 print(f"\n{len(failed)} failed{': ' + ', '.join(failed) if failed else ''}")
 sys.exit(bool(failed))
