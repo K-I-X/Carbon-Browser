@@ -218,9 +218,10 @@ fn holidays(ask: &Ask) -> Option<Card> {
     Some(Card { kind: "holidays".into(), title, data: json!({"facts": facts}), at: Some(ask.now), ..Default::default() })
 }
 
-/// The day a date of the Islamic calendar is expected on, by the calendar that is worked out with fixed months.
+/// The day a date of the Islamic calendar is expected on, by the calendar with fixed months. It has two beginnings, a day apart; this
+/// is the earlier one, which was right more often from 2022 to 2026 and never off by more than a day.
 fn by_the_moon(year: i64, month: i64, day: i64) -> Millis {
-    let julian = (11 * year + 3).div_euclid(30) + 354 * year + 30 * month - (month - 1) / 2 + day + 1_948_440 - 385;
+    let julian = (11 * year + 3).div_euclid(30) + 354 * year + 30 * month - (month - 1) / 2 + day + 1_948_439 - 385;
     (julian - 2_440_588) as f64 * 86_400_000.0
 }
 
@@ -308,5 +309,15 @@ mod tests {
         for text in ["holidays in spain", "holiday inn kuwait", "eid cake recipe", "public holidays 1990"] {
             assert!(ask(text, cards).is_empty(), "{text}");
         }
+    }
+
+    #[test]
+    fn the_moon_is_never_off_by_more_than_a_day() {
+        let was = [
+            ((1443, 10, 1), "2022-05-02"), ((1443, 12, 10), "2022-07-09"), ((1444, 10, 1), "2023-04-21"), ((1444, 12, 10), "2023-06-28"), ((1445, 10, 1), "2024-04-10"), ((1445, 12, 10), "2024-06-16"),
+            ((1446, 1, 1), "2024-07-07"), ((1446, 7, 27), "2025-01-27"), ((1446, 10, 1), "2025-03-30"), ((1446, 12, 10), "2025-06-06"), ((1447, 10, 1), "2026-03-20"), ((1447, 12, 10), "2026-05-27"),
+        ];
+        let off: Vec<f64> = was.iter().map(|((y, m, d), date)| (by_the_moon(*y, *m, *d) - super::super::when(date).unwrap()) / DAY).collect();
+        assert!(off.iter().all(|o| (-1.0..=0.0).contains(o)) && off.iter().filter(|o| **o == 0.0).count() == 8, "{off:?}");
     }
 }
