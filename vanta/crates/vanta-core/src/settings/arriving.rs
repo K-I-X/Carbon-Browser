@@ -8,6 +8,10 @@ pub const SETTINGS: &[&str] = &[
     "startup.checkDefault",
     "tabs.duplicates",
     "accessibility.zoom",
+    "blocking.level",
+    "blocking.annoyances",
+    "blocking.off",
+    "blocking.rules",
 ];
 
 /// The same for commands: `keys::COMMANDS` holds them all, with their shortcuts.

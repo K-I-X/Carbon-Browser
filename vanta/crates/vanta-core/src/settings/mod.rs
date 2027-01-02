@@ -8,6 +8,7 @@ use std::{collections::BTreeMap, marker::PhantomData, sync::LazyLock};
 pub mod accessibility;
 pub mod appearance;
 pub mod arriving;
+pub mod blocking;
 pub mod downloads;
 pub mod general;
 pub mod keyboard;
@@ -26,6 +27,7 @@ const SECTIONS: &[Section] = &[
     ("search", search::defs),
     ("downloads", downloads::defs),
     ("privacy", privacy::defs),
+    ("blocking", blocking::defs),
     ("accessibility", accessibility::defs),
     ("keyboard", keyboard::defs),
 ];
