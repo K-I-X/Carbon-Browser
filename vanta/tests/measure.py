@@ -4,7 +4,7 @@ from ctypes import wintypes as w
 
 from site_pages import site
 from test_pages import go
-from vanta import Vanta, press, until
+from vanta import Vanta, first_start, press, until
 
 kernel = ctypes.WinDLL("kernel32", use_last_error=True)
 kernel.OpenProcess.restype = w.HANDLE
@@ -30,6 +30,7 @@ def memory(v):
 
 
 exe, released = sys.argv[1:3]
+first_start(exe)
 print(f"VANTA.exe: {pathlib.Path(released).stat().st_size / 1e6:.1f} MB")
 
 interface, page, folder = [], [], tempfile.mkdtemp(prefix="vanta-measure-")

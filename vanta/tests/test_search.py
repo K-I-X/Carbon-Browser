@@ -63,7 +63,7 @@ def test_the_search_page_has_only_its_own_commands(v):
     search(v)
     v.page(f"window.ask = {ASK}, 1")
     answer = v.page("ask('search', { cmd: 'suggest', text: '2+3', kind: 'web' })")
-    check(answer["ok"]["items"][0]["url"], "5")
+    check([i["url"] for i in answer["ok"]["items"] if i["kind"] == "answer"], ["5"])
     check("ok" in v.page("ask('search', { cmd: 'run', search: { text: 'otters' } })"), False)
     for area, args in [("tabs", {"cmd": "open", "url": None, "background": False, "place": None}), ("settings", {"cmd": "list"}), ("history", {"cmd": "list", "after": None, "limit": 9})]:
         check(v.page(f"ask({area!r}, {args!r})".replace("None", "null").replace("False", "false")), {"re": 77, "err": "The search page can't do that."})

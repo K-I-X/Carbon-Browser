@@ -19,6 +19,8 @@ user.GetWindowTextW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
 user.SendMessageW.restype = ctypes.c_ssize_t
 user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
 SHOTS = pathlib.Path(os.environ.get("VANTA_SHOTS", "shots"))
+# What VANTA has kept after its very first start (see `first_start`).
+USED = pathlib.Path(tempfile.mkdtemp(prefix="vanta-used-"))
 
 
 class Failed(Exception):
@@ -113,6 +115,8 @@ class Vanta:
         self.keep = keep or folder is not None
         self.folder = pathlib.Path(folder or tempfile.mkdtemp(prefix="vanta-test-"))
         self.pipe = self.process = None
+        if not any(self.folder.iterdir()):
+            shutil.copytree(USED, self.folder, dirs_exist_ok=True)
 
     def __enter__(self):
         # A test before this one may have ended in the middle of a movement.
@@ -349,6 +353,22 @@ class Vanta:
         picture = ImageGrab.grab(all_screens=True)
         picture.save(SHOTS / f"{name}.png")
         return picture
+
+
+def first_start(exe):
+    """Starts VANTA for the first time and skips the film and the questions, as a person may. Every `Vanta` after this begins
+    where that one ended, with an engine that has seen nothing."""
+    start = time.time()
+    with Vanta(exe, name="first-start") as v:
+        # Nobody has used the browser engine on this machine yet, and its very first start takes longer than any later one.
+        until("the first start of all", lambda: v.window()["ready"], 120)
+        print(f"The engine's first start on this machine: {time.time() - start:.1f} s", flush=True)
+        v.click_ui(".intro-keys button:last-child")
+        v.click_ui(".f-sheet header button")
+        until("the window is free", lambda: not v.ui("!!document.querySelector('.intro, .f-sheet')") and v.box('[aria-label="Address"]'))
+        v.stop()
+        for file in v.folder.glob("vanta.db*"):
+            shutil.copy(file, USED)
 
 
 class Site:
