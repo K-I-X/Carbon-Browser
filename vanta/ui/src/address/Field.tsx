@@ -43,9 +43,8 @@ export function Line({ of, list, rest = "", real = rest, placeholder, done, fiel
     // While an input method is at work the field is its own; any change would throw away what is being composed.
     if (composing.current) return;
     if (input.value !== shown) {
-      const [from, to] = [input.selectionStart ?? 0, input.selectionEnd ?? 0];
       input.value = shown;
-      if (document.activeElement === input) at > 0 ? input.setSelectionRange(shown.length, shown.length) : input.setSelectionRange(from, to);
+      if (document.activeElement === input) input.setSelectionRange(shown.length, shown.length);
     }
     if (of.rest.value && at <= 0 && document.activeElement === input) input.setSelectionRange(of.text.value.length, shown.length, "backward");
     // Also for a letter that only took over one of the completion: `shown` is the same then, the field isn't.
@@ -135,9 +134,10 @@ export function Line({ of, list, rest = "", real = rest, placeholder, done, fiel
       onCompositionEnd={(e) => ((composing.current = false), void of.type(e.currentTarget.value, false))}
       // The first click takes the whole address, unless the person was marking a part of it. The next one sets the cursor.
       onPointerDown={(e) => void (first.current = document.activeElement !== e.currentTarget)}
-      onPointerUp={(e) => {
-        const { currentTarget: input } = e;
-        if (first.current && e.button === 0 && input.selectionStart === input.selectionEnd) input.select();
+      onClick={({ currentTarget: input }) => {
+        const some = input.selectionEnd! - input.selectionStart!;
+        // A moment later, because a press on what was still marked from last time only lets go of it after the click.
+        if (first.current && (!some || some === input.value.length)) setTimeout(() => input.select());
         first.current = false;
       }}
       // By shortcut or Tab it is all taken at once; coming back from its own menu or from another window it is as it was left.
