@@ -1,7 +1,7 @@
 //! Puts results in order, VANTA's own and those of every source by the same rules. Every factor is in `weights`.
 use crate::{
     index::{Entry, apart, bare_title, site_and_path},
-    look::{Hit, Sought},
+    look::{Clause, Hit, Sought},
     rules::{Ruled, Rules},
     understand::{Field, Query, Want},
     weights::{self, Factor},
@@ -240,7 +240,9 @@ impl Item {
             })
         };
         let forbidden = sought.none.iter().enumerate().any(|(n, c)| there(sought.clauses.len() + n, c.field));
-        let missing = sought.clauses.iter().enumerate().any(|(n, c)| (c.must || c.field == Field::Title) && !there(n, c.field));
+        let whole_page = self.entry.id != 0;
+        let can_tell = |c: &Clause| whole_page || c.exact || !matches!(c.field, Field::Body | Field::Page);
+        let missing = sought.clauses.iter().enumerate().any(|(n, c)| c.must && can_tell(c) && !there(n, c.field));
         !forbidden && !missing
     }
 

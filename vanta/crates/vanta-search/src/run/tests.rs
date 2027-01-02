@@ -223,6 +223,8 @@ fn every_filter_holds() {
     for (text, all_have, not) in [
         ("otters site:zoo.example", "zoo.example", ""),
         ("otters -site:wiki.example", "", "wiki.example"),
+        ("otters site:news.example/otter-ret", "otter-returns", ""),
+        ("otter inurl:returns", "otter-returns", ""),
         ("intitle:returns otter", "otter-returns", ""),
         ("otters -fish", "", "wiki.example/Otter"),
         ("\"hold hands\"", "wiki.example", ""),
@@ -232,6 +234,7 @@ fn every_filter_holds() {
         let found = urls(&at_once(&engine, asked(text)));
         assert!(!found.is_empty() && found.iter().all(|u| u.contains(all_have) && (not.is_empty() || !u.contains(not))), "{text}: {found:?}");
     }
+    assert_eq!(urls(&at_once(&engine, asked("otters site:zoo.example OR site:ar.example"))), ["https://zoo.example/otters", "https://ar.example/otter"]);
     // One page has each, none has both.
     let (told, _running) = run(&engine, asked("harbour continent"), You::default());
     assert!(told[0].items.len() >= 2 && told[0].notes.iter().any(|n| n.kind == "few" && n.count == 0), "{:?} {:?}", urls(&told[0]), told[0].notes);

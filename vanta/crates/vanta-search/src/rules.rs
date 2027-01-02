@@ -561,6 +561,9 @@ mod tests {
         assert!(faults("/a").iter().any(|f| f.1.contains("name")));
         assert!(faults("! name: T").iter().any(|f| f.1.contains("no rule")));
         assert_eq!(faults(&"?$x\n".repeat(200)).len(), MOST_FAULTS + 1);
+        assert!(faults(&format!("! name: T\n{}", "/a\n".repeat(MOST_RULES + 1)))[0].1.contains("100,000"));
+        let headed = lens("! author: me\n! homepage: https://a.org\n! whatever: this is a comment\n/a");
+        assert_eq!((headed.author.as_str(), headed.homepage.as_str(), headed.rules()), ("me", "https://a.org", 1));
         assert!(faults(&"x".repeat(LONGEST + 1))[0].1.contains("2 MB"));
         assert_eq!(check("! name: My lens\n! description: d\n/a\n$discard"), Checked { name: "My lens".into(), about: "d".into(), rules: 2, faults: vec![] });
     }

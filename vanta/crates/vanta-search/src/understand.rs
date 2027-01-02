@@ -685,6 +685,7 @@ mod tests {
             ("OR x", "x"),
             ("intitle:rust inbody:\"the book\" inpage:cargo", "title:rust body:\"the book\" page:cargo"),
             ("-intitle:old new1", "new1 -title:old"),
+            ("inurl:docs intext:cargo", "address:docs body:cargo"),
             ("the best phone", "the? best? phone"),
             ("the who", "the who"),
             ("TypeError: undefined is not a function", "typeerror undefined? is? not? a? function"),
