@@ -17,6 +17,13 @@ pub enum SettingsCmd {
     Set { key: String, value: serde_json::Value },
     /// Back to the default.
     Reset { keys: Vec<String> },
+    /// Lets the person choose a folder in Windows' own window, for a setting of the kind `folder`. Replies with its path, or
+    /// with null when they change their mind.
+    PickFolder { key: String },
+    /// The same for a picture (or a video) of their own behind the new tab page. VANTA keeps a copy and puts it up:
+    /// `appearance.wallpaperFile` is its address in the interface then, and `appearance.wallpaper` is `picture` or `video`.
+    /// Replies with that address, or with null.
+    PickWallpaper { video: bool },
 }
 
 /// Event `settings.changed` carries the `Values` that changed, to every window.

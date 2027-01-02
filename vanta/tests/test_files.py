@@ -1,6 +1,8 @@
 """Downloads, and Windows' own questions for files and folders."""
 import pathlib, tempfile, threading, time
 
+from PIL import Image
+
 from site_pages import STYLE, site
 from test_library import refused
 from test_pages import go
@@ -192,3 +194,78 @@ def test_before_the_interface_shows_downloads(v):
     until("the file is there", lambda: (folder / "report.txt").exists())
     time.sleep(1)
     v.shot("engine-downloads")
+
+
+def answer(title, path):
+    """Types a path into one of Windows' own questions."""
+    box(title)
+    time.sleep(1.5)
+    write(str(path))
+    time.sleep(0.5)
+    press("enter")
+
+
+def test_choosing_a_folder(v):
+    until("it is ready", lambda: v.window()["ready"])
+    folder = tempfile.mkdtemp(prefix="vanta-files-")
+    v.call("tabs", cmd="navigate", tab=v.active(), url="vanta://settings/downloads/folder")
+    v.click_ui(".s-folder button")
+    box("Select Folder")
+    time.sleep(1)
+    v.shot("choose-a-folder")
+    press("esc")
+    time.sleep(0.5)
+    check(v.ui("document.querySelector('.s-folder input').value"), "")
+    v.click_ui(".s-folder button")
+    answer("Select Folder", folder)
+    until("the folder is chosen", lambda: v.ui("document.querySelector('.s-folder input').value").lower() == folder.lower())
+    listed(v)
+    go(v, "/files")
+    v.click_page("#text")
+    until("files go there", lambda: (pathlib.Path(folder) / "report.txt").exists())
+
+
+def test_a_picture_and_a_video_of_ones_own(v):
+    site.pages["/record"] = f"""<title>Record</title>{STYLE}<canvas id=c width=1280 height=720></canvas><script>
+        const g = c.getContext('2d'), noise = g.createImageData(1280, 720), all = []
+        const draw = setInterval(() => {{ const d = new Uint32Array(noise.data.buffer); for (let i = 0; i < d.length; i++) d[i] = 0xff000000 | Math.random() * 0xffffff; g.putImageData(noise, 0, 0) }}, 33)
+        const r = new MediaRecorder(c.captureStream(30), {{ mimeType: 'video/webm', videoBitsPerSecond: 3e7 }})
+        r.ondataavailable = e => all.push(e.data)
+        r.onstop = () => {{ clearInterval(draw); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(all, {{ type: 'video/webm' }})); a.download = 'noise.webm'; a.click() }}
+        r.start(); setTimeout(() => r.stop(), 4000)</script>"""
+    folder = begin(v)
+    go(v, "/record")
+    until("a video is made", lambda: listed(v) and listed(v)[0]["state"] == "done", 40)
+    video = folder / "noise.webm"
+    check(video.stat().st_size > 1 << 20, True)
+    picture = folder / "green.png"
+    Image.new("RGB", (900, 600), "#20a060").save(picture)
+
+    def choose(tile, file):
+        v.call("tabs", cmd="navigate", tab=v.active(), url="vanta://settings/appearance/wallpaper")
+        v.click_ui(f'.s-row .p-look[aria-label^="{tile}"]')
+        answer("Open", file)
+        until(f"{tile} is in use", lambda: v.ui(f"""document.querySelector('.p-look[aria-label^="{tile}"]').ariaChecked""") == "true")
+        press("ctrl+t")
+
+    choose("Your picture", picture)
+    window = v.window()
+    until("the new tab page shows the picture", lambda: v.color(window["size"][0] * 0.9, window["size"][1] * 0.6) == (0x20, 0xA0, 0x60))
+    v.shot("own-picture")
+    address = v.ui("document.querySelector('.n-page img[src^=\"/wallpaper/\"]').getAttribute('src')")
+    copy = v.folder / "Wallpaper" / address.split("/")[-1]
+    check(copy.read_bytes(), picture.read_bytes())
+    part = v.ui(f"fetch('{address}', {{ headers: {{ Range: 'bytes=1-3' }} }}).then(async r => [r.status, r.headers.get('content-range'), await r.text()])")
+    check(part, [206, f"bytes 1-3/{copy.stat().st_size}", "PNG"])
+    check(v.ui("fetch('/wallpaper/..%5Cvanta.db').then(r => r.status)"), 404)
+
+    choose("Your video", video)
+    until("the video plays", lambda: v.ui("document.querySelector('.n-page video')?.currentTime > 2"), 20)
+    v.shot("own-video")
+    until("the picture from before is deleted", lambda: len(list(copy.parent.iterdir())) == 1)
+    check(v.ui(f"fetch('{address}').then(r => r.status)"), 404)
+    v.stop()
+    v.start()
+    until("it is ready", lambda: v.window()["ready"])
+    press("ctrl+t")
+    until("it plays after a restart", lambda: v.ui("document.querySelector('.n-page video')?.currentTime > 0.5"), 20)

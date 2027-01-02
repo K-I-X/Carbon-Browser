@@ -3,8 +3,9 @@ import type { ComponentChildren, FunctionComponent } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Def } from "../api/gen/Def";
 import type { Engine } from "../api/gen/Engine";
-import { Choice, contextMenu, Field, IconKey, Key, Select, Slider, Switch, toast, type Items } from "../controls";
+import { Choice, contextMenu, Field, IconKey, Key, Select, Slider, Switch, tell, toast, type Items } from "../controls";
 import { allEngines } from "../address/find";
+import { call } from "../bridge";
 import { settings } from "../state/store";
 import { attempt, isDefault, keep, reset, set } from "./change";
 import { Color } from "./Color";
@@ -34,7 +35,7 @@ const OWN: Record<string, FunctionComponent<ControlProps>> = {
   "appearance.life": ({ named }) => <Pick label="How alive VANTA is" labelledby={named["aria-labelledby"]} kind="words" looks={lives} />,
 };
 /** Part of another one's control, or arranged by hand where it is used. */
-export const HIDDEN = new Set(["appearance.wallpaperOptions", "appearance.widgets", "tabs.side", "tabs.width", "general.toolbar", "general.sideKeys"]);
+export const HIDDEN = new Set(["appearance.wallpaperFile", "appearance.wallpaperOptions", "appearance.widgets", "tabs.side", "tabs.width", "general.toolbar", "general.sideKeys"]);
 /** Means nothing while another setting is as it is. */
 const NEEDS: Record<string, () => boolean> = {
   "appearance.theme": () => !settings.value["appearance.followWindows"],
@@ -79,8 +80,7 @@ function Control(props: ControlProps) {
     }
     case "number": return <Scale {...props} />;
     case "text": return <Text {...props} placeholder={kind.placeholder} />;
-    // shortcut: a path to type, until the program can open Windows' own folder dialog (see SettingsCmd::PickFolder in core-wants.md)
-    case "folder": return <Text {...props} placeholder="C:\Users\…" />;
+    case "folder": return <div class="s-folder"><Text {...props} placeholder="Your Downloads folder" /><Key onClick={() => tell(call("settings", { cmd: "pickFolder", key: def.key }))}>Choose</Key></div>;
     case "color": return <Color value={String(now)} named={named} onInput={(v) => attempt({ [def.key]: v })} onDone={(v) => void keep({ [def.key]: v }, {})} />;
     case "list": return <Lines {...props} placeholder={kind.placeholder} />;
     case "engine": return <Select {...named} options={allEngines.value.map((e: Engine) => ({ value: e.id, label: e.name, note: e.keyword }))} value={String(now)} onChange={save(def)} width={230} />;

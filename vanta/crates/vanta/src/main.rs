@@ -23,6 +23,7 @@ mod scene;
 mod start;
 mod thumbs;
 mod view;
+mod wallpaper;
 mod watch;
 mod window;
 

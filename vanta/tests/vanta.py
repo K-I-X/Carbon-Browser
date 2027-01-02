@@ -322,7 +322,12 @@ class Vanta:
         return found
 
     def click_ui(self, selector, at=0, **more):
-        x, y = until(f"{selector} appears", lambda: self.box(selector, at))
+        # When a person would: nothing lies over it any more and it has stopped moving.
+        script = f"""(async () => {{ const e = document.querySelector({json.dumps(selector)}); if (!e) return null
+            const middle = () => {{ const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }}, before = middle()
+            await new Promise(done => setTimeout(done, 60))
+            const now = middle(); return e.contains(document.elementFromPoint(...now)) && String(before) === String(now) && now }})()"""
+        x, y = until(f"{selector} can be clicked", lambda: self.ui(script, self.window(at)["state"]["id"]))
         self.click(x, y, at, **more)
 
     def pane(self, tab=None, at=0):

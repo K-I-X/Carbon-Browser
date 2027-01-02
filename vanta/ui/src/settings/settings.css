@@ -20,7 +20,7 @@
 .s-item { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 4px 0 10px; border-radius: var(--r-key); } .s-item:hover { background: var(--hover); }
 .s-item > .cut { flex: 1; } .s-item > kbd { font: var(--second); color: var(--ink2); min-width: 42px; } .s-item > small { font: var(--fine); color: var(--ink2); padding-right: 6px; }
 .s-lines > div:last-child:not(.s-item) { margin-top: 7px; }
-.s-add { display: flex; gap: 8px; align-items: center; } .s-add > :first-child { flex: 1; max-width: 380px; }
+.s-folder, .s-add { display: flex; gap: 8px; align-items: center; } .s-add > :first-child { flex: 1; max-width: 380px; }
 .s-form { display: grid; gap: 5px; margin-bottom: 12px; } .s-form > span { color: var(--soft); }
 .s-keys h4 { font: 600 12.5px/18px var(--f); color: var(--ink2); margin: 18px 0 4px; }
 .s-key { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 4px; min-height: 36px; padding: 3px 0 3px 10px; margin-left: -10px; border-radius: var(--r-key); } .s-key:hover { background: var(--hover); }

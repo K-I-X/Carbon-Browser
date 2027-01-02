@@ -10,6 +10,7 @@ pub enum Pick<'a> {
     Open(Option<(&'a str, &'a str)>),
     /// A place for a file with this name.
     Save(&'a Path),
+    Folder,
 }
 
 /// `None` when the person changes their mind. The question begins in the folder `from`.
@@ -21,6 +22,7 @@ pub fn pick(window: Option<&Window>, what: Pick, from: Option<&Path>) -> Result<
         let more = match what {
             Pick::Open(_) => FOS_FILEMUSTEXIST,
             Pick::Save(_) => FOS_OVERWRITEPROMPT,
+            Pick::Folder => FOS_PICKFOLDERS,
         };
         dialog.SetOptions(dialog.GetOptions()? | FOS_FORCEFILESYSTEM | more)?;
         match what {

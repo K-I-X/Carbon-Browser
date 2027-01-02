@@ -27,6 +27,8 @@ export function change(to: Record<string, unknown>) {
 }
 answer("settings", (c) => {
   if (c.cmd === "list") return defs;
+  // There is no Windows here to ask, so the person always changes their mind.
+  if (c.cmd === "pickFolder" || c.cmd === "pickWallpaper") return null;
   if (c.cmd === "reset") return change(Object.fromEntries(c.keys.map((key) => [key, values[key]]))), null;
   const def = defs.find((d) => d.key === c.key);
   // Settings whose feature is still being built are kept too, as in the program.

@@ -73,7 +73,7 @@ export function NewTab({ tab }: { tab: Tab }) {
     <div class="n-page" ref={box} data-changing={(front && changing.value) || undefined}>
       {width > 0 && <>
         {/* Not behind another tab: each one holds on to the graphics card, and there is room for about sixteen. */}
-        {shown.value.includes(tab.id) && <Wallpaper id={wallpaper} options={optionsOf(get("appearance.wallpaperOptions", []), wallpaper)} />}
+        {shown.value.includes(tab.id) && <Wallpaper id={wallpaper} source={get("appearance.wallpaperFile", "")} options={optionsOf(get("appearance.wallpaperOptions", []), wallpaper)} />}
         {clock && <>
           <DayDial {...place.dial} />
           <div class="n-time" style={{ top: `${place.time}px`, "--figures": `300 ${place.figures}px/${place.figures}px var(--f)` }}><DialTime /></div>

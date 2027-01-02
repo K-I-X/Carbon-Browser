@@ -200,7 +200,7 @@ async fn shell(work: impl FnOnce() -> Result<()> + Send + 'static) -> Result<()>
 }
 
 /// Where downloads go: the folder the person chose, or Windows' own.
-fn folder() -> Result<PathBuf> {
+pub fn folder() -> Result<PathBuf> {
     let chosen = app().settings.borrow().get(&settings::downloads::FOLDER);
     if !chosen.is_empty() {
         return Ok(chosen.into());

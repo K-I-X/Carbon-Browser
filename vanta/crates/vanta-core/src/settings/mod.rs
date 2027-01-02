@@ -226,6 +226,10 @@ fn check(def: &Def, value: &Value) -> Result<Value, String> {
             Some(n) if n >= *min && n <= *max => Ok(n.into()),
             _ => Err(format!("{}: pick a number from {min} to {max} {unit}", def.title).trim_end().to_string() + "."),
         },
+        // `C:\…` or `\\computer\…`, or nothing for the usual one.
+        Kind::Folder if value.as_str().is_some_and(|t| !t.trim().is_empty() && !is_whole_path(t.trim())) => {
+            wrong(r"that has to be a whole path, like C:\Users\You\Downloads.")
+        }
         Kind::Text { .. } | Kind::Folder | Kind::Engine => match value.as_str().map(str::trim) {
             Some(text) if plain(text, 2000) => Ok(text.into()),
             _ => wrong("that text is too long or has characters that can't be used."),
@@ -254,6 +258,11 @@ fn check(def: &Def, value: &Value) -> Result<Value, String> {
     }
 }
 
+fn is_whole_path(text: &str) -> bool {
+    let drive = text.as_bytes().first().is_some_and(u8::is_ascii_alphabetic) && text[1..].starts_with(r":\");
+    drive || text.starts_with(r"\\")
+}
+
 pub(crate) fn is_color(text: &str) -> bool {
     text.len() == 7 && text.starts_with('#') && text[1..].bytes().all(|b| b.is_ascii_hexdigit())
 }
@@ -262,6 +271,17 @@ pub(crate) fn is_color(text: &str) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_folder_is_a_whole_path() {
+        let mut s = Settings::default();
+        for good in ["", r"C:\Files", r"\\nas\files", "  D:\\ "] {
+            s.set("downloads.folder", &good.into()).unwrap();
+        }
+        for bad in ["Files", r"\Files", "C:", "C:Files", "é:\\", "..\\x"] {
+            assert!(s.set("downloads.folder", &bad.into()).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn every_default_passes_its_own_check_and_every_key_is_used_once() {

@@ -16,6 +16,8 @@ pub const OWN_ACCENT: Key<bool> = key("appearance.ownAccent", false);
 pub const ACCENT: Key<&str> = key("appearance.accent", "#dddee3");
 /// Read by the interface's new tab page. Its wallpapers are in `ui/src/wallpaper/registry.ts`, with these ids.
 pub const WALLPAPER: Key<&str> = key("appearance.wallpaper", "metal");
+/// Read by the interface's new tab page: the address of the person's own picture or video. Set by choosing one.
+pub const WALLPAPER_FILE: Key<&str> = key("appearance.wallpaperFile", "");
 /// Read by the interface: `metal.grain=0.5`, one line for each that was changed. It checks and clamps them itself.
 pub const WALLPAPER_OPTIONS: Key<&[&str]> = key("appearance.wallpaperOptions", &[]);
 /// Read by the interface's new tab page.
@@ -51,13 +53,14 @@ const THEMES: &[Choice] = &[
     choice("sandstone", "Sandstone"),
     choice("emerald", "Emerald"),
 ];
-// A person's own picture and video join these when the program can open one.
 const WALLPAPERS: &[Choice] = &[
     choice("metal", "Turned metal"),
     choice("silver", "Liquid silver"),
     choice("glass", "Smoked glass"),
     choice("filings", "Iron filings"),
     choice("aurora", "Aurora"),
+    choice("picture", "Your picture"),
+    choice("video", "Your video"),
     choice("none", "None"),
 ];
 const NEW_TABS: &[Choice] = &[choice("minimal", "Minimal"), choice("productive", "Productive")];
@@ -88,6 +91,7 @@ pub fn defs() -> Vec<Def> {
         WALLPAPER
             .def(Kind::Choice { options: WALLPAPERS }, "Wallpaper", "Wallpaper", "What lies behind a new tab. It answers your pointer.")
             .words("background picture new tab live animated"),
+        WALLPAPER_FILE.def(Kind::Text { placeholder: "" }, "Wallpaper", "Your own picture or video", "VANTA's copy of the file you chose."),
         WALLPAPER_OPTIONS
             .def(Kind::List { placeholder: "metal.grain=1" }, "Wallpaper", "Fine tuning of the wallpaper", "How strong each part of it is.")
             .words("grain lamp speed background"),

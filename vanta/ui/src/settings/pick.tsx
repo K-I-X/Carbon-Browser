@@ -3,8 +3,10 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { Swatch } from "../dial/Ring";
+import { call } from "../bridge";
+import { tell } from "../controls";
 import { THEMES } from "../look/themes";
-import { kept, trial } from "../state/store";
+import { kept, settings, trial } from "../state/store";
 import { Live, WALLPAPERS } from "../wallpaper";
 import { attempt, defOf, keep, now, same, type Values } from "./change";
 import "./pick.css";
@@ -16,6 +18,8 @@ export interface Look {
   values: Values;
   /** What to put on while trying it, when that is more than what is saved. */
   show?: Values;
+  /** Chosen by asking for it, which saves it too. */
+  ask?: () => Promise<unknown>;
   picture: ComponentChildren;
 }
 interface PickProps {
@@ -36,7 +40,7 @@ export function Pick({ label, looks, kind, labelledby, still }: PickProps) {
   useEffect(() => () => attempt(null), []);
   const look = (l: Look, wait?: number) => still || attempt(l === on ? null : (l.show ?? l.values), wait);
   const say = (l: Look) => `${label}: ${l.name}`;
-  const put = (l: Look) => void keep(l.values, { undo: true, words: say(l) });
+  const put = (l: Look) => l.ask ? tell(l.ask()) : void keep(l.values, { undo: true, words: say(l) });
   const keyDown = (e: KeyboardEvent) => {
     const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], all = [...box.current!.querySelectorAll<HTMLElement>("button")], at = all.indexOf(document.activeElement as HTMLElement);
     const to = by ? all[(at + by + all.length) % all.length] : e.key === "Home" ? all[0] : e.key === "End" ? all.at(-1)
@@ -73,10 +77,15 @@ const light = () => matchMedia("(prefers-color-scheme: light)").matches;
 export const themes = (key = kept.value["appearance.followWindows"] ? (light() ? "appearance.dayTheme" : "appearance.nightTheme") : "appearance.theme", size = 56): Look[] =>
   THEMES.map((t) => ({ id: t.id, name: t.name, about: t.about, values: { [key]: t.id }, show: { "appearance.followWindows": false, "appearance.theme": t.id }, picture: <Swatch of={t} size={size} /> }));
 
-/** Only what the setting allows: a person's own picture and video join by themselves once the program can open one. */
+/** Only what the setting allows. A person's own picture or video asks for the file, each time it is picked. */
 export const wallpapers = (): Look[] => {
-  const kind = defOf("appearance.wallpaper")?.kind, allowed = kind?.type === "choice" ? kind.options.map((o) => o.value) : [];
-  return WALLPAPERS.filter((w) => allowed.includes(w.id)).map((w) => ({ id: w.id, name: w.name, about: w.about, values: { "appearance.wallpaper": w.id }, picture: <i class="p-small"><Live id={w.id} /></i> }));
+  const kind = defOf("appearance.wallpaper")?.kind, allowed = kind?.type === "choice" ? kind.options.map((o) => o.value) : [], file = String(settings.value["appearance.wallpaperFile"] ?? "");
+  return WALLPAPERS.filter((w) => allowed.includes(w.id)).map((w) => {
+    const look: Look = { id: w.id, name: w.name, about: w.about, values: { "appearance.wallpaper": w.id }, picture: <i class="p-small"><Live id={w.id} /></i> };
+    if (w.kind !== "picture" && w.kind !== "video") return look;
+    const video = w.kind === "video", there = !!file && /\.(mp4|webm)$/.test(file) === video;
+    return { ...look, ask: () => call("settings", { cmd: "pickWallpaper", video }), show: there ? look.values : {}, picture: <i class="p-small">{there && <Live id={w.id} source={file} />}</i> };
+  });
 };
 
 /** A window in small: the tabs, the page, and what is on it. */

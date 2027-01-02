@@ -1,5 +1,5 @@
 //! The interface's own web view: its files, its address and its link to the program.
-use crate::{app::app, areas, com::*, exec, input, log, on, view::*, window::{self, Window}};
+use crate::{app::app, areas, com::*, exec, input, log, on, view::*, wallpaper, window::{self, Window}};
 use anyhow::{Context, Result};
 use std::rc::Rc;
 use vanta_core::api::{Outgoing, Request};
@@ -14,7 +14,7 @@ const ORIGIN: &str = "https://vanta.ui/";
 const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; \
     font-src 'self'; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-fn kind(path: &str) -> &'static str {
+pub fn kind(path: &str) -> &'static str {
     match path.rsplit('.').next().unwrap_or_default() {
         "html" => "text/html; charset=utf-8",
         "js" => "text/javascript; charset=utf-8",
@@ -22,6 +22,8 @@ fn kind(path: &str) -> &'static str {
         "json" => "application/json",
         "svg" => "image/svg+xml",
         "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
         "webp" => "image/webp",
         "avif" => "image/avif",
         "ico" => "image/x-icon",
@@ -47,10 +49,27 @@ pub fn respond(
     policy: &str,
     found: Option<(&str, &[u8])>,
 ) -> Result<()> {
-    let (status, reason) = if found.is_some() { (200, w!("OK")) } else { (404, w!("Not Found")) };
     let (kind, bytes) = found.unwrap_or(("text/plain", b""));
+    respond_with(environment, args, policy, if found.is_some() { 200 } else { 404 }, &format!("Content-Type: {kind}"), bytes)
+}
+
+/// `more` are the headers this answer has besides those of every answer.
+fn respond_with(
+    environment: &ICoreWebView2Environment14,
+    args: &ICoreWebView2WebResourceRequestedEventArgs,
+    policy: &str,
+    status: i32,
+    more: &str,
+    bytes: &[u8],
+) -> Result<()> {
+    let reason = match status {
+        200 => w!("OK"),
+        206 => w!("Partial Content"),
+        416 => w!("Range Not Satisfiable"),
+        _ => w!("Not Found"),
+    };
     let headers = wide(format!(
-        "Content-Type: {kind}\r\nContent-Security-Policy: {policy}\r\nX-Content-Type-Options: nosniff\r\n\
+        "{more}\r\nContent-Security-Policy: {policy}\r\nX-Content-Type-Options: nosniff\r\n\
          Cross-Origin-Resource-Policy: same-origin\r\nReferrer-Policy: no-referrer\r\nCache-Control: no-store"
     ));
     unsafe {
@@ -96,6 +115,21 @@ pub async fn open(window: &Rc<Window>) -> Result<()> {
                 let found = bytes.as_deref().map(|bytes| ("image/png", bytes));
                 if let Err(error) = respond(&environment, &args, POLICY, found) {
                     log::error("showing a site's icon", &error);
+                }
+                _ = unsafe { deferral.Complete() };
+            });
+            return Ok(());
+        }
+        if let Some(file) = wallpaper::file(address.strip_prefix(ORIGIN).unwrap_or_default()) {
+            let environment = environment.clone();
+            let (wanted, deferral) = unsafe {
+                let headers = args.Request()?.Headers()?;
+                (text(|t| headers.GetHeader(w!("Range"), t)), args.GetDeferral()?)
+            };
+            exec::spawn(exec::PROGRAM, async move {
+                let (status, more, bytes) = exec::thread(move || wallpaper::read(&file, &wanted)).await.unwrap_or_else(|_| (404, String::new(), vec![]));
+                if let Err(error) = respond_with(&environment, &args, POLICY, status, &more, &bytes) {
+                    log::error("showing the person's own wallpaper", &error);
                 }
                 _ = unsafe { deferral.Complete() };
             });
