@@ -113,6 +113,10 @@ impl Look {
     }
 }
 
+fn beyond_css(selector: &str) -> bool {
+    [":has-text(", ":matches-", ":min-text-length(", ":upward(", ":xpath("].iter().any(|step| selector.contains(step))
+}
+
 fn hidden(selectors: impl IntoIterator<Item = String>) -> String {
     // One rule for each: Chromium drops a whole rule when it can't read one of its selectors.
     selectors.into_iter().flat_map(|s| [s, "{display:none!important}".into()]).collect()
@@ -120,13 +124,15 @@ fn hidden(selectors: impl IntoIterator<Item = String>) -> String {
 
 /// The first answer: the style of this page, and what CSS can't say.
 pub(crate) fn begin(page: UrlSpecificResources) -> Value {
-    let mut css = hidden(page.hide_selectors);
-    let mut steps = vec![];
+    // The engine takes `:has(span:has-text(Ad))` for CSS. `watch.js` knows better.
+    let (beyond, plain): (Vec<_>, Vec<_>) = page.hide_selectors.into_iter().partition(|s| beyond_css(s));
+    let mut css = hidden(plain);
+    let mut steps: Vec<Value> = beyond.iter().map(|s| json!({ "selector": [{ "type": "css-selector", "arg": s }] })).collect();
     for text in page.procedural_actions {
         let Ok(rule) = serde_json::from_str::<ProceduralOrActionFilter>(&text) else { continue };
         match rule.as_css() {
-            Some((selector, style)) => css += &format!("{selector}{{{style}}}"),
-            None => steps.extend(serde_json::to_value(rule)),
+            Some((selector, style)) if !beyond_css(&selector) => css += &format!("{selector}{{{style}}}"),
+            _ => steps.extend(serde_json::to_value(rule)),
         }
     }
     json!({ "vanta": "hide", "start": true, "css": css, "steps": steps, "general": !page.generichide })

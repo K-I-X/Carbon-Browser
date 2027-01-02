@@ -6,13 +6,13 @@
   const post = port.postMessage.bind(port);
   const later = setTimeout.bind(window);
   const sheet = new CSSStyleSheet();
-  let css = "", steps = [], general = true, waiting = false, busy = false;
+  let style = "", steps = [], general = true, waiting = false, busy = false;
   const seen = new Set(), waits = new Map();
   let classes = [], ids = [], looks = [], roots = [document], stale = true, number = 0;
 
   // A style tag is refused by strict sites. A page that sets its own list of sheets drops this one, so it is looked after.
   const wear = () => {
-    if (css && !document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    if (style && !document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   };
   const hide = (element) => element.style.setProperty("display", "none", "important");
 
@@ -39,14 +39,57 @@
     const wanted = value.startsWith("/") ? pattern(value) : { test: (v) => v === value || v === `"${value}"` };
     return nodes.filter((n) => n instanceof Element && wanted.test(getComputedStyle(n, pseudo).getPropertyValue(name)));
   };
-  const does = {
-    "css-selector": (nodes, arg) => nodes.flatMap((n) => {
+  const css = (nodes, arg) => {
+    if (!arg && nodes[0] !== document) return nodes;
+    if (!arg || /[\s>+~]$/.test(arg)) arg += "*";
+    return nodes.flatMap((n) => {
       if (n === document) return [...document.querySelectorAll(arg)];
       // What follows an earlier step goes on from its elements: `:not(…)`, `> a`, ` b`, `+ c`.
       if (/^\s*[+~]/.test(arg)) return [...(n.parentElement?.querySelectorAll(`:scope > :nth-child(${[...n.parentElement.children].indexOf(n) + 1}) ${arg}`) ?? [])];
       if (/^[\s>]/.test(arg)) return [...n.querySelectorAll(`:scope ${arg}`)];
       return n.matches(arg) ? [n] : [];
-    }),
+    });
+  };
+  // Where the bracket ends that was opened just before `at`; with `comma`, or the first comma outside of any.
+  const end = (text, at, comma) => {
+    for (let depth = 1, quote = ""; at < text.length; at++) {
+      const c = text[at];
+      if (c === "\\") at++;
+      else if (quote) quote = c === quote ? "" : quote;
+      else if (/["']/.test(c) && /[\s(=,]/.test(text[at - 1] ?? " ")) quote = c;
+      else if (c === "(" || c === "[") depth++;
+      else if ((c === ")" || c === "]") && !--depth) return at;
+      else if (comma && c === "," && depth === 1) return at;
+    }
+    return text.length;
+  };
+  const parts = (text) => {
+    const list = [];
+    for (let at = 0, to; at < text.length; at = to + 1) list.push(text.slice(at, (to = end(text, at, true))).trim());
+    return list;
+  };
+  // A selector with such steps in its `:has(…)` and `:not(…)`, which is how most rules find a post by the word "Sponsored" in it.
+  const find = (nodes, text) => {
+    const next = /\[|:([a-z-]+)\(/g;
+    for (let m; (m = next.exec(text)); ) {
+      const from = next.lastIndex, to = end(text, from), body = text.slice(from, to), name = m[1];
+      const inside = (name === "has" || name === "not") && /:(has-text|matches-|min-text|upward|xpath)/.test(body);
+      if (!inside && !(name && Object.hasOwn(does, name))) {
+        next.lastIndex = to + 1;
+        continue;
+      }
+      let found = css(nodes, text.slice(0, m.index));
+      if (!inside) found = does[name](found, body);
+      else {
+        const within = parts(body).map((part) => (name === "has" && !/^[>+~]/.test(part) ? ` ${part}` : part));
+        found = found.filter((n) => within.some((part) => find([n], part).length) === (name === "has"));
+      }
+      return to + 1 < text.length ? find(found, text.slice(to + 1)) : found;
+    }
+    return css(nodes, text);
+  };
+  const does = {
+    "css-selector": (nodes, arg) => (nodes[0] === document ? parts(arg).flatMap((part) => find(nodes, part)) : find(nodes, arg)),
     "has-text": (nodes, arg) => { const wanted = pattern(bare(arg)); return nodes.filter((n) => wanted.test(n.textContent)); },
     "matches-attr": (nodes, arg) => {
       const [, name, value] = /^(\/.+?\/[a-z]*|"[^"]*"|'[^']*'|[^=]*)(?:=(.*))?$/s.exec(arg) ?? [];
@@ -160,8 +203,8 @@
       else if (steps.length) soon(0);
     }
     if (data.css) {
-      css += data.css;
-      sheet.replaceSync(css);
+      style += data.css;
+      sheet.replaceSync(style);
       wear();
     }
     for (const one of data.gone ?? []) {
