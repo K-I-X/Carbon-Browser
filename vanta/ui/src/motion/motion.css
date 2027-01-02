@@ -1,0 +1,41 @@
+/* What motion/ draws: the plate, the lamp's light, the card in the hand, the ring of a press. Colours are the theme's.
+   In the layer `look`, so controls and features can change any of it. */
+@layer look {
+  :root { --lamp-rim: color-mix(in oklab, #fff 62%, transparent); --lamp-face: 0.1; }
+  :root[data-tone="light"] { --lamp-rim: #fff; --lamp-face: 0.5; }
+
+  /* One gradient does both: the mask lets all of it through on the rim and a little on the face. */
+  [data-lamp] { position: relative; }
+  [data-lamp]::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+    --lamp-x: inherit; --lamp-y: inherit; --lamp: inherit;
+    padding: max(1px, var(--px, 1px)); opacity: var(--lamp);
+    background: radial-gradient(circle 130px at var(--lamp-x) var(--lamp-y), var(--lamp-rim), color-mix(in oklab, var(--lamp-rim) 34%, transparent) 42%, transparent);
+    mask: linear-gradient(rgb(0 0 0 / calc(1 - var(--lamp-face))) 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  [data-lamp="rim"]::before { --lamp-face: 0; }
+
+  [data-plate] { position: relative; isolation: isolate; }
+  .m-plate { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; contain: strict; border-radius: var(--r-field, 5px); background: var(--hover, #f5f5f71b); opacity: 0; transition: opacity 90ms linear; }
+  .m-plate[data-on] { opacity: 1; transition-duration: 50ms; }
+  .m-plate[data-kind="silver"] { background: var(--face, linear-gradient(#ecedf0, #cfd1d7)); box-shadow: var(--glint, inset 0 1px #fff8); border-radius: var(--r-key, 4px); }
+  :root[data-carrying] .m-plate[data-kind="soft"] { opacity: 0; }
+
+  .m-card { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; will-change: translate, scale, rotate; border-radius: var(--r-field, 5px); }
+  /* The shadow is a layer of its own and only fades, so nothing is drawn again while the card moves. */
+  .m-card::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--up, #19191d); box-shadow: var(--lit, 0 0 #0000), var(--sh-float, 0 4px 10px #0009); opacity: 0; transition: opacity 120ms linear; }
+  .m-card[data-up]::before { opacity: 1; }
+  [data-carried] { opacity: 0 !important; }
+  :root[data-carrying="pointer"], :root[data-carrying="pointer"] * { cursor: grabbing !important; }
+  [data-sort], [data-moves] { position: relative; }
+  .m-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .m-ripple { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+  .m-ripple > span { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, transparent 55%, color-mix(in oklab, currentColor 17%, transparent) 88%, transparent); }
+
+  @media (forced-colors: active) {
+    [data-lamp]::before { display: none; }
+    .m-plate { background: none; outline: 2px solid Highlight; outline-offset: -2px; }
+    .m-card { outline: 2px solid Highlight; }
+  }
+}
