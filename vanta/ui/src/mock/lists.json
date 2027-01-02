@@ -150,6 +150,22 @@
     {
       "changed": false,
       "group": "Tabs",
+      "id": "tabs.search",
+      "keys": [
+        "Ctrl+Shift+E"
+      ],
+      "title": "Search tabs"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.overview",
+      "keys": [],
+      "title": "Show all tabs"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
       "id": "tabs.duplicate",
       "keys": [],
       "title": "Duplicate tab"
@@ -169,6 +185,24 @@
         "Ctrl+M"
       ],
       "title": "Mute or unmute tab"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.split",
+      "keys": [
+        "Ctrl+Shift+S"
+      ],
+      "title": "Split screen"
+    },
+    {
+      "changed": false,
+      "group": "Tabs",
+      "id": "tabs.vertical",
+      "keys": [
+        "Ctrl+Shift+Comma"
+      ],
+      "title": "Switch between tabs on top and at the side"
     },
     {
       "changed": false,
@@ -205,6 +239,24 @@
         "F11"
       ],
       "title": "Full screen"
+    },
+    {
+      "changed": false,
+      "group": "Spaces",
+      "id": "spaces.next",
+      "keys": [
+        "Ctrl+Alt+Right"
+      ],
+      "title": "Next Space"
+    },
+    {
+      "changed": false,
+      "group": "Spaces",
+      "id": "spaces.previous",
+      "keys": [
+        "Ctrl+Alt+Left"
+      ],
+      "title": "Previous Space"
     },
     {
       "changed": false,
@@ -400,6 +452,15 @@
         "Ctrl+Comma"
       ],
       "title": "Settings"
+    },
+    {
+      "changed": false,
+      "group": "VANTA",
+      "id": "menu.open",
+      "keys": [
+        "Alt+F"
+      ],
+      "title": "VANTA's menu"
     }
   ],
   "engines": [
@@ -1094,6 +1155,19 @@
       "section": "tabs",
       "title": "Ctrl+Tab goes to",
       "words": "switch recent mru"
+    },
+    {
+      "default": true,
+      "description": "Pointing at a tab shows its title, address and a picture.",
+      "group": "Tab bar",
+      "key": "tabs.previews",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "tabs",
+      "title": "Show a preview on hover",
+      "words": "thumbnail card"
     },
     {
       "default": true,
