@@ -125,6 +125,7 @@ impl Fetch for Nobody {
     }
 }
 
+/// `measure <index.db> <documents> <question>` asks only that.
 const QUESTIONS: &[&str] = &[
     "kuwait", "kuwait bank", "best restaurant kuwait city", "how to install python on windows", "the", "the of and to in", "time", "time year people city state first new",
     "what is the price of a phone", "weather", "\"new school\"", "\"the government of the city\"", "people OR time -house", "site:site7.example water", "error install rust server",
@@ -162,9 +163,13 @@ fn main() {
     };
     ask("kuwait", SearchKind::Web);
     println!("opened and first answer in {:?}\n\n  first  median slowest  question, in milliseconds", start.elapsed());
-    for question in QUESTIONS {
+    let only = given.next();
+    for question in only.as_deref().map_or(QUESTIONS.to_vec(), |o| vec![o]) {
         let found = ask(question, SearchKind::Web);
         measure(&format!("{question}  ({found})"), || _ = ask(question, SearchKind::Web));
+    }
+    if only.is_some() {
+        return;
     }
     for question in ["pharmacy", "restaurant kuwait", "صيدلية", "the"] {
         measure(&format!("places: {question}"), || _ = ask(question, SearchKind::Maps));

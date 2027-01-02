@@ -312,7 +312,7 @@ pub fn family(host: &str) -> &str {
 }
 const SHARED: &[&str] = &[".github.io", ".gitlab.io", ".blogspot.com", ".wordpress.com", ".tumblr.com", ".substack.com", ".medium.com", ".netlify.app", ".vercel.app", ".pages.dev"];
 
-fn kilometres(a: (f64, f64), b: (f64, f64)) -> f64 {
+pub fn kilometres(a: (f64, f64), b: (f64, f64)) -> f64 {
     let (la, lb) = (a.0.to_radians(), b.0.to_radians());
     let half = ((lb - la) / 2.0).sin().powi(2) + la.cos() * lb.cos() * ((b.1 - a.1).to_radians() / 2.0).sin().powi(2);
     2.0 * 6371.0 * half.sqrt().clamp(0.0, 1.0).asin()

@@ -26,7 +26,7 @@ const SCHEMA: &str = "
         official INTEGER NOT NULL, adult INTEGER, latitude REAL, longitude REAL, extra TEXT NOT NULL,
         -- Last, so reading the others never walks through it.
         text TEXT NOT NULL);
-    CREATE INDEX docs_near ON docs(latitude) WHERE latitude IS NOT NULL;
+    CREATE INDEX docs_near ON docs(latitude, longitude) WHERE latitude IS NOT NULL;
     CREATE VIRTUAL TABLE found USING fts5(title, heads, body, addr, more, tags, content='', contentless_delete=1, tokenize=\"ascii tokenchars '._+#=-'\");
     CREATE TABLE stems(stem TEXT PRIMARY KEY, docs INTEGER NOT NULL) WITHOUT ROWID;
     CREATE TABLE words(word TEXT PRIMARY KEY, docs INTEGER NOT NULL, named INTEGER NOT NULL, shown TEXT) WITHOUT ROWID;
@@ -40,6 +40,8 @@ const LONGEST_TITLE: usize = 300;
 const MOST_HINTS: usize = 200_000;
 /// Documents written between two commits.
 const STEP: u32 = 4000;
+/// Enough documents to answer a question of very common words from.
+const BEST: u32 = 20_000;
 
 /// What became of a document.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -290,6 +292,8 @@ impl Writer {
         self.lists()?;
         db.execute("INSERT OR REPLACE INTO meta VALUES('built', ?)", [built.to_string()])?;
         db.execute("INSERT OR REPLACE INTO meta SELECT 'documents', count(*) FROM docs", [])?;
+        db.execute("DELETE FROM meta WHERE name = 'best'", [])?;
+        db.execute("INSERT INTO meta SELECT 'best', id FROM docs ORDER BY id LIMIT 1 OFFSET ?", [BEST])?;
         db.execute_batch("COMMIT; PRAGMA optimize; VACUUM; PRAGMA journal_mode=DELETE;")?;
         Ok(())
     }

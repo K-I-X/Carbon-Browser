@@ -50,7 +50,7 @@ fn what_is_written_is_read_again() {
     assert_eq!((entry.language.as_deref(), entry.region.as_deref(), entry.official), (Some("en"), Some("KW"), true));
     assert_eq!((entry.place, entry.facts.len()), (Some(place), 1));
     assert!(r.text(entry.id).unwrap().contains("# Branches"));
-    assert_eq!(r.around(29.0, 48.2, 0.5, 9).unwrap(), [entry.id]);
+    assert_eq!(r.around(29.0, 48.2, 0.5, 9).unwrap(), [(entry.id, 29.3, 48.0)]);
     let holds = r.holds().unwrap();
     assert_eq!((holds.documents, holds.sites, holds.built, r.documents().unwrap()), (1, 1, 5000.0, 1));
     assert_eq!((holds.collections[0].name.as_str(), holds.collections[0].documents), ("Samples", 1));

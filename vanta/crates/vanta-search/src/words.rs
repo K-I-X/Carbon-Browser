@@ -333,11 +333,6 @@ evening being boeing beijing during nothing something anything everything string
 need speed feed seed weed deed indeed exceed proceed succeed hundred sacred limited kansas dubai swing sling \
 mercedes hermes rolex windows ";
 
-fn whole() -> &'static std::collections::HashSet<&'static str> {
-    static ALL: LazyLock<std::collections::HashSet<&str>> = LazyLock::new(|| WHOLE.split_whitespace().collect());
-    &ALL
-}
-
 /// How many groups of vowels: about the number of syllables.
 fn beats(word: &[u8]) -> usize {
     let vowel = |n: usize| matches!(word[n], b'a' | b'e' | b'i' | b'o' | b'u') || word[n] == b'y' && n > 0;
@@ -355,13 +350,16 @@ const CHANGED: &[(&str, &str)] = &[
 ];
 
 fn english_stem(word: &str) -> String {
-    static CHANGED_BY: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| CHANGED.iter().copied().collect());
-    if let Some(whole) = CHANGED_BY.get(word) {
-        return english_stem(whole);
-    }
+    /// What no rule finds: the word as it is, or the one it is a form of.
+    static KNOWN: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| WHOLE.split_whitespace().map(|w| (w, w)).chain(CHANGED.iter().copied()).collect());
     let bytes = word.as_bytes();
-    if bytes.len() < 4 || !bytes.iter().all(u8::is_ascii_lowercase) || whole().contains(word) {
+    if bytes.len() < 4 || !bytes.iter().all(u8::is_ascii_lowercase) {
         return word.to_string();
+    }
+    match KNOWN.get(word) {
+        Some(known) if *known == word => return word.to_string(),
+        Some(known) => return english_stem(known),
+        None => {}
     }
     let mut base = word;
     let mut from_verb = false;

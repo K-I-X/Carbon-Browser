@@ -279,7 +279,7 @@ pub struct Found {
 /// How many documents are looked at more closely.
 const ENOUGH: usize = 260;
 /// Up to this many documents, all that fit are compared with each other. Above it the ones with the best standing are taken.
-const COMPARED: u32 = 12_000;
+const COMPARED: u32 = 4_000;
 
 pub fn find(reader: &Reader, query: &Query, sought: &Sought, search: &Search, kind: SearchKind, now: Millis) -> Result<Found, Trouble> {
     let filters = filters(query, search, kind, now);
@@ -301,10 +301,13 @@ pub fn find(reader: &Reader, query: &Query, sought: &Sought, search: &Search, ki
     };
     let fewest = strong.iter().map(|c| docs(c)).min().unwrap_or(0);
 
-    add(reader.first(&ask(&all(Some("title addr"), &strong)), ENOUGH / 2)?, &mut out);
+    let common = fewest > COMPARED;
+    // With more than two words, looking for them in every title costs more than it finds.
+    let first = |words: &str, most: usize| if common && strong.len() > 2 { reader.best(words, most) } else { reader.first(words, most) };
+    add(first(&ask(&all(Some("title addr"), &strong)), ENOUGH / 2)?, &mut out);
     let words = ask(&all(None, &strong));
     let exact = strong.iter().any(|c| c.exact);
-    if fewest <= COMPARED {
+    if !common {
         // Exact words are checked later and many fall out, so more are taken.
         add(reader.fitting(&words, if exact { ENOUGH * 3 } else { ENOUGH })?, &mut out);
     } else {
@@ -312,7 +315,7 @@ pub fn find(reader: &Reader, query: &Query, sought: &Sought, search: &Search, ki
         // All words next to each other in the text, which standing alone doesn't bring up.
         if strong.len() > 1 && strong.iter().all(|c| c.forms.len() == 1) {
             let together: Vec<_> = strong.iter().flat_map(|c| c.forms[0].words.clone()).collect();
-            add(reader.first(&ask(&quoted(&together)), ENOUGH / 4)?, &mut out);
+            add(first(&ask(&quoted(&together)), ENOUGH / 4)?, &mut out);
         }
     }
     // Everything in quotes has to be there, so there is nothing to loosen. Nor when enough was found.
@@ -340,7 +343,7 @@ pub fn find(reader: &Reader, query: &Query, sought: &Sought, search: &Search, ki
         .collect();
     let rarest = may.iter().map(|c| docs(c)).max().unwrap_or(0);
     let loose = ask(&loose.join(" OR "));
-    add(if rarest <= COMPARED { reader.fitting(&loose, ENOUGH / 2)? } else { reader.first(&loose, ENOUGH / 2)? }, &mut out);
+    add(if rarest <= COMPARED { reader.fitting(&loose, ENOUGH / 2)? } else { reader.best(&loose, ENOUGH / 2)? }, &mut out);
     Ok(out)
 }
 

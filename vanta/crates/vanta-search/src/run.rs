@@ -555,18 +555,22 @@ impl Work {
         let wanted = READ + page_size(kind) * self.search.page.saturating_sub(1) as usize;
         let mut out: Vec<Item> = vec![];
         let (mut hidden, mut undated, mut lens) = (0, 0, 0);
-        for mut item in items {
-            if out.len() >= wanted {
+        let mut items = items.into_iter();
+        while out.len() < wanted {
+            let mut next: Vec<Item> = items.by_ref().take(wanted - out.len()).collect();
+            if next.is_empty() {
                 break;
             }
-            item.read(reader.text(item.entry.id)?);
-            item.judge(&scene, true);
-            match self.out(&item, &rules, true) {
-                None => _ = rank::merge(&mut out, item),
-                Some(Out::Hidden) => hidden += 1,
-                Some(Out::Undated) => undated += 1,
-                Some(Out::Lens) => lens += 1,
-                Some(Out::Other) => {}
+            let texts = next.iter().map(|i| reader.text(i.entry.id)).collect::<Result<_, _>>()?;
+            read(&mut next, texts, &scene);
+            for item in next {
+                match self.out(&item, &rules, true) {
+                    None => _ = rank::merge(&mut out, item),
+                    Some(Out::Hidden) => hidden += 1,
+                    Some(Out::Undated) => undated += 1,
+                    Some(Out::Lens) => lens += 1,
+                    Some(Out::Other) => {}
+                }
             }
         }
         self.you.rules = rules;
@@ -579,14 +583,15 @@ impl Work {
     /// Places close to where the person means that have the words, however unknown they are in the world.
     fn near_ids(&self, reader: &Reader, kind: SearchKind) -> Result<Vec<i64>, crate::index::Trouble> {
         let Some((latitude, longitude)) = self.origin.filter(|_| kind == SearchKind::Maps) else { return Ok(vec![]) };
-        let around: HashSet<i64> = reader.around(latitude, longitude, 0.12, 20_000)?.into_iter().collect();
+        let mut around = reader.around(latitude, longitude, 0.12, 20_000)?;
         if around.is_empty() {
             return Ok(vec![]);
         }
-        let mut ids = look::places(reader, &self.query, &self.sought, &self.search, self.now)?;
-        ids.retain(|id| around.contains(id));
-        ids.truncate(200);
-        Ok(ids)
+        let fitting: HashSet<i64> = look::places(reader, &self.query, &self.sought, &self.search, self.now)?.into_iter().collect();
+        around.retain(|p| fitting.contains(&p.0));
+        let far = |p: &(i64, f64, f64)| rank::kilometres((latitude, longitude), (p.1, p.2));
+        around.sort_by(|a, b| far(a).total_cmp(&far(b)));
+        Ok(around.into_iter().take(150).map(|p| p.0).collect())
     }
 
     /// Checks a result against everything that was demanded. Sources are checked again too: not all do what they were asked.
@@ -841,6 +846,29 @@ impl Work {
         }
         moves.into_iter().map(|m| m.1).collect()
     }
+}
+
+/// Judges results by their texts. Cutting texts into words is most of the work of a search, so several threads share it.
+fn read(items: &mut [Item], mut texts: Vec<String>, scene: &Scene) {
+    let judge = |items: &mut [Item], texts: &mut [String]| {
+        for (item, text) in items.iter_mut().zip(texts) {
+            item.read(std::mem::take(text));
+            item.judge(scene, true);
+        }
+    };
+    let threads = thread::available_parallelism().map_or(1, |n| n.get()).min(4);
+    let each = items.len().div_ceil(threads).max(6);
+    thread::scope(|scope| {
+        let mut parts = items.chunks_mut(each).zip(texts.chunks_mut(each));
+        let own = parts.next();
+        for (items, texts) in parts {
+            // Without a thread left the results stay as they were judged at first.
+            _ = thread::Builder::new().spawn_scoped(scope, move || judge(items, texts));
+        }
+        if let Some((items, texts)) = own {
+            judge(items, texts);
+        }
+    });
 }
 
 /// An address a result may lead to.

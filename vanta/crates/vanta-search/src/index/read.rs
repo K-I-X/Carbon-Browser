@@ -85,6 +85,14 @@ impl Reader {
         Ok(ask.query_map(params![question, most as i64], |r| r.get(0))?.collect::<Result<_, _>>()?)
     }
 
+    /// The same among the documents with the best standing only, for words that are everywhere but seldom together.
+    pub fn best(&self, question: &str, most: usize) -> Result<Vec<i64>, Trouble> {
+        let end: Option<String> = self.db.prepare_cached("SELECT value FROM meta WHERE name = 'best'")?.query_row([], |r| r.get(0)).optional()?;
+        let Some(end) = end.and_then(|e| e.parse::<i64>().ok()) else { return self.first(question, most) };
+        let mut ask = self.db.prepare_cached("SELECT rowid FROM found WHERE found MATCH ? AND rowid <= ? ORDER BY rowid LIMIT ?")?;
+        Ok(ask.query_map(params![question, end, most as i64], |r| r.get(0))?.collect::<Result<_, _>>()?)
+    }
+
     /// The ones where the words stand most often and are rarest first. Looks at all that fit, so only for words that aren't
     /// everywhere.
     pub fn fitting(&self, question: &str, most: usize) -> Result<Vec<i64>, Trouble> {
@@ -115,12 +123,12 @@ impl Reader {
         Ok(ask.query_row([host], |r| r.get(0)).optional()?)
     }
 
-    /// Places in a square of this many degrees around a point, in no order.
-    pub fn around(&self, latitude: f64, longitude: f64, degrees: f64, most: usize) -> Result<Vec<i64>, Trouble> {
+    /// Places in a square of this many degrees around a point, in no order, with their latitude and longitude.
+    pub fn around(&self, latitude: f64, longitude: f64, degrees: f64, most: usize) -> Result<Vec<(i64, f64, f64)>, Trouble> {
         let mut ask = self.db.prepare_cached(
-            "SELECT id FROM docs WHERE latitude BETWEEN ?1 - ?3 AND ?1 + ?3 AND longitude BETWEEN ?2 - ?3 AND ?2 + ?3 LIMIT ?4",
+            "SELECT id, latitude, longitude FROM docs WHERE latitude BETWEEN ?1 - ?3 AND ?1 + ?3 AND longitude BETWEEN ?2 - ?3 AND ?2 + ?3 LIMIT ?4",
         )?;
-        Ok(ask.query_map(params![latitude, longitude, degrees, most as i64], |r| r.get(0))?.collect::<Result<_, _>>()?)
+        Ok(ask.query_map(params![latitude, longitude, degrees, most as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?)
     }
 
     /// In how many documents a stem is. A stem in only one counts as none: that is often a typing mistake.
