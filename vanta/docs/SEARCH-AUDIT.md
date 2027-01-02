@@ -78,7 +78,7 @@ marked "(sample)" and never counts as a live one.
 | D23 | Inner links under a site's own result | [Google][g-vis] (summary) (sitelinks) | When the site itself was asked for, up to six pages of it from the index stand under it. | Sites in VANTA's index only. | missing | | | |
 | D24 | Longer and richer descriptions | [Brave][b-snip]; its descriptions are [partly written by a model][b-ai]; up to five extra excerpts in [its service][b-web-api] (summary); rich results at [Google][g-rich] (summary) | A result can be opened up in place to show more passages with the found words. Passages are the page's own words, never written by a model. | Passages exist only for VANTA's index and sources that send them. | missing | | | |
 | D25 | Details by type: rating, price, author, recipe, film, book, question, software | [Brave][b-types] (summary), [Google][g-rich] (summary) | Details that the page itself states in its structured data are one line under the snippet, and never guessed. | | missing | | | |
-| D26 | Featured snippet | [Brave][b-snip] (places, lists, direct answers), Google not confirmed in detail | A passage answering the question stands first, word for word, with its page and date; if the passage isn't clear there is none. | | missing | | | |
+| D26 | Featured snippet | [Brave][b-snip] (places, lists, direct answers), Google not confirmed in detail | A passage answering the question stands first, word for word, with the answer itself marked in it, and with its page and date; if the passage isn't clear there is none. | | missing | | | |
 | D27 | Card about a person, place or thing | [Brave][b-types] (summary) (infobox), Google (knowledge panel, named in [its help][g-aio]) | A clear subject gets one card with name, a few words, a picture, facts and its source. | Open data such as Wikidata. | missing | | | |
 | D28 | Questions others ask, with answers | [Google][g-vis] (summary), [Bing][m-how], Brave ("People also ask", [words][b-set]) | Each question opens in place to an answer quoted from a linked page; opening one adds no new ones. | Real pages only, so often fewer than four. | missing | | | |
 | D29 | Related searches | [Google][g-ops], [Bing][m-how], Brave ("Related queries", [words][b-set]) | Up to eight, at the end of the page, made from real titles and links between subjects. | | missing | | | |
@@ -95,6 +95,7 @@ marked "(sample)" and never counts as a live one.
 | D40 | About this result and its site | [Google][g-about] (what Wikipedia says, or a description written by a model; some regions) | The result's menu says who runs the site when open data knows it, since when it is in the index, and which source found it. | | missing | | | |
 | D41 | Too few good results is said | [Google][g-good] (a notice above the results), Brave: "Not many great matches came back" ([words][b-set]) | When fewer than three results have all the words, one line above them says so and offers fewer words. | | missing | | | |
 | D42 | Groups nobody wants go away | Brave: "Disable this feature", "These products are irrelevant" ([words][b-set]) | Every group and card (pictures, news, questions, discussions, products, weather …) has "Don't show this", with undo; it then stays away, and the settings list it. | Asked for in part 04 of the request. | missing | | | |
+| D43 | Several outlets on one event are one group | in none of the help pages that were read | Reports of the same event stand together under one heading, newest first, with the number of outlets; a single report is no group. | Needs a news source. | missing | | | |
 
 ### Views and filters
 
@@ -309,6 +310,7 @@ nuisance. Each card names its source, the time the data is from, and what is mis
 | N38 | Small tools: colour codes, dice, timers | [Google][g-calc] (colour codes), Brave (timer, stopwatch, [words][b-set]) | `#1e90ff` shows the colour and its values. | The others are left out: toys. | missing | | | |
 | N39 | Translate or read a word in Arabic script | not documented | Card labels and numbers follow the page's language; codes, prices and addresses keep their direction. | | missing | | | |
 | N40 | Balance of a crypto address | Brave ([words][b-set]) | | `no`: it would tell a service which address one cares about. | no | | | |
+| N41 | Source and time on every card | Brave: election cards have both ([words][b-set]), prices "may be delayed" ([help][b-fin]) | No card is drawn without the name of its source and the time of its data; older than its kind allows, it says "old" or stays away. | Each kind has its own limit: minutes for prices, hours for weather, none for definitions. | missing | | | |
 
 ## 5. Privacy and the index
 
@@ -463,6 +465,20 @@ The checks that the request names itself (part 09). They need the built program;
 | T10 | Network away | U18 | With the cable out, VANTA's own index still answers, and the page says which sources didn't. | | missing | | | |
 | T11 | Key missing | U18, I12 | A source without its key is off and says what it needs; nothing else changes. | | missing | | | |
 | T12 | Live or sample | I13 | Every result in a report says which of the two it is. | | missing | | | |
+
+### The request's nine parts and their rows
+
+| Part | Rows |
+|---|---|
+| 01 Preferences and discovery | D01 to D13, D18, D19, D33, D34, D37, D42, D50 to D60, D67, N23, U07 to U09, U21, A01, A02 |
+| 02 Operators and shortcuts | P01 to P22, P30 to P39 |
+| 03 Personal and community ranking | P40 to P47, P50 to P80 |
+| 04 Results that answer | D24 to D30, D33, D39, D42, D43, N20 to N34, N41, D67 |
+| 05 AI and deep research | A01 to A18, A33 |
+| 06 Boards | A20 to A36 |
+| 07 Places and maps | N01 to N16, D70 |
+| 08 Privacy and index | I01 to I23 |
+| 09 Proof | T01 to T12 |
 
 ## Still to be read
 
