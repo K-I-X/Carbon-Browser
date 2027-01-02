@@ -74,6 +74,26 @@ await page.evaluate(() => document.querySelector(".intro canvas").getContext("we
 await page.waitForFunction(() => !document.querySelector(".intro canvas"));
 await done(page, 6000);
 
+await page.close();
+
+// Windows asks for less movement: no film, nothing moves, and it still ends by itself.
+page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+page.on("pageerror", (e) => errors.push(e.message));
+await page.route("**/src/mock/host.ts*", async (route) => {
+  const reply = await route.fetch(), body = await reply.text();
+  assert.match(body, /reducedMotion: false/);
+  return route.fulfill({ response: reply, body: body.replace("reducedMotion: false", "reducedMotion: true") });
+});
+await page.goto(`${base}tests/dial/intro.html`);
+await page.waitForSelector(".intro");
+assert.equal(await page.$("canvas"), null);
+await page.waitForTimeout(800);
+const place = () => page.evaluate(() => JSON.stringify(document.querySelector(".intro-mark").getBoundingClientRect()));
+const still = await place();
+await page.waitForTimeout(1500);
+assert.equal(await place(), still);
+await done(page, 6000);
+
 assert.deepEqual(errors, []);
 await browser.close();
 console.log("intro: ok");
