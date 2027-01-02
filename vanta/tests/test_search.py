@@ -300,6 +300,7 @@ def test_what_was_decided_about_searching_lasts(v):
     v.page(f"window.ask = {ASK}, 1")
     until("it is kept", lambda: v.page("ask('search', { cmd: 'hidden' })") == {"re": 77, "ok": ["otters-1.example"]})
     check("ok" in v.page("ask('search', { cmd: 'set', key: 'search.safe', value: 'strict' })"), True)
+    v.page("ask('search', { cmd: 'weigh', domain: 'otters-6.example', weight: 2 })")
     v.call("settings", cmd="setKey", service="brave", key="BSA-never-in-plain")
     v.stop()
     for file in v.folder.glob("vanta.db*"):
@@ -307,7 +308,7 @@ def test_what_was_decided_about_searching_lasts(v):
     v.start()
     prepare(v, fresh=False)
     type_words(v, "otters a")
-    check(gone in titles(v), False)
+    check([gone in titles(v), titles(v)[0]], [False, f"Otters near {PLACES[6]}"])
     brave = f"{BOOT}.sources.filter(s => s.id === 'brave').map(s => [s.on, !!s.needs])"
     check([v.page(f"{BOOT}.settings['search.safe']"), v.page(brave)], ["strict", [[True, False]]])
     check([name for name in ("BSA-", "search.keys") if name in v.page("document.getElementById('boot').textContent")], [])
@@ -336,6 +337,25 @@ def test_the_page_says_what_it_did_with_the_words(v):
     print("      why:", reasons, flush=True)
     check(any("It has the words you asked for" in r for r in reasons), True)
     v.shot("search-why")
+
+
+def test_a_lens_from_an_address(v):
+    """Somebody's list of rules, fetched from where a person says. It is data: it moves results and does nothing else."""
+    prepare(v)
+    type_words(v, "otters")
+    v.page(f"window.ask = {ASK}, 1")
+    site.pages["/source/lens"] = ("text/plain", f"! name: Quiet {MARKUP}\nnever otters-1.example\n".encode())
+    lens = v.page("ask('search', { cmd: 'fetchLens', url: 'https://lens.example/quiet.goggle' })")["ok"]
+    print("      a lens:", lens, flush=True)
+    check([lens["rules"], lens["followed"], "Quiet" in lens["name"]], [1, True, True])
+    v.call("tabs", cmd="navigate", tab=v.active(), url=f"{HERE}&lens={lens['id']}")
+    until("the lens was used", lambda: lens["id"] in v.tab()["url"] and finished(v) and len(titles(v)) > 3)
+    check([f"Otters near {PLACES[1]}" in titles(v), v.page("document.querySelectorAll('[onerror]').length"), v.tab()["title"]], [False, 0, "otters - VANTA Search"])
+    v.page(f"window.ask = {ASK}, 1")
+    for wrong in (b"x" * 2_000_001, b"\xff\xfe\x00 not text", b"$boost=lots,site=a.example"):
+        site.pages["/source/lens"] = ("text/plain", wrong)
+        check("err" in v.page("ask('search', { cmd: 'fetchLens', url: 'https://lens.example/other.goggle' })"), True)
+    check([kept["url"] for kept in v.page("ask('search', { cmd: 'lenses' })")["ok"] if kept["url"]], ["https://lens.example/quiet.goggle"])
 
 
 def test_letters_typed_go_outside_only_when_allowed(v):
