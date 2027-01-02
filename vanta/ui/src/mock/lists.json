@@ -1908,6 +1908,32 @@
       "words": ""
     },
     {
+      "default": false,
+      "description": "The engine keeps them on this computer, encrypted for your Windows account, and fills them in. VANTA never sees them, so it can't show you a list. Never in Ghost windows.",
+      "group": "Passwords and forms",
+      "key": "privacy.passwords",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "privacy",
+      "title": "Offer to save passwords",
+      "words": "login sign in autofill manager"
+    },
+    {
+      "default": true,
+      "description": "Names, addresses and the like are offered again in the same kind of field. Never in Ghost windows.",
+      "group": "Passwords and forms",
+      "key": "privacy.forms",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "privacy",
+      "title": "Remember what you type into forms",
+      "words": "autofill autocomplete address"
+    },
+    {
       "default": 100.0,
       "description": "Makes tabs, menus and settings smaller or larger.",
       "group": "Size",
@@ -2028,6 +2054,10 @@
       "closed wide",
       "spaces small"
     ],
+    "blocking.annoyances": false,
+    "blocking.level": "standard",
+    "blocking.off": [],
+    "blocking.rules": [],
     "downloads.ask": false,
     "downloads.folder": "",
     "downloads.notify": true,

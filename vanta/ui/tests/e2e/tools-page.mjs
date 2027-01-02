@@ -42,7 +42,7 @@ const goTo = async (page, url) => {
   const page = await open("plain");
   await page.keyboard.press("Alt+e");
   const names = await page.getByRole("dialog", { name: "Browser Tools" }).getByRole("option").allInnerTexts();
-  for (const no of ["Reader", "screenshot", "PDF", "Picture in picture", "may do", "Task manager", "Extensions", "Read aloud", "Passwords"]) assert.ok(!names.some((n) => n.includes(no)), `${no} is drawn and does nothing`);
+  for (const no of ["Reader", "screenshot", "PDF", "Picture in picture", "may do", "Task manager", "Extensions", "Read aloud"]) assert.ok(!names.some((n) => n.includes(no)), `${no} is drawn and does nothing`);
   for (const yes of ["Copy link", "QR code", "Translate", "Calculator", "What is playing"]) assert.ok(names.some((n) => n.includes(yes)), yes);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Secure connection" }).click();
@@ -165,6 +165,16 @@ const goTo = async (page, url) => {
   const { what, from } = await asked(page, "clear");
   assert.deepEqual(what, ["cookies", "cache", "passwords"]);
   assert.ok(Math.abs(Date.now() - 3_600_000 - from) < 60_000, "the last hour");
+  await page.close();
+}
+{ // passwords and forms: two switches, and nothing that shows what the engine keeps
+  const page = await open();
+  await tool(page, "Passwords and forms");
+  const save = page.getByRole("switch", { name: "Offer to save passwords" });
+  await save.waitFor();
+  assert.deepEqual([await save.getAttribute("aria-checked"), await page.getByRole("switch", { name: "Remember what you type into forms" }).getAttribute("aria-checked")], ["false", "true"]);
+  await save.click();
+  await until("the program keeps it", () => page.evaluate(() => stand.world.settings["privacy.passwords"] === true));
   await page.close();
 }
 { // reader, and the voice
