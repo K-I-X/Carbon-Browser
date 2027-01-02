@@ -41,8 +41,9 @@ pub struct Wiki {
 const VIEWS: [&str; 3] = ["en", "ar", "en.voyage"];
 /// Hours of the last month that stand for all of it, as day and hour: every weekday and every part of the day.
 const HOURS: [(i8, i8); 10] = [(2, 1), (5, 18), (8, 11), (11, 5), (14, 20), (17, 8), (20, 15), (23, 22), (25, 13), (27, 17)];
-/// Between two requests to the same wiki. Their limit is 200 a minute; this stays below a third of it.
-pub const PAUSE: Duration = Duration::from_millis(700);
+/// After every answer of Wikimedia's. Twenty articles take them about two seconds, so this makes some 25 requests a minute of the 200
+/// that are allowed.
+pub const PAUSE: Duration = Duration::from_millis(400);
 /// The API gives the beginning of at most this many pages at once.
 const AT_ONCE: usize = 20;
 /// Days after which an article is read again.

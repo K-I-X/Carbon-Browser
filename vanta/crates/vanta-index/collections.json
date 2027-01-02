@@ -79,17 +79,17 @@
    "from": {"overture": {"box": "46.5,28.45,48.95,30.15", "country": "KW", "sure": 0.75, "besides": ["kuwait-places"]}}},
   {"id": "wikipedia-ar", "name": "ويكيبيديا، Arabic Wikipedia", "licence": "CC BY-SA 4.0", "credit": "Wikipedia contributors", "link": "https://ar.wikipedia.org/wiki/ويكيبيديا:حقوق_التأليف_والنشر",
    "every": 30, "standing": 0.45, "letters": 700,
-   "from": {"wiki": {"host": "ar.wikipedia.org", "views": "ar", "other": "en", "most": 35000, "also": [["KW", "deepcat:\"الكويت\""]], "minutes": 9}}},
+   "from": {"wiki": {"host": "ar.wikipedia.org", "views": "ar", "other": "en", "most": 35000, "also": [["KW", "deepcat:\"الكويت\""]], "minutes": 12}}},
   {"id": "wikipedia-en", "name": "Wikipedia", "licence": "CC BY-SA 4.0", "credit": "Wikipedia contributors", "link": "https://en.wikipedia.org/wiki/Wikipedia:Copyrights",
    "every": 30, "standing": 0.45, "letters": 700,
-   "from": {"wiki": {"host": "en.wikipedia.org", "views": "en", "other": "ar", "most": 50000, "also": [["KW", "deepcat:\"Kuwait\""]], "minutes": 11}}},
+   "from": {"wiki": {"host": "en.wikipedia.org", "views": "en", "other": "ar", "most": 50000, "also": [["KW", "deepcat:\"Kuwait\""]], "minutes": 15}}},
   {"id": "wikivoyage", "name": "Wikivoyage", "licence": "CC BY-SA 4.0", "credit": "Wikivoyage contributors", "link": "https://en.wikivoyage.org/wiki/Wikivoyage:Copyleft",
    "every": 30, "standing": 0.45, "letters": 900,
-   "from": {"wiki": {"host": "en.wikivoyage.org", "views": "en.voyage", "most": 8000, "minutes": 4}}},
+   "from": {"wiki": {"host": "en.wikivoyage.org", "views": "en.voyage", "most": 8000, "minutes": 3}}},
   {"id": "pictures", "name": "Pictures from Wikimedia Commons", "licence": "each picture's own", "credit": "Each picture's author, by Wikimedia Commons", "link": "https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia",
    "every": 30, "standing": 0.4, "letters": 200,
-   "from": {"commons": {"of": ["wikipedia-ar", "wikipedia-en", "wikivoyage"], "deeper": 4000, "minutes": 7}}},
+   "from": {"commons": {"of": ["wikipedia-ar", "wikipedia-en", "wikivoyage"], "deeper": 4000, "minutes": 5}}},
   {"id": "videos", "name": "Videos from Wikimedia Commons", "licence": "each video's own", "credit": "Each video's author, by Wikimedia Commons", "link": "https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia",
    "every": 30, "standing": 0.4, "letters": 300,
-   "from": {"commons": {"videos": 6000, "minutes": 5}}}
+   "from": {"commons": {"videos": 6000, "minutes": 3}}}
 ]

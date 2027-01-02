@@ -72,14 +72,14 @@ jobs:
           key: search-index-${{ github.run_id }}
           restore-keys: search-index-
       - name: The index
-        timeout-minutes: 45
+        timeout-minutes: 47
         env:
           AGAIN: ${{ inputs.again }}
-        run: target/release/vanta-index build --work index-work --minutes 30 --again "$AGAIN"
+        run: target/release/vanta-index build --work index-work --minutes 38 --again "$AGAIN"
       # After the index, which cuts its piece of OpenStreetMap. Without a map the index is still a file of the run.
       - name: The map
         if: success() || failure()
-        timeout-minutes: 12
+        timeout-minutes: 9
         run: JAVA_HOME="$JAVA_HOME_21_X64" PATH="$JAVA_HOME_21_X64/bin:$PATH" crates/vanta-index/map/build.sh index-work index-work/vanta-map.pmtiles
       - name: Leave out what is cheap to fetch again
         if: always()
