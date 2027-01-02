@@ -228,32 +228,39 @@ fn mistyped(word: &[char], most: usize, field: &Field) -> Option<(u32, Vec<usize
     best
 }
 
-/// The fewest mistakes between `word` and any beginning of `text`, and how long that beginning is.
+/// The fewest mistakes between `word` and any beginning of `text`, and how long that beginning is. Anything above `most`
+/// is only known to be above it.
 fn distance(word: &[char], text: &[char], most: usize) -> (usize, usize) {
     const LONGEST: usize = 40;
+    const FAR: u8 = 99;
     let (rows, columns) = (word.len(), text.len().min(LONGEST));
     if rows > LONGEST {
         return (usize::MAX, 0);
     }
-    let mut two = [0usize; LONGEST + 1];
-    let mut one: [usize; LONGEST + 1] = std::array::from_fn(|n| n);
+    let mut two = [FAR; LONGEST + 1];
+    let mut one: [u8; LONGEST + 1] = std::array::from_fn(|n| n as u8);
     for r in 1..=rows {
-        let mut row = [usize::MAX; LONGEST + 1];
-        row[0] = r;
-        for c in 1..=columns {
+        let mut row = [FAR; LONGEST + 1];
+        row[0] = r as u8;
+        let mut least = row[0];
+        // Further from the diagonal there are more letters missing or too many than are forgiven.
+        for c in r.saturating_sub(most).max(1)..=(r + most).min(columns) {
             let same = word[r - 1] == text[c - 1];
-            row[c] = (one[c - 1] + usize::from(!same)).min(one[c] + 1).min(row[c - 1] + 1);
+            let mut cell = (one[c - 1] + u8::from(!same)).min(one[c] + 1).min(row[c - 1] + 1);
             if r > 1 && c > 1 && word[r - 1] == text[c - 2] && word[r - 2] == text[c - 1] {
-                row[c] = row[c].min(two[c - 2] + 1);
+                cell = cell.min(two[c - 2] + 1);
             }
+            row[c] = cell;
+            least = least.min(cell);
         }
-        if row[..=columns].iter().min().is_some_and(|least| *least > most) {
+        if usize::from(least) > most {
             return (usize::MAX, 0);
         }
         (two, one) = (one, row);
     }
     // Among equals the longest beginning, so "recieve" covers all of "receive".
-    (0..=columns).map(|c| (one[c], c)).min_by_key(|&(wrong, c)| (wrong, std::cmp::Reverse(c))).unwrap_or((usize::MAX, 0))
+    let ends = (0..=columns).map(|c| (usize::from(one[c]), c));
+    ends.min_by_key(|&(wrong, c)| (wrong, std::cmp::Reverse(c))).unwrap_or((usize::MAX, 0))
 }
 
 /// The best `limit` entries, best first; equals stay in their own order. An empty query gives the first ones.

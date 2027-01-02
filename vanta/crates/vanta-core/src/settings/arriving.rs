@@ -14,9 +14,6 @@ pub const SETTINGS: &[&str] = &[
     "downloads.notify",
     "accessibility.zoom",
     "accessibility.textSize",
-    "accessibility.motion",
-    "accessibility.contrast",
-    "accessibility.focus",
 ];
 
 /// The same for commands: `keys::COMMANDS` holds them all, with their shortcuts.

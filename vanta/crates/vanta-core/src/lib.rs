@@ -7,7 +7,7 @@ pub mod fuzzy;
 pub mod keys;
 pub mod route;
 pub mod settings;
-//pub mod store;
+pub mod store;
 pub mod tabs;
 mod text;
 

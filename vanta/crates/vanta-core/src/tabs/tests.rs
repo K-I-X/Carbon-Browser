@@ -875,6 +875,7 @@ impl Mirror {
             splits: list(&self.rows, Table::Splits),
             spaces: list(&self.rows, Table::Spaces),
             closed: list(&self.rows, Table::Closed),
+            problems: vec![],
         }
     }
 }
@@ -1097,7 +1098,7 @@ fn a_damaged_session_is_put_right() {
         let splits: Vec<Split> = splits.collect();
         let spaces = (0..dice.roll(4)).map(|_| Space { id: dice.pick(&ids), ..Space::default() }).collect();
         let ids_before: HashSet<Id> = tabs.iter().map(|t| t.id.clone()).collect();
-        let mut book = Book::restore(Saved { windows, tabs, folders, splits, spaces, closed: vec![] }, 1000.0);
+        let mut book = Book::restore(Saved { windows, tabs, folders, splits, spaces, ..Saved::default() }, 1000.0);
         book.begin(1000.0);
         check(&book);
         assert_eq!(book.tabs().map(|t| t.id.clone()).collect::<HashSet<_>>(), ids_before, "no tab is lost");

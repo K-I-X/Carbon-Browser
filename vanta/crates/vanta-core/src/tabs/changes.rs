@@ -75,6 +75,8 @@ pub struct Saved {
     pub splits: Vec<Split>,
     pub spaces: Vec<Space>,
     pub closed: Vec<Closed>,
+    /// What couldn't be read, for the log.
+    pub problems: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
