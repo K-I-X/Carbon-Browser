@@ -1,14 +1,37 @@
 //! What whoever serves the results page needs, the program and `vanta-index serve --page` alike: the address as a `Search`, the
 //! first results put into the page, and the page's headers. The address is read as in `ui/src/search/address.ts`.
-use crate::{index::cut, time};
+use crate::{index::cut, run::You, time};
 use serde::de::DeserializeOwned;
-use std::collections::HashMap;
+use std::{collections::HashMap, fs::File, io::Read, path::Path};
 use vanta_core::api::{
     Millis,
-    search::{Safe, Search, SearchBoot, SearchKind},
+    search::{Safe, Search, SearchBoot, SearchKind, Source},
 };
 
 const DAY: Millis = 86_400_000.0;
+/// VANTA's own map has this name, beside the index and beside the page.
+pub const MAP: &str = "vanta-map.pmtiles";
+
+/// The map as one of the sources, when it is there. The page draws it only then.
+pub fn map(index: &Path, you: &You) -> Option<Source> {
+    let mut begins = [0; 8];
+    File::open(index.with_file_name(MAP)).ok()?.read_exact(&mut begins).ok()?;
+    let says = |english: &str, arabic: &str| if you.arabic { arabic } else { english }.to_string();
+    // The third version of its format, the one the page reads.
+    (begins == *b"PMTiles\x03").then(|| Source {
+        id: "vanta-map".into(),
+        name: says("VANTA's map", "خريطة VANTA"),
+        kinds: vec![SearchKind::Maps],
+        own: true,
+        on: !you.off.iter().any(|o| o == "vanta-map"),
+        sees: says("Nobody does. The map is a file on this computer.", "لا أحد. الخريطة ملف على هذا الحاسوب."),
+        credit: "© OpenStreetMap contributors".into(),
+        link: "https://www.openstreetmap.org/copyright".into(),
+        needs: None,
+        holds: Some(says("Kuwait in detail, the rest of the world in outline.", "الكويت بالتفصيل، وبقية العالم بخطوط عامة.")),
+        filters: vec![],
+    })
+}
 
 /// What the person's settings say; an address that says nothing means these.
 #[derive(Debug, Clone, Default)]
@@ -159,5 +182,18 @@ mod tests {
         assert_eq!((page.matches("</script>").count(), page.matches("<!--").count()), (2, 0));
         let data = page.split_once('>').and_then(|p| p.1.split_once("</script>")).map(|p| p.0).unwrap();
         assert!(serde_json::from_str::<serde_json::Value>(data).unwrap()["results"]["spelling"].as_str().unwrap().starts_with("</script>"));
+    }
+
+    #[test]
+    fn the_map_is_a_source_only_when_it_is_one() {
+        let dir = std::env::temp_dir().join(format!("vanta-map-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (index, you) = (dir.join("vanta-index.db"), You::default());
+        assert!(map(&index, &you).is_none());
+        std::fs::write(dir.join(MAP), "<html>not found</html>").unwrap();
+        assert!(map(&index, &you).is_none());
+        std::fs::write(dir.join(MAP), b"PMTiles\x03and the tiles").unwrap();
+        assert!(map(&index, &you).unwrap().on && !map(&index, &You { off: vec!["vanta-map".into()], ..You::default() }).unwrap().on);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

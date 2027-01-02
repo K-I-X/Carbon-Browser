@@ -305,7 +305,8 @@ impl Engine {
             let (sees, needs, holds) = (says(&about.sees), about.needs.as_deref().map(says), about.holds.as_deref().map(says));
             vanta_core::api::search::Source { on: on(&about.id) && about.needs.is_none(), sees, needs, holds, ..about }
         });
-        [own].into_iter().chain(others).collect()
+        let map = self.index.as_deref().and_then(|index| crate::page::map(index, you));
+        [own].into_iter().chain(others).chain(map).collect()
     }
 
     pub fn holds(&self) -> Option<crate::index::Holds> {

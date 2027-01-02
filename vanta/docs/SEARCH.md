@@ -46,7 +46,8 @@ told apart in words, not only by colour. The credit a source asks for is shown.
 
 `vanta-index serve` is for somebody who has a provider's key and wants to share what it gives without handing the key out. VANTA
 runs none and comes with the address of none. Before you run one for others, read the provider's terms: they decide whether you
-may, and what it costs you.
+may, and what it costs you. Brave's forbid to keep or resell results, and want whoever searches with your key to agree to conditions
+like its own ([SEARCH-SOURCES.md](SEARCH-SOURCES.md), part 1).
 
 ```
 cargo build --release -p vanta-index

@@ -367,7 +367,7 @@ impl Page {
     /// The map beside the index. Its format is made to be read in pieces.
     fn map(&self, asked: &Asked, stream: &mut TcpStream) -> io::Result<()> {
         let heads = |kind| self.heads(kind);
-        let file = if asked.path == "/vanta-map.pmtiles" { File::open(self.index.with_file_name("vanta-map.pmtiles")).ok() } else { None };
+        let file = if asked.path.strip_prefix('/') == Some(page::MAP) { File::open(self.index.with_file_name(page::MAP)).ok() } else { None };
         let Some(mut file) = file else { return http::answer(stream, 404, &heads("text/plain"), b"") };
         let size = file.metadata()?.len();
         let Some((from, to)) = asked.header("range").and_then(|r| range(r, size)) else {
