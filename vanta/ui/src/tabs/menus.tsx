@@ -1,9 +1,8 @@
 // The menus of tabs, folders and the list itself. An action on one of several picked tabs is for all of them.
 import type { Folder } from "../api/gen/Folder";
 import type { Tab } from "../api/gen/Tab";
-import { call } from "../bridge";
 import { line } from "../command/commands";
-import { contextMenu, IconKey, isIcon, tell, toast, type Items } from "../controls";
+import { contextMenu, IconKey, isIcon, tell, type Items } from "../controls";
 import { activeSplit, isOwnPage, spaces, tabs, win } from "../state/store";
 import * as act from "./act";
 import { Colours, askIcon } from "./pick";
@@ -137,13 +136,6 @@ export function backItems(): Items {
     put.length > 0 && { label: "Put away", icon: "clock", items: () => put.map((t) => ({ label: act.nameOf(t), icon: "page", note: until(t.snoozedUntil!), run: () => act.send({ cmd: "snooze", tabs: [t.id], until: null }) })) },
   ];
 }
-function closeCopies() {
-  tell(call<string[][], "tabs">("tabs", { cmd: "duplicates" }).then((groups) => {
-    const extra = groups.flatMap((g) => g.slice(1)).filter((id) => act.tabOf(id)?.space === tabs.value.space);
-    if (extra.length) act.close(extra, `Closed ${extra.length} ${extra.length === 1 ? "copy" : "copies"}`);
-    else toast("No page is open twice");
-  }));
-}
 /** The empty part of the list. */
 export const listItems = (): Items => [
   line("tabs.new"),
@@ -151,8 +143,7 @@ export const listItems = (): Items => [
   "-",
   ...backItems(),
   "-",
-  { label: "Close pages that are open twice", run: closeCopies },
-  { label: "Let all other tabs sleep", icon: "sleep", run: () => act.sleep(tabs.value.tabs.filter((t) => t.space === tabs.value.space && t.life === "awake" && !act.isShown(t.id) && !t.audible && !isOwnPage(t.url)).map((t) => t.id)) },
+  line("tabs.closeCopies"), line("tabs.restOthers"),
   "-",
   line("tabs.overview"), line("tabs.vertical"), line("tabs.narrow"),
 ];

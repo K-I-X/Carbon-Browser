@@ -82,6 +82,10 @@
 .t-side .t-line { left: calc(12px + var(--i) * 16px); }
 .t-side .t-split { padding-left: calc(var(--d, 0) * 16px) !important; }
 .t-side .t-all > .t-list { display: block; }
+/* Three or four pages in one row: a title or nothing, so only the one in front has its title. */
+.t-side .t-split:has(> .t-part ~ .t-part ~ .t-part) > .t-part:not([data-on]) { justify-content: center; }
+.t-side .t-split:has(> .t-part ~ .t-part ~ .t-part) > .t-part:not([data-on]) > :is(.t-name, .t-x) { display: none; }
+.t-side .t-split:has(> .t-part ~ .t-part ~ .t-part) > .t-part[data-on] { flex: 4 1 0; }
 
 .t-pins { display: flex; flex-direction: column; border-radius: var(--r-field); }
 .t-pins[data-grid] { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 3px; margin-bottom: 7px; }
