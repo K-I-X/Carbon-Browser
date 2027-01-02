@@ -1,0 +1,51 @@
+/* Scales, dials and the pointer. */
+.dial-metal { opacity: 0; transition: opacity var(--t-page) var(--ease); pointer-events: none; }
+.dial-metal[data-ready] { opacity: 1; }
+
+.day { position: absolute; inset: 0; overflow: hidden; outline: 0; cursor: default; }
+.day[data-can] { cursor: pointer; }
+.day-face { position: absolute; left: 50%; }
+.day-scale { position: absolute; left: 0; top: 0; width: 100%; }
+.day-hand { position: absolute; left: 50%; transform: translateX(-50%); border-radius: var(--r-key); }
+.day-hand > * { display: block; }
+.day:focus-visible .day-hand { outline: 1.5px solid var(--point); outline-offset: 5px; }
+.day-plan, .day-tip { position: absolute; margin: 0; font: var(--fine); color: var(--ink2); pointer-events: none; }
+.day-tip { transform: translateY(-100%); }
+.day-plan > *, .day-tip > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-plan b, .day-tip b { font: var(--base); color: var(--ink); }
+.day-back { position: absolute; left: 50%; transform: translateX(-50%); height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-key); background: none; color: var(--ink); font: var(--second); white-space: nowrap; }
+.day-back b { margin-left: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgb(from currentColor r g b / .5); }
+.day-back:hover { background: var(--hover); }
+.day-back:active { background: var(--press); }
+
+.ring { position: relative; flex: none; }
+.ring > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ring > .disc { inset: 0; margin: auto; }
+.disc { border-radius: 50%; display: block; }
+.disc[data-shade] { box-shadow: 0 0 0 1px var(--edge); mask: radial-gradient(rgb(0 0 0 / .32), rgb(0 0 0 / .68) 70%, #000); background: var(--bg); }
+/* A damped needle: a third of a second, one small overshoot. */
+.ring-hand { position: absolute; left: 50%; width: 0; display: flex; justify-content: center; color: var(--point); transition: rotate var(--t-needle) var(--needle); }
+.ring-point { display: block; rotate: 180deg; }
+.ring-words { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.swatch { position: relative; display: block; flex: none; border-radius: 50%; background: radial-gradient(#0000 53%, rgb(from var(--ground) r g b / .7)); }
+.swatch > svg:not(.ring-point) { position: absolute; inset: 0; }
+.swatch > .ring-point { position: absolute; left: 38%; top: 5%; rotate: none; }
+
+.scale { position: relative; --at: 0%; }
+.scale > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scale-lit { clip-path: inset(0 calc(100% - var(--at) - .5px) 0 0); transition: clip-path var(--t-page) var(--ease); }
+.scale-point { position: absolute; left: var(--at); bottom: calc(100% + 1px); transform: translateX(-50%); color: var(--point); transition: left var(--t-needle) var(--needle); }
+.loading { pointer-events: none; animation: dial-in var(--t-fade) 120ms backwards; transition: opacity var(--t-page) var(--t-page) linear; }
+.loading[data-done] { opacity: 0; }
+@keyframes dial-in { from { opacity: 0; } }
+.memory { position: relative; padding-bottom: 1px; }
+.memory > div:first-child { display: flex; justify-content: space-between; font: var(--fine); color: var(--ink); margin-bottom: 11px; }
+.memory > div:first-child > :last-child { color: var(--ink2); }
+.memory[data-over] > div:first-child > :first-child { color: var(--warn); }
+.memory > i { position: absolute; bottom: 1px; width: 2px; height: 12px; margin-left: -1px; background: var(--warn); }
+
+/* High contrast: no metal behind words. A swatch is a picture of a theme and stays one. */
+@media (forced-colors: active) {
+  .day-face, .ring > .disc { display: none; }
+  .swatch { forced-color-adjust: none; }
+}

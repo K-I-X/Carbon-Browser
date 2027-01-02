@@ -1,0 +1,70 @@
+// Every dial on one page, for looking at and for tests/e2e/dial.mjs. Served by `npm run dev` at /tests/dial/bench.html.
+import { signal } from "@preact/signals";
+import { render } from "preact";
+import { useState } from "preact/hooks";
+import { connect } from "../../src/bridge";
+import { HOUR, SLICE, dayStart, type Planned, type Slice } from "../../src/dial/day";
+import { DayDial } from "../../src/dial/DayDial";
+import type { Second } from "../../src/dial/ring";
+import { AssistantDial, FocusDial, Swatch } from "../../src/dial/Ring";
+import { LoadingScale, MemoryScale, type Stage } from "../../src/dial/Scale";
+import { trying } from "../../src/look/look";
+import { THEMES } from "../../src/look/themes";
+import { mock } from "../../src/mock/host";
+import { start } from "../../src/state/store";
+
+connect(mock);
+await start();
+const wants = new URLSearchParams(location.search);
+trying.value = THEMES.find((t) => t.id === wants.get("theme")) ?? null;
+
+const seeded = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647;
+const TITLES = ["Drizzle: joining dithered frames", "Invoice 0412", "משאבים לצילום אסטרונומי", "🌌 Deep field 🌌", "", "A very long title that goes on about the handle of the Plough until it does not fit anywhere at all"];
+/** A believable week: mornings and evenings, and nothing at night. */
+function week(now: number): Slice[] {
+  const random = seeded(9), slices: Slice[] = [];
+  for (let day = 7; day >= 0; day--)
+    for (const [from, to] of [[7.25, 7.75], [8.35, 9.95], [10.15, 12.2], [14, 17], [20, 22.5]] as const)
+      for (let t = dayStart(now) - day * 24 * HOUR + Math.round(from * 12) * SLICE; t < dayStart(now) - day * 24 * HOUR + to * HOUR && t < now - SLICE; t += SLICE)
+        slices.push({ at: t, minutes: Math.max(0.5, Math.min(5, random() * 3.6 + 1.4)), title: TITLES[Math.floor(random() * TITLES.length)]! });
+  return slices;
+}
+const said = signal("");
+
+function Day() {
+  const now = Date.now(), slices = week(now);
+  const planned: Planned[] = [{ at: Math.ceil(now / HOUR) * HOUR + 2 * HOUR, minutes: 60, title: "Observing call" }, { at: Math.ceil(now / HOUR) * HOUR + 3.5 * HOUR, minutes: 30, title: "Questions for the lens shop, and the long list of things to ask" }];
+  const empty = wants.has("empty");
+  return (
+    <main style="position:absolute;inset:0;background:var(--page)">
+      <DayDial {...(empty ? {} : { slices, planned })} onSlice={(s) => (said.value = `opened ${s.title}`)} onPlanned={(p) => (said.value = `opened ${p.title}`)} onTurn={(t) => (said.value = `turned ${new Date(t).toISOString()}`)} {...(wants.has("low") && { top: 137, radius: 1900, band: 50, depth: 330, pointer: 50 })} />
+      <output id="said" hidden>{said}</output>
+    </main>
+  );
+}
+
+const random = seeded(3);
+const some = (doing: Second["doing"], n: number): Second[] => Array.from({ length: n }, () => ({ doing, amount: doing === "reading" ? 1 : doing === "thinking" ? 0.15 : random() }));
+const STAGES: (Stage | null)[] = [null, "asked", "answered", "readable", "complete"];
+function Dials() {
+  const [seconds, more] = useState<Second[]>([...some("reading", 9), ...some("thinking", 4), ...some("writing", 20)]);
+  const [left, take] = useState(17.53 * 60_000);
+  const [stage, load] = useState(3);
+  const [used, use] = useState(1.92);
+  return (
+    <main class="scroll" style="height:100%;background:var(--page);padding:24px;display:flex;flex-wrap:wrap;gap:28px;align-content:flex-start">
+      {[[], some("listening", 15), [...some("listening", 6), ...some("reading", 20)], seconds, some("writing", 140)].map((s, i) => <AssistantDial key={i} seconds={s} busy={i > 0} />)}
+      <button onClick={() => more([...seconds, ...some("writing", 1)])}>One more second</button>
+      <FocusDial total={25 * 60_000} left={left}><span style="font:300 38px/40px var(--f)">{Math.floor(left / 60_000)}:{String(Math.floor(left / 1000) % 60).padStart(2, "0")}</span><span class="second">until 11:10</span></FocusDial>
+      <FocusDial total={5 * 60_000} left={3 * 60_000} />
+      <button onClick={() => take(left - 1000)}>One second less</button>
+      <div style="width:443px;height:28px;position:relative;background:var(--bg2);border-radius:5px"><div style="position:absolute;left:6px;right:6px;bottom:-1px"><LoadingScale stage={STAGES[stage]!} /></div></div>
+      <button onClick={() => load((stage + 1) % 5)}>Next stage</button>
+      <div style="width:220px"><MemoryScale used={used} target={3} /></div>
+      <div style="width:220px"><MemoryScale used={3.6} target={3} /></div>
+      <button onClick={() => use(used + 0.3)}>More memory</button>
+      <div style="display:flex;flex-wrap:wrap;gap:24px;width:100%">{THEMES.map((t) => <Swatch key={t.id} of={t} />)}</div>
+    </main>
+  );
+}
+render(wants.has("dials") ? <Dials /> : <Day />, document.getElementById("app")!);

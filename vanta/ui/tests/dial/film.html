@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><title>Film</title><style>html,body{margin:0;height:100%;background:#000}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas><script type="module">
+import { makeFilm } from "/src/intro/film.ts";
+const canvas = document.querySelector("canvas"), film = makeFilm(canvas);
+window.at = (t, ratio = devicePixelRatio) => { const s = Math.min(innerHeight / 900, innerWidth / 760); film.draw(t, { width: innerWidth, height: innerHeight, ratio, tip: [innerWidth / 2, innerHeight * .2 + 288 * s], mark: 300 * s, scale: s }); };
+window.ready = !!film;
+</script>

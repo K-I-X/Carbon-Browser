@@ -1,0 +1,26 @@
+/* White on black already, so high contrast leaves it alone. */
+.intro { forced-color-adjust: none; position: fixed; inset: 0; z-index: 1000; overflow: hidden; outline: 0; color: var(--ink); --name: 0; --slogan: 0; --card: 0; }
+.intro-dark { position: absolute; inset: 0; background: var(--bg); }
+.intro > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.intro-drag { position: absolute; inset: 0 0 auto; height: var(--bar); }
+.intro-card { opacity: var(--card); }
+.intro-marks { position: absolute; overflow: visible; stroke: #ecedf3; }
+.intro-mark { position: absolute; transform-origin: 0 0; }
+.intro-mark > img { display: block; }
+.intro-words { position: absolute; left: 0; right: 0; text-align: center; }
+/* A soft edge of light goes across the name. */
+.intro-name { display: block; margin: 0 auto; fill: var(--ink); mask: linear-gradient(100deg, #000 calc(var(--name) * 150% - 50%), #0000 calc(var(--name) * 150%)); }
+.intro-words > p { font: 400 17px/1.4 var(--f); color: var(--soft); opacity: var(--slogan); }
+.intro-keys { position: absolute; right: 16px; bottom: 14px; display: flex; gap: 4px; }
+.intro[data-still] .intro-card, .intro[data-still] .intro-words { animation: intro-still 600ms ease-out backwards; }
+@keyframes intro-still { from { opacity: 0; } }
+.intro-next { display: contents; }
+
+/* Starting up: the needle comes up once; if it takes longer, one mark for each second waited. No theme is known yet, so this is a grey that reads on all of them. */
+.starting { position: fixed; inset: 0; display: grid; place-items: center; color: #85888f; animation: intro-still 200ms 250ms backwards; }
+.starting > svg { width: 44px; height: 56px; overflow: visible; }
+.starting .needle { transform-origin: 50px 97px; animation: starting-needle 620ms 250ms cubic-bezier(.3, 1.5, .5, 1) backwards; }
+.starting .waited { opacity: 0.22; animation: starting-mark 1ms calc(1s * var(--n)) forwards; }
+@keyframes starting-needle { from { transform: rotate(-34deg); } }
+@keyframes starting-mark { to { opacity: 1; } }
+:root[data-life="off"] .starting .needle { animation: none; }

@@ -75,5 +75,5 @@ the film there, `?starting` is the starting mark).
   measured values only. They draw when a value changes and never in between, so there is nothing to stop.
 - A dial of your own: `useCanvas(draw, deps)` is sharp on every screen and follows theme, type and high contrast; `usePixels` is for
   metal, which comes after the first frame. Read colours with `token("--mark")`.
-- `<Intro onDone><Welcome /></Intro>`: what is inside is drawn under the end of the film. Mark an element there with `data-intro-mark` and put
+- Load the film only on a first start (`await import("./intro/Intro")`). `<Intro onDone><Welcome /></Intro>`: what is inside is drawn under the end of the film. Mark an element there with `data-intro-mark` and put
   a `<Mark>` in it: the logo travels to it. `autofocus` gets the keyboard. Times for the picture, the lettering and the sound are all in `CUE` (`film.ts`).
