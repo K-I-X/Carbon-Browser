@@ -11,6 +11,10 @@ vanta-core.workspace = true
 vanta-search = { workspace = true, features = ["net"] }
 serde.workspace = true
 serde_json.workspace = true
+# The marks of three kinds of handbook source, as a list of rules.
+regex = "1"
+# Dates in files. Already part of vanta-search.
+jiff = { version = "1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 
 [lints]
 workspace = true

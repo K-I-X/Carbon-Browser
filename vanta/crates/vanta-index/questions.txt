@@ -1,0 +1,80 @@
+# Asked after every build, to look at with one's own eyes. What is measured stands in vanta/search-tests.
+# Sites by name
+github
+youtube
+kfh
+بيت التمويل الكويتي
+moi kuwait
+وزارة الداخلية الكويت
+kuwait airways
+الخطوط الجوية الكويتية
+talabat
+wikipedia
+ويكيبيديا
+زين الكويت
+paci
+البنك الوطني
+al jazeera
+# How-tos
+how to center a div
+undo last git commit
+git rebase interactive
+extract tar.gz file
+كيف أفك ضغط ملف tar
+install docker on ubuntu
+python read file line by line
+javascript array map
+css grid layout
+react useEffect cleanup
+powershell list files
+wsl install
+rust borrow checker
+kubernetes pod restart policy
+# Error messages
+error E0382
+CS0103
+0x80070005
+MEMORY_MANAGEMENT
+bug check 0x1a
+TypeError: undefined is not a function
+ECONNREFUSED
+CORS error Access-Control-Allow-Origin
+ModuleNotFoundError No module named
+fatal: refusing to merge unrelated histories
+error 1603
+# Facts
+kuwait
+الكويت
+capital of australia
+عاصمة أستراليا
+who is naguib mahfouz
+نجيب محفوظ
+speed of light
+سرعة الضوء
+how tall is burj khalifa
+ارتفاع برج خليفة
+photosynthesis
+التمثيل الضوئي
+kuwait towers
+أبراج الكويت
+world cup 2022
+كأس العالم 2022
+# Places in Kuwait
+maps: pharmacy salmiya
+maps: صيدلية السالمية
+maps: mosque hawally
+maps: مستشفى مبارك الكبير
+maps: the avenues
+maps: الأفنيوز
+maps: parking sharq
+maps: cafe kuwait city
+restaurants in salmiya
+مطاعم السالمية
+failaka island
+جزيرة فيلكا
+# Pictures and videos
+images: kuwait towers
+images: أبراج الكويت
+images: falcon
+videos: rocket launch
+videos: القمر

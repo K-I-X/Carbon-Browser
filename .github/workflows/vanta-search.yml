@@ -1,0 +1,88 @@
+# Checks VANTA Search, renews its index step by step, and asks the index real questions. Nothing here is published: the index
+# is a file of the run for 14 days. Where documents come from: vanta/crates/vanta-index/collections.json.
+name: VANTA Search
+
+on:
+  push:
+    branches: [main]
+    paths: ["vanta/crates/vanta-search/**", "vanta/crates/vanta-index/**", ".github/workflows/vanta-search.yml"]
+  workflow_dispatch:
+    inputs:
+      again:
+        description: "Collections to read again although they aren't due, like mdn,tldr"
+        default: ""
+
+permissions:
+  contents: read
+
+# One after the other, or two runs would ask the same sources at once and each would forget what the other found.
+concurrency:
+  group: vanta-search
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: never
+
+defaults:
+  run:
+    working-directory: vanta
+
+jobs:
+  # Apart from the index, so that neither waits for the other.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vanta
+      - name: Tests
+        run: cargo test -p vanta-search -p vanta-index
+      - name: Clippy
+        if: success() || failure()
+        run: cargo clippy -p vanta-search -p vanta-index --all-targets -- -D warnings
+
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vanta
+      - name: Build
+        run: cargo build --release -p vanta-index
+      # What the last run found. Without it everything is fetched anew.
+      - uses: actions/cache/restore@v4
+        with:
+          path: vanta/index-work
+          key: search-index-${{ github.run_id }}
+          restore-keys: search-index-
+      - name: The index
+        timeout-minutes: 45
+        env:
+          AGAIN: ${{ inputs.again }}
+        run: target/release/vanta-index build --work index-work --minutes 30 --again "$AGAIN"
+      - name: Leave out what is cheap to fetch again
+        if: always()
+        run: rm -rf index-work/git index-work/*.new index-work/parts/*.new index-work/list.csv.gz
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: vanta/index-work
+          key: search-index-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: What is in it
+        run: target/release/vanta-index about index-work/vanta-index.db
+      - name: Questions
+        run: target/release/vanta-index ask index-work/vanta-index.db - < crates/vanta-index/questions.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vanta-index
+          path: vanta/index-work/vanta-index.db
+          retention-days: 14
+          if-no-files-found: error

@@ -1,0 +1,3 @@
+# Addresses that stay out of VANTA's index because somebody asked for it. One on a line; everything below an address goes with
+# it, and a bare site (`example.com`) goes with all its subdomains. Write no names and no reasons here: this file is public.
+# `vanta-index remove <address>` adds a line, and every build applies the list.
