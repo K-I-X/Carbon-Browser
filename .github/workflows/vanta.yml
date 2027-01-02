@@ -24,6 +24,15 @@ defaults:
     working-directory: vanta
 
 jobs:
+  interface:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm ci --no-audit --no-fund && npm run build
+        working-directory: vanta/ui
   windows:
     runs-on: windows-latest
     timeout-minutes: 45
@@ -33,7 +42,8 @@ jobs:
           persist-credentials: false
       - name: The interface
         timeout-minutes: 5
-        run: npm ci --no-audit --no-fund && npm run build
+        # The types are checked below: names that differ only in case (`mark.ts`, `Mark.tsx`) are one file to TypeScript here.
+        run: npm ci --no-audit --no-fund && npx vite build
         working-directory: vanta/ui
       - uses: Swatinem/rust-cache@v2
         with:
