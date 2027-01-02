@@ -73,7 +73,7 @@ impl Sought {
                 weight: if weak { weight * 0.15 } else { weight },
                 weak,
                 exact: first.is_some_and(|p| p.exact),
-                must: first.is_some_and(|p| p.exact || p.must),
+                must: first.is_some_and(|p| p.must),
                 field: first.map_or(Field::Any, |p| p.field),
                 forms,
             }

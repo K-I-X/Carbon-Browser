@@ -587,9 +587,12 @@ impl Work {
         self.you.rules = rules;
         (self.hidden, self.undated, self.lens_left_out) = (self.hidden + hidden, self.undated + undated, self.lens_left_out + lens);
         out.retain(|i| !self.before.contains(&i.key));
-        // What lacks most of what was asked is no result when others have it: `error` alone for `error 1603`.
-        let most = out.iter().map(|i| i.covers).fold(0.0, f64::max);
-        out.retain(|i| i.covers >= most * LEAST);
+        // What lacks most of what was asked is no result when others have it: `error` alone for `error 1603`. Places are, they
+        // seldom name their town.
+        let most = if kind == SearchKind::Maps { 0.0 } else { out.iter().map(|i| i.covers).fold(0.0, f64::max) };
+        // The index only knows stems, so with `as_typed` it also finds what has nothing of it.
+        let bare = self.search.as_typed && self.sought.strong().next().is_some();
+        out.retain(|i| i.covers >= most * LEAST && (i.covers > 0.0 || !bare));
         out.sort_by(|a, b| b.score.total_cmp(&a.score));
         Ok(out)
     }

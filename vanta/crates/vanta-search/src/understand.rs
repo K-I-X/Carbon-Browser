@@ -30,9 +30,9 @@ pub enum Field {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Part {
     pub words: Vec<Word>,
-    /// Was in quotes or had a `+`: only the exact form counts.
+    /// Was in quotes or had a `+`, or all is meant as it was typed: only the exact form counts.
     pub exact: bool,
-    /// Stood beside an `AND`: no result without it.
+    /// Was in quotes, had a `+` or stood beside an `AND`: no result without it.
     pub must: bool,
     pub field: Field,
     /// Left out first when nothing has all words: `the`, `how to`, `best`.
@@ -443,9 +443,9 @@ pub fn read(search: &Search) -> Query {
         // `wi-fi` or `"to be or not"` is one thing; `a/b` is two words.
         let together = exact || words.len() > 1 && words[..words.len() - 1].iter().all(|w| !w.more.is_empty());
         let parts: Vec<Part> = if together {
-            vec![Part { words, exact, field, ..Part::default() }]
+            vec![Part { words, exact, must: exact, field, weak: false }]
         } else {
-            words.into_iter().map(|w| Part { weak: words::is_small(&w.exact), words: vec![w], exact, field, ..Part::default() }).collect()
+            words.into_iter().map(|w| Part { weak: words::is_small(&w.exact), words: vec![w], exact, must: exact, field }).collect()
         };
         level.add(parts.into_iter().map(|p| vec![p]).collect());
     }
@@ -454,6 +454,9 @@ pub fn read(search: &Search) -> Query {
         close(&mut levels, &mut query);
     }
     query.all = levels.pop().map(|l| l.all).unwrap_or_default();
+    if search.as_typed {
+        query.all.iter_mut().flatten().for_each(|p| p.exact = true);
+    }
     query.plain = plain.join(" ");
     query.text = text;
     look_for_place(&mut query);
@@ -647,7 +650,7 @@ mod tests {
                 Field::Page => "page:",
                 Field::Address => "address:",
             };
-            format!("{field}{words}{}{}", if p.weak { "?" } else { "" }, if p.must { "!" } else { "" })
+            format!("{field}{words}{}{}", if p.weak { "?" } else { "" }, if p.must && !p.exact { "!" } else { "" })
         };
         let all = query.all.iter().map(|c| match c.as_slice() {
             [one] => part(one),

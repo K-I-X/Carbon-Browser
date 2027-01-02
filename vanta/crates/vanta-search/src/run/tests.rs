@@ -199,6 +199,11 @@ fn a_slip_is_corrected_and_the_way_back_is_open() {
     assert!(!results.items.is_empty());
     let typed = at_once(&engine, Search { as_typed: true, ..asked("rivr otters") });
     assert_eq!((typed.spelling, typed.corrected), (None, false));
+    // Nor is another ending good enough then, but a page may still lack a word.
+    let typed = |text: &str| urls(&at_once(&engine, Search { as_typed: true, ..asked(text) }));
+    assert!(typed("harbor").is_empty() && typed("count").iter().all(|u| u.contains("otter-old")) && !typed("harbour continent").is_empty());
+    assert_eq!(typed("site:zoo.example").len(), 1);
+    assert!(!typed("return").iter().any(|u| u.contains("otter-returns")) && urls(&at_once(&engine, asked("return"))).iter().any(|u| u.contains("otter-returns")));
 }
 
 #[test]
@@ -417,4 +422,38 @@ fn nothing_typed_can_break_a_search() {
     for n in 0..20 {
         run(&engine, Search { text: "otter ".repeat(n * 20), page: u32::MAX, ..Default::default() }, You::default());
     }
+}
+
+#[test]
+fn arabic_and_english_find_each_other() {
+    let path = folder("both").join("index.db");
+    let mut writer = Writer::open(&path).unwrap();
+    let from = |region: &str, url: &str, title: &str, text: &str| Document { region: Some(region.into()), language: None, ..doc(url, title, text, 0.4) };
+    for document in [
+        from("KW", "https://a.example/kuwait", "الكويت", "الكويت دولة عربية تطل على الخليج."),
+        from("KW", "https://b.example/visa", "شروط التأشيرة", "شروط الحصول على visa لدخول الكويت للزيارة."),
+        from("KW", "https://c.example/visa", "Kuwait visa requirements", "What you need for a visa for Kuwait."),
+        from("KW", "https://d.example/garage", "ورشة سيارات الشويخ", "تصليح كل أنواع السيارات."),
+        from("KW", "https://e.example/garage", "كراج السلام", "كراج في الشويخ يفتح كل يوم."),
+        from("US", "https://f.example/eat", "Restaurants on Hawally Street", "Restaurants of our town."),
+        from("KW", "https://g.example/eat", "Restaurants in Hawally", "Where to eat in Hawally."),
+    ] {
+        writer.add(&document).unwrap();
+    }
+    writer.finish(NOW).unwrap();
+    let engine = Engine::new(Some(&path), vec![], Arc::new(Slow));
+    let found = |text: &str| urls(&at_once(&engine, asked(text)));
+    let all = found("الكويت");
+    assert_eq!(all[0], "https://a.example/kuwait");
+    for written in ["كويت", "اَلْكُوَيْت", "الكويـت"] {
+        let (mut these, mut those) = (found(written), all.clone());
+        these.sort();
+        those.sort();
+        assert_eq!(these, those, "{written}");
+    }
+    let mixed = found("شروط visa kuwait");
+    assert!(mixed.iter().any(|u| u.contains("b.example")) && mixed.iter().any(|u| u.contains("c.example")), "{mixed:?}");
+    assert_eq!(found("كراج")[..2], ["https://e.example/garage", "https://d.example/garage"]);
+    assert_eq!(found("restaurants hawally")[0], "https://g.example/eat");
+    assert_eq!(found("مطاعم حولي")[0], "https://g.example/eat");
 }
