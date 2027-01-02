@@ -30,7 +30,7 @@ def documents():
     now = time.time() * 1000
 
     def page(url, title, text, days, **more):
-        return {"url": url, "title": title, "text": text, "language": "en", "standing": 0.5, "date": now - days * DAY, "seen": now, **more}
+        return {"url": url, "title": title, "text": text, "language": "en", "standing": 0.5, "adult": False, "date": now - days * DAY, "seen": now, **more}
 
     return [
         page(site.url + "/otters", "Where otters sleep", "Sea otters hold hands while they sleep, so that they don't drift apart. Their dens lie close to the water.", 50, standing=0.01),
@@ -83,9 +83,10 @@ def finished(v, tab=None):
 
 
 def how_long(v):
-    """What the page knows about its own beginning, in ms from Enter on."""
-    answer, paint = v.page("[performance.getEntriesByType('navigation')[0].responseEnd, performance.getEntriesByName('first-contentful-paint')[0]?.startTime]")
-    return f"here after {answer or 0:.0f} ms with {v.page(BOOT + '.results?.items.length ?? 0')} results in it, drawn after {paint or 0:.0f} ms"
+    """What a page knows about its own beginning, in ms from the navigation on."""
+    when = until("it was drawn", lambda: v.page("""(() => { const of = (kind) => performance.getEntriesByType(kind), paint = of('paint').find(p => p.name === 'first-contentful-paint')
+        return paint && { answer: of('navigation')[0].responseEnd, files: Math.max(0, ...of('resource').map(r => r.responseEnd)), ready: of('navigation')[0].domContentLoadedEventEnd, drawn: paint.startTime } })()"""))
+    return ", ".join(f"{name} {ms:.0f} ms" for name, ms in when.items())
 
 
 def click_result(v, number, part, tab=None, at=0):
@@ -164,7 +165,7 @@ def test_the_search_page_has_only_its_own_commands(v):
         check(v.page(f"ask({area!r}, {args!r})".replace("None", "null").replace("False", "false")), {"re": 77, "err": "The search page can't do that."})
     check(len(v.tabs()), 1)
     # What it opens has no hold on it.
-    v.page(f"document.body.insertAdjacentHTML('beforeend', '<a id=out href=\"{site.url}/opened\" target=_blank rel=opener style=\"position:fixed;z-index:9999;left:40%;top:40%;padding:30px;background:#fff\">out</a>')")
+    v.page(f"document.body.insertAdjacentHTML('afterbegin', '<a id=out href=\"{site.url}/opened\" target=_blank rel=opener>out</a>')")
     v.click_page("#out")
     until("a result opens in a tab", lambda: len(v.tabs()) == 2 and any(t["title"] == "Opened" for t in v.tabs()))
     opened = next(t["id"] for t in v.tabs() if t["title"] == "Opened")
@@ -235,7 +236,7 @@ def test_words_in_the_address_bar_find_something(v):
     """Typed, filtered, scrolled, opened, and back to the same place."""
     prepare(v)
     tab = type_words(v, "otters")
-    print("      the first search:", how_long(v), flush=True)
+    print(f"      the first search: {how_long(v)}, {v.page(BOOT + '.results?.items.length ?? 0')} results in its first frame", flush=True)
     check([len(v.tabs()), v.tab()["url"], v.tab()["title"]], [1, "vanta://search/?q=otters", "otters - VANTA Search"])
     found = titles(v)
     print("      found:", found, flush=True)
@@ -261,6 +262,7 @@ def test_words_in_the_address_bar_find_something(v):
     check(was[1] > 0, True)
     v.click_page(link)
     until("the page of a result", lambda: v.tab()["url"] == site.url + "/otters" and not v.tab()["loading"])
+    print("      a plain page of a website:", how_long(v), flush=True)
     press("alt+left")
     until("back where one was", lambda: v.tab()["url"].endswith("&from=365d") and v.page(place) == was)
     time.sleep(1)
@@ -420,7 +422,7 @@ def test_shortcuts_lead_to_other_sites_from_everywhere(v):
     site.pages["/bang"] = f"<title>Bang</title>{STYLE}<p id=chosen>!own otters</p>"
     go(v, "/bang")
     v.page("getSelection().selectAllChildren(chosen)")
-    pick(v, "#chosen", "Search VANTA for “!own otters”")
+    pick(v, "#chosen", "Search for “!own otters”")
     until("results for chosen words", lambda: v.tab()["url"].startswith("vanta://search/?q=") and "own" in v.tab()["url"] and v.tab()["title"].endswith("VANTA Search"))
 
 
