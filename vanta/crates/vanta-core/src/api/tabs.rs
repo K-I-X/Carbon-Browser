@@ -71,6 +71,10 @@ pub struct Tab {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub trouble: Option<Trouble>,
+    /// The website is on a list of harmful ones, by this name, and wasn't opened. `blocking.open` opens it anyway.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub blocked: Option<String>,
     /// How far its page is. Missing until it loads for the first time.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

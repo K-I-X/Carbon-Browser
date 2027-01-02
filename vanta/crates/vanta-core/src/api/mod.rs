@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 pub mod address;
+pub mod blocking;
 pub mod bookmarks;
 pub mod downloads;
 pub mod find;

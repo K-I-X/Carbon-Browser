@@ -119,6 +119,7 @@ pub(super) fn kept(tab: &Tab) -> Tab {
         camera: false,
         microphone: false,
         trouble: None,
+        blocked: None,
         stage: None,
         // That is found out again with every load.
         security: security(&tab.url, ""),

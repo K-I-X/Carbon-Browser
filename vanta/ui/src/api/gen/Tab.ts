@@ -35,6 +35,10 @@ color: string | null, lastActive: number,
  */
 snoozedUntil: number | null, trouble?: Trouble, 
 /**
+ * The website is on a list of harmful ones, by this name, and wasn't opened. `blocking.open` opens it anyway.
+ */
+blocked?: string, 
+/**
  * How far its page is. Missing until it loads for the first time.
  */
 stage?: Stage, };
