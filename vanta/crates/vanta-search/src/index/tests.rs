@@ -100,6 +100,11 @@ fn copies_and_near_copies_stay_out_and_the_better_page_stays() {
     let shop = |url: &str| Document { kind: SearchKind::Maps, ..page(url, "Shop", short) };
     assert_eq!(w.add(&shop("https://e.org/3")).unwrap(), Added::New);
     assert_eq!(w.add(&shop("https://e.org/4")).unwrap(), Added::New);
+    // Nor are two banks that one line describes alike; the same bank at two addresses is.
+    let bank = |url: &str, name: &str| Document { official: true, ..page(url, name, "An Islamic bank in the middle of Kuwait City since long ago") };
+    assert_eq!(w.add(&bank("https://one.org/", "One Bank")).unwrap(), Added::New);
+    assert_eq!(w.add(&bank("https://two.org/", "Two Bank")).unwrap(), Added::New);
+    assert_eq!(w.add(&bank("https://one.net/", "One Bank")).unwrap(), Added::CopyOf("https://one.org/".into()));
     w.finish(1.0).unwrap();
     // It still knows them when it goes on.
     let mut w = Writer::open(&path).unwrap();

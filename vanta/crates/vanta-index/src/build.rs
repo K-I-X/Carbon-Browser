@@ -1,7 +1,7 @@
 //! Builds the index in steps. Each collection keeps what it found in a file of its own (`parts/<id>.jsonl`), so a run that was
 //! cut off, or a source that doesn't answer, costs only that one step. The index is then written out of all parts.
 use crate::{
-    commons, git, keep,
+    commons, git, keep, kept,
     list::{self, Collected, From, Last, Recipe, State, Work},
     osm, overture, visited, wiki, wikidata,
 };
@@ -82,6 +82,7 @@ pub fn build(wish: &Wish) -> Result<(), String> {
 
 fn collect(recipe: &Recipe, mark: &str, part: &Path, work: &Work) -> Result<Option<Collected>, String> {
     match &recipe.from {
+        From::Kept(kept) => kept::collect(recipe, kept, work).map(Some),
         From::Git(git) => git::collect(recipe, git, mark, work),
         From::Visited(visited) => visited::collect(recipe, visited, load(part)?, work).map(Some),
         From::Wiki(wiki) => wiki::collect(recipe, wiki, load(part)?, work).map(Some),
@@ -122,6 +123,7 @@ fn load(part: &Path) -> Result<Vec<Document>, String> {
 
 /// Front pages that several collections know become one document: the first one's title and text, everybody's names, the
 /// highest standing.
+/// A front page that several collections have. The first one gives the name, so lists with names stand above what a page calls itself.
 fn join(into: &mut Document, other: Document) {
     into.standing = into.standing.max(other.standing);
     into.names.extend([other.title].into_iter().filter(|t| t.chars().count() < 60));
@@ -129,6 +131,10 @@ fn join(into: &mut Document, other: Document) {
     let mut had = std::collections::HashSet::new();
     into.names.retain(|n| had.insert(vanta_search::words::key(n)));
     if !other.text.is_empty() && !into.text.contains(&other.text) {
+        // The credit goes where the longest text is from.
+        if other.text.len() > into.text.len() {
+            into.collection = other.collection;
+        }
         into.text = format!("{}\n{}", into.text, other.text).trim().to_string();
     }
     for (a, b) in [(&mut into.short, other.short), (&mut into.site, other.site)] {
@@ -136,6 +142,7 @@ fn join(into: &mut Document, other: Document) {
             *a = b;
         }
     }
+    into.language = into.language.take().or(other.language);
     into.region = into.region.take().or(other.region);
     into.picture = into.picture.take().or(other.picture);
     into.place = into.place.take().or(other.place);
@@ -150,7 +157,7 @@ fn write(recipes: &[Recipe], parts: &Path, out: &Path, now: Millis) -> Result<()
     _ = std::fs::remove_file(&new);
     // Written anew out of the parts, which are what the last run knew. So nothing stays that a rule refuses or a source dropped.
     let mut index = Writer::open(&new).map_err(|e| e.0)?;
-    let mut refused: BTreeMap<(String, &str), usize> = BTreeMap::new();
+    let mut refused: BTreeMap<(String, &str), (usize, Vec<String>)> = BTreeMap::new();
     let mut fronts: Vec<Document> = vec![];
     let mut front_at: HashMap<String, usize> = HashMap::new();
     let mut add = |index: &mut Writer, mut document: Document| -> Result<(), String> {
@@ -167,7 +174,12 @@ fn write(recipes: &[Recipe], parts: &Path, out: &Path, now: Millis) -> Result<()
                 }
             }
         };
-        *refused.entry((document.collection, why)).or_default() += 1;
+        let (count, titles) = refused.entry((document.collection, why)).or_default();
+        *count += 1;
+        // To see whether a rule is right. Names of sites that stay out don't belong into a public log.
+        if !why.starts_with('+') && !document.official && titles.len() < 25 {
+            titles.push(document.title);
+        }
         Ok(())
     };
     // An article only has the name of its picture's file. Author and licence come from the collection of pictures.
@@ -184,6 +196,9 @@ fn write(recipes: &[Recipe], parts: &Path, out: &Path, now: Millis) -> Result<()
         }
         index.collection(&about(recipe)).map_err(|e| e.0)?;
         for mut document in documents {
+            if matches!(recipe.from, From::Visited(_)) {
+                keep::only_its_name(&mut document);
+            }
             if matches!(recipe.from, From::Wiki(_)) {
                 document.picture = document.picture.and_then(|p| pictures.get(&format!("File:{}", p.full.replace('_', " "))).cloned().flatten());
             }
@@ -205,8 +220,8 @@ fn write(recipes: &[Recipe], parts: &Path, out: &Path, now: Millis) -> Result<()
         add(&mut index, front)?;
     }
     drop(add);
-    for ((collection, what), count) in &refused {
-        println!("  {collection}: {count} {what}");
+    for ((collection, what), (count, titles)) in &refused {
+        println!("  {collection}: {count} {what}{}{}", if titles.is_empty() { "" } else { ": " }, titles.join("; "));
     }
     index.finish(now).map_err(|e| e.0)?;
     let megabytes = std::fs::metadata(&new).map_err(|e| e.to_string())?.len() >> 20;

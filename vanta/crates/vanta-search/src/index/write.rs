@@ -169,6 +169,8 @@ impl Writer {
         // Another page with the same words.
         let size = body.len() as i64;
         let print = near::print(&body).map_or_else(|| hash(&joined(body.iter().map(|w| &w.exact))), |p| p as i64);
+        // Two banks are both an `Islamic bank in Kuwait`. A front page is a copy only of one with the same name.
+        let print = if document.official { print ^ hash(&joined(title_words.iter().map(|w| &w.exact))) } else { print };
         let mut instead = None;
         if has_copies(document.kind) && size >= 8 {
             let twin = if size >= 24 { self.prints.near(print as u64) } else { self.short.get(&print).copied() };

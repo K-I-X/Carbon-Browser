@@ -125,7 +125,7 @@ pub fn collect(recipe: &Recipe, visited: &Visited, old: Vec<Document>, work: &Wo
 }
 
 /// The list, and which month it is of.
-fn newest(list: &str, work: &Work) -> Result<(String, String), String> {
+pub fn newest(list: &str, work: &Work) -> Result<(String, String), String> {
     let today = jiff::Timestamp::from_millisecond(work.now as i64).map_err(|e| e.to_string())?.to_zoned_datetime(jiff::tz::TimeZone::UTC).date();
     let mut trouble = String::new();
     for back in 1..=(if list.contains("{month}") { 4 } else { 1 }) {
@@ -143,7 +143,7 @@ fn newest(list: &str, work: &Work) -> Result<(String, String), String> {
     Err(trouble)
 }
 
-fn origins(list: &str) -> impl Iterator<Item = (String, u32)> + '_ {
+pub fn origins(list: &str) -> impl Iterator<Item = (String, u32)> + '_ {
     list.lines().filter_map(|line| {
         let (origin, rank) = line.split_once(',')?;
         let host = origin.strip_prefix("https://")?;
@@ -152,7 +152,7 @@ fn origins(list: &str) -> impl Iterator<Item = (String, u32)> + '_ {
 }
 
 /// The report only says among how many a site is: the first 1,000, 5,000, 10,000 …
-fn standing(rank: u32) -> f64 {
+pub fn standing(rank: u32) -> f64 {
     match rank {
         0..=1000 => 0.95,
         1001..=5000 => 0.85,
@@ -343,11 +343,10 @@ impl Front {
         let said = self.language.split(['-', '_']).next().unwrap_or_default().to_lowercase();
         // Many Arabic pages still say `en`, because their template did.
         let language = if all.chars().any(char::is_alphabetic) && arabic(&all) && !matches!(said.as_str(), "fa" | "ur" | "ckb" | "ps") { "ar".into() } else { said };
-        // `Home` and `الرئيسية` are every front page's title and say nothing.
-        let bare = self.title.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
-        let nothing = matches!(bare.as_str(), "" | "home" | "homepage" | "home page" | "welcome" | "index" | "main" | "main page" | "الرئيسية" | "الصفحة الرئيسية" | "الرئيسيه" | "default");
-        let title = if !nothing { self.title.clone() } else if !self.site.is_empty() { self.site.clone() } else { host.clone() };
-        let mut names: Vec<String> = [self.site.clone()].into_iter().filter(|s| !s.is_empty() && s.chars().count() < 60).collect();
+        let title = Some(telling(&self.title)).filter(|t| !t.is_empty()).or((!self.site.is_empty()).then(|| self.site.clone())).unwrap_or_else(|| host.clone());
+        // `gist.github.com` says it belongs to GitHub, but it isn't what `GitHub` means.
+        let main = label(&host).is_some();
+        let mut names: Vec<String> = [self.site.clone()].into_iter().filter(|s| main && !s.is_empty() && s.chars().count() < 60).collect();
         // `kfh` of `kfh.com`: a site is often called by its address.
         if let Some(label) = label(&host).filter(|l| words::key(l) != words::key(&self.site)) {
             names.push(label.to_string());
@@ -366,6 +365,33 @@ impl Front {
             ..Default::default()
         }
     }
+}
+
+/// A title without what says nothing: `Home | Talabat terms` and `GitHub · Change is constant · GitHub`. Empty if nothing is left.
+fn telling(title: &str) -> String {
+    const NOTHING: [&str; 16] =
+        ["", "home", "homepage", "home page", "welcome", "index", "main", "main page", "default", "untitled", "الرئيسية", "الصفحة الرئيسية", "الرئيسيه", "الصفحه الرئيسيه", "صفحة البداية", "اهلا وسهلا"];
+    const TROUBLE: [&str; 6] = ["browser is deprecated", "unsupported browser", "browser not supported", "browser is not supported", "enable javascript", "upgrade your browser"];
+    let low = title.to_lowercase();
+    if TROUBLE.iter().any(|t| low.contains(t)) {
+        return String::new();
+    }
+    static BETWEEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+[|·•–—:-]+\s+|\s*[|]\s*").expect("a rule of our own"));
+    let (mut out, mut had, mut from, mut between) = (String::new(), HashSet::new(), 0, "");
+    for found in BETWEEN.find_iter(title).map(|m| (m.start(), m.end(), m.as_str())).chain([(title.len(), title.len(), "")]) {
+        let part = title[from..found.0].trim();
+        let bare = part.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+        // Shops like to put every word they want to be found by into their title.
+        let fits = out.is_empty() || out.chars().count() + part.chars().count() < 90;
+        if !NOTHING.contains(&bare.as_str()) && fits && had.insert(bare) {
+            if !out.is_empty() {
+                out.push_str(between);
+            }
+            out.push_str(part);
+        }
+        (from, between) = (found.1, found.2);
+    }
+    out
 }
 
 /// The part of a host that is its name: `kfh` of `kfh.com`, `moi` of `moi.gov.kw`.
@@ -426,6 +452,18 @@ mod tests {
         assert_eq!((arabic.names, arabic.language.as_deref(), arabic.region.as_deref()), (vec!["moi".to_string()], Some("ar"), Some("KW")));
         let home = Front { title: "Home".into(), ..Default::default() }.document(&recipe, "https://www.kfh.com/", 1.0);
         assert_eq!(home.title, "kfh.com");
+        let gist = Front { title: "Discover gists · GitHub".into(), site: "GitHub".into(), ..Default::default() }.document(&recipe, "https://gist.github.com/", 1.0);
+        assert!(gist.names.is_empty(), "{:?}", gist.names);
+        for (title, telling_) in [
+            ("GitHub · Change is constant. · GitHub · GitHub", "GitHub · Change is constant."),
+            ("Home | Talabat terms", "Talabat terms"),
+            ("وزارة التربية - الرئيسية", "وزارة التربية"),
+            ("Your browser is deprecated. Please upgrade.", ""),
+            ("Home", ""),
+            ("X-cite: Shop online", "X-cite: Shop online"),
+        ] {
+            assert_eq!(telling(title), telling_);
+        }
         assert!(Front::read("<meta name='robots' content='NOINDEX, follow'>").hidden && !Front::read("<meta name=robots content=index>").hidden);
         assert!(Front::read("<meta name=rating content='RTA-5042-1996-1400-1577-RTA'>").adult);
     }

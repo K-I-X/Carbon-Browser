@@ -4,6 +4,7 @@ mod commons;
 mod fetch;
 mod git;
 mod keep;
+mod kept;
 mod list;
 mod marks;
 mod osm;

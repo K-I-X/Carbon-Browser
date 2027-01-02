@@ -25,7 +25,7 @@ pub struct Git {
     lower: bool,
     /// The name in the page's head that holds its address.
     address: String,
-    /// `{}` is the page's own title.
+    /// `{}` is the page's own title, `{name}` its file's name.
     title: String,
     /// The file's name, like `E0382`, is what people search for.
     named: bool,
@@ -130,7 +130,7 @@ fn document(recipe: &Recipe, git: &Git, path: &str, source: &str, now: Millis) -
     let deep = url.trim_end_matches('/').matches('/').count().saturating_sub(4) as f64;
     Some(Document {
         text: marks::shorten(&text, recipe.letters),
-        title: git.title.replace("{}", title.trim()),
+        title: git.title.replace("{}", title.trim()).replace("{name}", name),
         names,
         url,
         language: Some(if arabic { "ar" } else { "en" }.into()),

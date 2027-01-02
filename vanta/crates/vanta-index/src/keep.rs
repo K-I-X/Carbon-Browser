@@ -98,18 +98,22 @@ pub fn refuse(document: &mut Document) -> Option<&'static str> {
         }
         let title = document.title.to_lowercase();
         // `Login` is a sign-in page, `Login VSI` a company.
-        if EMPTY.iter().any(|e| title == *e || title.starts_with(e) && e.len() > 7 || title.ends_with(&format!(" {e}"))) {
+        let a_part = |e: &str| title.split(['|', '·', '–']).chain(title.split(" - ")).any(|p| p.trim() == e);
+        if EMPTY.iter().any(|e| title.starts_with(e) && e.len() > 7 || title.ends_with(&format!(" {e}")) || a_part(e)) {
             return Some("there is nothing on it");
         }
-    }
-    // Kuwait's government wants nothing of its pages copied. A name is no text; what describes a site comes from Wikidata.
-    if document.collection == "visited" && page_key(&document.url).split('/').next().is_some_and(|h| h.ends_with(".gov.kw")) {
-        document.text.clear();
     }
     if has(&named, &GROWN_UP_WORDS) {
         document.adult = Some(true);
     }
     None
+}
+
+/// Kuwait's government wants nothing of its pages copied. A name is no text, so only that stays of a page fetched there.
+pub fn only_its_name(document: &mut Document) {
+    if page_key(&document.url).split('/').next().is_some_and(|h| h.ends_with(".gov.kw")) {
+        document.text.clear();
+    }
 }
 
 #[cfg(test)]
@@ -130,6 +134,7 @@ mod tests {
             ("Just a moment...", "", Some("there is nothing on it")),
             ("Error", "", Some("there is nothing on it")),
             ("Example 404", "", Some("there is nothing on it")),
+            ("Login | Kuwait Airways", "", Some("there is nothing on it")),
             ("تسجيل الدخول", "", Some("there is nothing on it")),
             ("Error Fares from Kuwait", "Cheap flights", None),
             ("Essex County Council", "Services for Essex", None),
@@ -137,9 +142,10 @@ mod tests {
         ] {
             assert_eq!(refuse(&mut front(title, text)), why, "{title}");
         }
-        for (url, collection, text) in [("https://www.moi.gov.kw/main/", "visited", ""), ("https://www.moi.gov.kw/main/", "websites", "What we do."), ("https://notgov.kw/", "visited", "What we do.")] {
-            let mut page = Document { url: url.into(), collection: collection.into(), ..front("MOI", "What we do.") };
-            assert_eq!((refuse(&mut page), page.text.as_str()), (None, text), "{url}");
+        for (url, text) in [("https://www.moi.gov.kw/main/", ""), ("https://notgov.kw/", "What we do.")] {
+            let mut page = Document { url: url.into(), ..front("MOI", "What we do.") };
+            only_its_name(&mut page);
+            assert_eq!(page.text, text, "{url}");
         }
         // An article about it is an article, but not for everyone.
         let mut article = Document { title: "Human sexuality".into(), url: "https://en.wikipedia.org/wiki/Human_sexuality".into(), adult: Some(false), ..Default::default() };

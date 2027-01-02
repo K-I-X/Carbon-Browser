@@ -85,7 +85,7 @@ pub fn collect(recipe: &Recipe, osm: &Osm, mark: &str, work: &Work) -> Result<Op
     run("osmium", &["tags-filter", "--overwrite", "-o", &border, &all, &format!("r/ISO3166-1={}", osm.country)])?;
     run("osmium", &["extract", "--overwrite", "--strategy=smart", "-p", &border, "-o", &cut, &all])?;
     run("osmium", &["tags-filter", "--overwrite", "-o", &named, &cut, "nwr/name", "nwr/name:en", "nwr/name:ar", "nwr/brand", "nwr/operator"])?;
-    run("osmium", &["export", "--overwrite", "--format=geojsonseq", "--format-option=print_record_separator=false", "--add-unique-id=type_id", "--attributes=timestamp", "-o", &lines, &named])?;
+    run("osmium", &["export", "--overwrite", "--output-format=geojsonseq", "--format-option=print_record_separator=false", "--add-unique-id=type_id", "--attributes=timestamp", "-o", &lines, &named])?;
     let text = std::fs::read_to_string(&lines).map_err(|e| format!("{lines}: {e}"))?;
     for file in [&all, &border, &named, &lines] {
         _ = std::fs::remove_file(file);

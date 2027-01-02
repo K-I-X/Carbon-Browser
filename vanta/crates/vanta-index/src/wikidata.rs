@@ -3,6 +3,7 @@
 use crate::{
     fetch::{self, encoded},
     list::{Collected, Recipe, Work},
+    visited,
 };
 use serde::Deserialize;
 use std::{
@@ -21,7 +22,16 @@ pub struct Wikidata {
     list: String,
     /// Only what at least this many wikis have a page about.
     links: u32,
+    /// Sites: the list of visited ones. A site that isn't on it is likely dead, or somebody else's by now.
+    #[serde(default)]
+    visited: String,
+    /// How many, the best known first.
+    #[serde(default)]
+    most: usize,
 }
+
+/// Of sites that aren't on the list of visited ones, only those of things this many wikis have a page about.
+const WELL_KNOWN: f64 = 60.0;
 
 const ASK: &str = "https://qlever.cs.uni-freiburg.de/api/wikidata?query=";
 const PREFIXES: &str = "PREFIX wd: <http://www.wikidata.org/entity/> PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX wikibase: <http://wikiba.se/ontology#> \
@@ -50,7 +60,12 @@ pub fn collect(recipe: &Recipe, wikidata: &Wikidata, work: &Work) -> Result<Coll
             rows.extend(ask(&format!("SELECT {fields} WHERE {{ {which} OPTIONAL {{ ?item wdt:P17 ?land . ?land wdt:P297 ?code }} {WORDS} }}"))?);
             names.extend(ask(&other(which))?);
         }
-        sites(recipe, &rows, &names, work.now)
+        let (list, _) = visited::newest(&wikidata.visited, work)?;
+        let ranks: HashMap<String, u32> = visited::origins(&list).map(|(origin, rank)| (page_key(&origin), rank)).collect();
+        let mut found = sites(recipe, &rows, &names, &ranks, work.now);
+        println!("  {} sites that are visited or well known", found.len());
+        found.truncate(wikidata.most);
+        found
     };
     if documents.len() < 1000 {
         return Err(format!("Only {} came back, so something is wrong", documents.len()));
@@ -94,7 +109,7 @@ const HOSTS_OF_OTHERS: [&str; 14] = [
     "facebook.com", "twitter.com", "x.com", "instagram.com", "youtube.com", "linkedin.com", "t.me", "tiktok.com", "web.archive.org", "archive.org", "sites.google.com", "play.google.com", "itunes.apple.com", "wikipedia.org",
 ];
 
-fn sites(recipe: &Recipe, rows: &[Vec<String>], others: &[Vec<String>], now: f64) -> Vec<Document> {
+fn sites(recipe: &Recipe, rows: &[Vec<String>], others: &[Vec<String>], ranks: &HashMap<String, u32>, now: f64) -> Vec<Document> {
     let mut names: HashMap<&str, Vec<String>> = HashMap::new();
     for row in others {
         if let [item, name] = &row[..] {
@@ -104,14 +119,30 @@ fn sites(recipe: &Recipe, rows: &[Vec<String>], others: &[Vec<String>], now: f64
             }
         }
     }
-    let mut best: HashMap<String, Document> = HashMap::new();
-    for row in rows {
-        let [item, site, links, code, english, arabic, about, about_arabic] = &row[..] else { continue };
-        let Some(url) = front(site) else { continue };
+    // A thing with several addresses gets the shortest: the root before a language's part of it.
+    let mut of: HashMap<&str, (String, &Vec<String>)> = HashMap::new();
+    for row in rows.iter().filter(|r| r.len() == 8) {
+        let Some(url) = front(&row[1]) else { continue };
+        match of.get(row[0].as_str()) {
+            Some((old, _)) if (old.len(), old) <= (url.len(), &url) => {}
+            _ => _ = of.insert(&row[0], (url, row)),
+        }
+    }
+    let mut best: HashMap<String, (f64, Document)> = HashMap::new();
+    for (url, row) in of.into_values() {
+        let [item, _, links, code, english, arabic, about, about_arabic] = &row[..] else { continue };
         let title = if english.is_empty() { arabic } else { english };
-        if title.is_empty() {
+        // A list of embassies has the ministry's address, but it isn't the ministry.
+        if title.is_empty() || title.to_lowercase().starts_with("list of ") || title.starts_with("قائمة ") {
             continue;
         }
+        let key = page_key(&url);
+        let wikis: f64 = links.parse().unwrap_or(0.0);
+        let rank = ranks.get(key.split(['/', '?']).next().unwrap_or_default()).copied();
+        if rank.is_none() && code != "KW" && wikis < WELL_KNOWN {
+            continue;
+        }
+        let known = standing(links);
         let mut had = HashSet::from([words::key(title)]);
         let names: Vec<String> = [arabic].into_iter().chain(names.get(item.as_str()).into_iter().flatten()).filter(|n| (2..=80).contains(&n.chars().count()) && had.insert(words::key(n))).cloned().collect();
         let document = Document {
@@ -123,18 +154,20 @@ fn sites(recipe: &Recipe, rows: &[Vec<String>], others: &[Vec<String>], now: f64
             seen: now,
             collection: recipe.id.clone(),
             official: true,
-            standing: standing(links),
-            url: url.clone(),
+            // How much a site is visited says something about its front page, nothing about a page deep inside.
+            standing: rank.filter(|_| !key.contains('/')).map_or(known, |r| known.max(visited::standing(r))),
+            url,
             ..Default::default()
         };
-        // Several things can have one site: a company and its product. The better known one is what people mean.
-        let known = best.entry(page_key(&url)).or_insert_with(|| document.clone());
-        if known.standing < document.standing {
-            *known = document;
+        // Several things can have one site: a company and its product. What more wikis write about is what people mean.
+        match best.get(&key) {
+            Some((most, known)) if (*most, &document.title) > (wikis, &known.title) => {}
+            _ => _ = best.insert(key, (wikis, document)),
         }
     }
-    let mut out: Vec<Document> = best.into_values().collect();
-    out.sort_by(|a, b| b.standing.total_cmp(&a.standing).then_with(|| a.url.cmp(&b.url)));
+    let mut out: Vec<Document> = best.into_values().map(|(_, d)| d).collect();
+    // Kuwait's own first, so that they are never cut off.
+    out.sort_by(|a, b| (b.region.as_deref() == Some("KW")).cmp(&(a.region.as_deref() == Some("KW"))).then(b.standing.total_cmp(&a.standing)).then_with(|| a.url.cmp(&b.url)));
     out
 }
 
@@ -143,8 +176,10 @@ fn front(site: &str) -> Option<String> {
     let host = page_key(site);
     let host = host.split(['/', '?']).next()?;
     let whole = site.starts_with("https://") || site.starts_with("http://");
-    let others = HOSTS_OF_OTHERS.iter().any(|o| host == *o || host.strip_suffix(o).is_some_and(|h| h.ends_with('.')));
-    if !whole || others || site.len() > 90 || site.contains(['?', '#', ' ']) || crate::keep::refuse_host(host).is_some() {
+    // `facebook.com/kuwait` is a page on Facebook, `facebook.com` is Facebook's own.
+    let others = HOSTS_OF_OTHERS.iter().any(|o| host == *o && page_key(site) != host ||  host.strip_suffix(o).is_some_and(|h| h.ends_with('.')));
+    let made_up = ["example.com", "example.org", "ejemplo.com"].contains(&host);
+    if !whole || others || made_up || site.len() > 90 || site.contains(['?', '#', ' ']) || crate::keep::refuse_host(host).is_some() {
         return None;
     }
     Some(if site.matches('/').count() == 2 { format!("{site}/") } else { site.to_string() })
@@ -155,7 +190,8 @@ fn towns(recipe: &Recipe, rows: &[Vec<String>], now: f64) -> Vec<Document> {
     for row in rows {
         let [item, at, people, code, links, english, arabic, about, about_arabic] = &row[..] else { continue };
         // `Point(47.97 29.37)`: longitude first.
-        let Some((longitude, latitude)) = at.strip_prefix("Point(").and_then(|p| p.strip_suffix(')')).and_then(|p| p.split_once(' ')) else { continue };
+        let at = at.to_lowercase();
+        let Some((longitude, latitude)) = at.strip_prefix("point(").and_then(|p| p.strip_suffix(')')).and_then(|p| p.split_once(' ')) else { continue };
         let (Ok(longitude), Ok(latitude)) = (longitude.parse::<f64>(), latitude.parse::<f64>()) else { continue };
         let Some(number) = item.rsplit('/').next().filter(|n| n.starts_with('Q') && !english.is_empty()) else { continue };
         let people: f64 = people.parse().unwrap_or(0.0);
@@ -195,16 +231,29 @@ mod tests {
     #[test]
     fn official_sites_get_every_name_and_the_best_known_owner() {
         let recipe = crate::list::read().unwrap().into_iter().find(|r| r.id == "websites").unwrap();
+        let row = |item: u32, site: &str, links: u32, code: &str, name: &str| {
+            format!("<http://www.wikidata.org/entity/Q{item}>\t<{site}>\t{links}\t\"{code}\"\t\"{name}\"@en\t\"بيت التمويل الكويتي\"@ar\t\"Islamic \\\"bank\\\"\"@en\t")
+        };
         let list = rows(
-            "<http://www.wikidata.org/entity/Q1>\t<https://www.kfh.com>\t12\t\"KW\"\t\"Kuwait Finance House\"@en\t\"بيت التمويل الكويتي\"@ar\t\"Islamic \\\"bank\\\"\"@en\t\n\
-             <http://www.wikidata.org/entity/Q2>\t<https://www.kfh.com/>\t2\t\t\"KFH app\"@en\t\t\t\n\
-             <http://www.wikidata.org/entity/Q3>\t<https://www.facebook.com/x>\t90\t\t\"X\"@en\t\t\t\n\
-             <http://www.wikidata.org/entity/Q4>\t<https://x.example/?a=b>\t90\t\t\"Y\"@en\t\t\t",
+            &[
+                row(1, "https://www.kfh.com/en/home", 12, "KW", "Kuwait Finance House"),
+                row(1, "https://www.kfh.com", 12, "KW", "Kuwait Finance House"),
+                row(2, "https://www.kfh.com/", 2, "KW", "KFH app"),
+                row(3, "https://www.facebook.com/x", 90, "US", "Somebody"),
+                row(4, "https://www.facebook.com/", 200, "US", "Facebook"),
+                row(5, "https://x.example/?a=b", 90, "US", "Something"),
+                row(6, "https://dead.example/", 20, "US", "An old film"),
+                row(7, "https://alive.example/", 20, "US", "A company"),
+                row(8, "https://famous.example/", 90, "US", "A country"),
+                row(9, "http://www.ejemplo.com/", 90, "US", "A tower"),
+                row(10, "https://alive.example/embassies", 20, "US", "List of embassies"),
+            ]
+            .join("\n"),
         );
         let names = rows("<http://www.wikidata.org/entity/Q1>\t\"KFH\"@en\n<http://www.wikidata.org/entity/Q1>\t\"بيتك\"@ar\n<http://www.wikidata.org/entity/Q1>\t\"kuwait finance house\"@en");
-        let found = sites(&recipe, &list, &names, 1.0);
-        assert_eq!(found.len(), 1);
-        assert_eq!((found[0].url.as_str(), found[0].title.as_str(), found[0].text.as_str()), ("https://www.kfh.com/", "Kuwait Finance House", "Islamic \"bank\""));
+        let found = sites(&recipe, &list, &names, &HashMap::from([("alive.example".to_string(), 1000)]), 1.0);
+        assert_eq!(found.iter().map(|d| d.title.as_str()).collect::<Vec<_>>(), ["Kuwait Finance House", "A company", "Facebook", "A country"]);
+        assert_eq!((found[0].url.as_str(), found[0].text.as_str()), ("https://www.kfh.com/", "Islamic \"bank\""));
         assert_eq!((found[0].names.clone(), found[0].region.as_deref()), (vec!["بيت التمويل الكويتي".to_string(), "KFH".into(), "بيتك".into()], Some("KW")));
         assert!(standing("300") > standing("50") && standing("300") <= 0.92);
     }
@@ -212,7 +261,7 @@ mod tests {
     #[test]
     fn a_town_is_where_it_is() {
         let recipe = crate::list::read().unwrap().into_iter().find(|r| r.id == "towns").unwrap();
-        let list = rows("<http://www.wikidata.org/entity/Q35178>\t\"Point(47.978 29.369)\"^^<http://www.opengis.net/ont/geosparql#wktLiteral>\t60064\t\"KW\"\t150\t\"Kuwait City\"@en\t\"مدينة الكويت\"@ar\t\"capital of Kuwait\"@en\t");
+        let list = rows("<http://www.wikidata.org/entity/Q35178>\t\"POINT(47.978 29.369)\"^^<http://www.opengis.net/ont/geosparql#wktLiteral>\t60064\t\"KW\"\t150\t\"Kuwait City\"@en\t\"مدينة الكويت\"@ar\t\"capital of Kuwait\"@en\t");
         let found = towns(&recipe, &list, 1.0);
         let spot = found[0].place.clone().unwrap();
         assert_eq!((spot.latitude, spot.longitude, found[0].names[0].as_str(), found[0].facts[0].1.as_str()), (29.369, 47.978, "مدينة الكويت", "60064"));
