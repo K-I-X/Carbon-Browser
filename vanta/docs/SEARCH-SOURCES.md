@@ -71,15 +71,15 @@ There is no free source of the whole web that a program on many people's compute
 | Source | Price | Arabic, Kuwait | Keep, rerank, mix, credit | Verdict, how sure |
 |---|---|---|---|---|
 | **Brave Search API**, its own index of "40+ billion webpages" | $5 per 1,000, prepaid; $5 a month free, about 1,000 searches; a card is needed, a spending limit can be set. 50 a second. Answers $4 per 1,000 and $5 per million tokens. Suggestions and spelling $5 per 10,000 (summary) | "30 different languages", Arabic among them; **Kuwait (`KW`) was not in its list of countries**, Saudi Arabia was | storing results: only "with a custom plan". Own order: its rule files (Goggles) are part of the plan. Mixing with other results and credit: in its terms, **not read**: [terms](https://api-dashboard.search.brave.com/documentation/resources/terms-of-service) | key, off until read. Prices, limits, format: **read**, [product page](https://brave.com/search/api/), [guide](https://brave.com/learn/google-api-shutdown/) |
-| **Mojeek**, its own index | £2 per 1,000 (10 results each, 100,000 a day); £3 (40 results, 400,000 a day); paid in advance | weak outside a few languages (memory): test first | keep: one hour, or as long as wanted at £3. "Free to combine results, and display them with data from any search engine". No credit asked | key, off until read: [prices](https://www.mojeek.com/services/search/web-search-api/), [terms](https://www.mojeek.com/about/legal/api-terms.html), [blog](https://blog.mojeek.com/2023/03/reasons-to-use-the-mojeek-search-api.html). Summary. **Cleanest conditions of all** |
-| **Kagi** | $12 per 1,000 | good (memory); mixes other engines | not found | off until read: [prices](https://kagi.com/api/pricing), summary |
+| **Mojeek**, its own index | £2 per 1,000 (10 results each, 100,000 a day); £3 (40 results, 400,000 a day); paid in advance | weak outside a few languages (memory): test first | its terms allow merging with other sources, "including other search engines", and changing the data; keeping for one hour, or as long as wanted at £3; no credit asked | key, off until read: [terms](https://www.mojeek.com/about/legal/api-terms.html), [prices](https://www.mojeek.com/services/search/web-search-api/). Summary. **Cleanest conditions of all** |
+| **Kagi** | $12 per 1,000 | good (memory); mixes other engines | may be shown in one's own application; no storing beyond the moment; no "proxy" that hands on raw results: ask whether our key service is one | key, off until read: [terms](https://kagi.com/privacy/api), [prices](https://kagi.com/api/pricing), summary |
 | **Staan** (Qwant and Ecosia) | €2 per 1,000, 1,000 a month free (read in Mwmbl's source) | made for French and German first | not found | off until read: staan.ai |
 | **You.com** | $5 per 1,000 | not found | not found | off until read: summary |
 | **Exa**, search by meaning | $4 light, $7 normal, $12 deep, per 1,000 | not found | third parties say: not to keep, not for a rival engine | off until read; probably no. Summary |
 | **Tavily** | $8 per 1,000, $16 advanced | not found | keeping allowed; but no "competitive product" | off until read; probably no: [terms](https://tavily.com/terms), summary |
-| **Yandex** | about $4 per 1,000 by day | good for Russian | not found | off until read: [terms](https://yandex.com/legal/cloud_terms_search_api/en/), [prices](https://aistudio.yandex.ru/docs/en/search-api/pricing.html), summary |
+| **Yandex** | about $4 per 1,000 by day | good for Russian | its older terms forbid to "reorder, intermix, obscure, filter" and to store | off until read, probably never: [terms](https://yandex.com/legal/cloud_terms_search_api/en/), [older ones](https://yandex.com/legal/xml/index.html), summary |
 | **Google Custom Search** | | | | gone: closed to new customers, switched off on 1 January 2027. What is left searches up to 50 sites one names, or feeds a language model for $14 per 1,000. Brave's guide, **read**; [Google](https://developers.google.com/custom-search/v1/overview), summary |
-| **Bing Search API** | | | | gone since 11 August 2025. "Grounding with Bing", [$14 per 1,000](https://www.microsoft.com/en-us/bing/apis/grounding-pricing), feeds a language model and gives no list. Microsoft's new "Web IQ": [not read](https://www.microsoft.com/en-us/webiq/webiq-legal). Summary |
+| **Microsoft Web IQ**, what follows the Bing Search API (gone since 11 August 2025) | $7 per 1,000 for web, news, pictures, videos or places | its lists of languages and regions were not read | made to feed language models: a page's title, address and text, no snippet. Microsoft approves each user; an Azure account is needed. Whether a list of results may be shown to people, reordered and mixed: in its terms | key, off until read: [terms](https://www.microsoft.com/en-us/webiq/webiq-legal), [prices](https://learn.microsoft.com/en-us/web-iq/resources/pricing), [interface](https://learn.microsoft.com/en-us/web-iq/reference/web-search), summary |
 
 **Brave, exactly** (read). `GET https://api.search.brave.com/res/v1/web/search`, headers `X-Subscription-Token: <key>`, `Accept: application/json`. Also
 `/news/search`, `/videos/search`, `/images/search` under `/res/v1/`.
@@ -127,7 +127,7 @@ application counts for themselves, by address; whoever distributes it is still t
 | **Openverse**, free pictures and sounds | key, free | `GET https://api.openverse.org/v1/images/?q=…&page_size=20&page=1&license_type=commercial&aspect_ratio=wide&size=large&category=photograph&mature=false`, header `Authorization: Bearer …`. See the example below | without a key "a few searches a day to try out the API": **10 a day**, 5 an hour. "If you are building an app, please register". With a free key 100 a minute, 10,000 a day. The secret must stay secret, so: through the service, one key for all. Registering needs a name and an email address | mixing isn't forbidden; no scraping "under all circumstances"; credit per picture, and "prominently indicate that it was made using Openverse but is not endorsed". Arabic is poor: labels are mostly English | [terms](https://github.com/WordPress/openverse/blob/main/documentation/terms_of_service.md), [interface](https://api.openverse.org/v1/), limits in the source: **read** |
 | **Wikimedia Commons** | switch after decision 1 | `GET https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=…&prop=imageinfo&iiprop=url\|size\|mime\|extmetadata&iiurlwidth=320&format=json` (memory). Licence and author are in `extmetadata` | as Wikipedia; pictures two at once, only the standard widths ([summary](https://wikitech.wikimedia.org/wiki/Robot_policy)) | every file has its own licence: author, licence, link. Arabic fair | limits read, rest as marked |
 | **Sepia Search**, videos on PeerTube | off until read: the legal notice and robots.txt of sepiasearch.org | `GET https://sepiasearch.org/api/v1/search/videos?search=…&start=0&count=10&sort=-match&nsfw=false&languageOneOf[]=ar&startDate=…`. `data[]`: `name`, `url`, `duration`, `publishedAt`, `thumbnailUrl`, `channel`, `licence` | nothing published | each video has its licence. Few Arabic videos | [interface](https://github.com/Chocobozzz/PeerTube/blob/develop/support/doc/api/openapi.yaml), **read**; terms not found |
-| **Internet Archive** | off until read: archive.org/about/terms and robots.txt | `GET https://archive.org/advancedsearch.php?q=…+AND+mediatype:movies&fl[]=identifier,title,date&rows=20&output=json` | pause between requests, obey 429, say who you are | each item has its own rights | [for programs](https://archive.org/developers/bots.html), summary |
+| **Internet Archive** | off until read: archive.org/about/terms and robots.txt | `GET https://archive.org/advancedsearch.php?q=…+AND+mediatype:movies&fl[]=identifier,title,date&rows=20&output=json` | pause between requests, obey 429, say who you are | its collections are for non-commercial use (a text of 2014); catalogues that lead there count as such. Each item has its own rights | [for programs](https://archive.org/developers/bots.html), summary |
 | **Dailymotion** | off until read: the terms for its API | `GET https://api.dailymotion.com/videos?search=…&fields=id,title,url,duration,created_time,thumbnail_240_url&limit=20` | public data needs no sign-in; no limit published | not found | [documentation](https://developers.dailymotion.com), summary |
 | **YouTube Data API** | key, off until read | `GET https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&q=…&relevanceLanguage=ar&regionCode=KW&key=…` | **100 searches a day** per project: too few to share | not longer than 30 days; conditions for mixing: [policies](https://developers.google.com/youtube/terms/developer-policies), III.E | summary |
 
@@ -141,16 +141,18 @@ Openverse's own example, shortened (read):
 
 | Source | Verdict | Ask, and what comes back | Limits | Keep, rerank, credit | How sure |
 |---|---|---|---|---|---|
-| **GDELT**, the world's news in 65 languages, Arabic too | off until read: gdeltproject.org/about.html. **Best candidate** | `GET https://api.gdeltproject.org/api/v2/doc/doc?query=…%20sourcelang:arabic&mode=artlist&format=json&maxrecords=50&timespan=3d`; Kuwait's papers: `sourcecountry:kuwait` (memory). `articles[]`: `url`, `title`, `seendate`, `socialimage`, `domain`, `language`, `sourcecountry` | "one every 5 seconds"; else 429 | "unlimited and unrestricted use"; "must include a citation to the GDELT Project and a link" | summary |
+| **GDELT**, the world's news in 65 languages, Arabic too | off until read: gdeltproject.org/about.html. **Best candidate** | `GET https://api.gdeltproject.org/api/v2/doc/doc?query=…%20sourcelang:arabic&mode=artlist&format=json&maxrecords=50&timespan=3d`; Kuwait's papers: `sourcecountry:kuwait` (memory). **It finds English words only**, in English translations of every article; Arabic words no longer work. `articles[]`: `url`, `title`, `seendate`, `socialimage`, `domain`, `language`, `sourcecountry` | "one every 5 seconds"; else 429 | "unlimited and unrestricted use"; "must include a citation to the GDELT Project and a link" | summary |
 | **Global Voices** | off until read: [guidelines](https://globalvoices.org/about/global-voices-attribution-policy/) | feeds `https://globalvoices.org/feed/`, `https://ar.globalvoices.org/feed/` | once an hour is plenty | CC BY 3.0: author, link, licence. Single stories carry another licence | summary |
 | **UN News**, Arabic | off until read: [terms](https://www.un.org/en/about-us/terms-of-use) | `https://news.un.org/feed/subscribe/ar/news/all/rss.xml` (memory) | | general terms: "personal, non-commercial use", no passing on | summary |
+| **Alhurra**, Arabic | off until read: [terms](https://alhurra.com/en/terms-of-use) | not found | | welcomes republishing its texts, not commercially, may be taken back. Its broadcasts ended; whether new texts still come is unknown | summary |
 | **Al Jazeera** | off until read: its feeds' own terms | `https://www.aljazeera.net/rss`, `https://www.aljazeera.com/xml/rss/all.xml` | | "only for your own personal, non-commercial use" | [terms](https://www.aljazeera.com/terms-and-conditions/), summary |
 | **BBC** | off until read | | | its site refuses the tool we read with, so nothing is known | not read |
 | **KUNA** | never | no feed found | | "solely for your own non-commercial use" | [terms](https://www.kuna.net.kw/CMSPage.aspx?CategoryID=83&Language=en), summary |
 | **Kuwait Times** | never without permission | | | asks for permission | [copyright](https://kuwaittimes.com/copyright/), summary |
 | **Wikinews** | never | | | closed, read-only since 4 May 2026 | summary |
 
-So **there is no news source that may be switched on today**. A person who adds a feed themselves reads it, and isn't served it by us; that is allowed and stays.
+So **there is no news source that may be switched on today**, and none was found that answers Arabic words. GDELT with Arabic needs the question translated first
+(on this computer, see Translation) and `sourcelang:arabic`. A person who adds a feed themselves reads it, and isn't served it by us; that is allowed and stays.
 
 ### Discussions and code
 
@@ -192,10 +194,10 @@ area, which the index keeps. Hours, phone and website come from OpenStreetMap, w
 
 | Card | From | Verdict | Ask, and what comes back | What to know |
 |---|---|---|---|---|
-| **Weather** | Open-Meteo | switch | `GET https://api.open-meteo.com/v1/forecast?latitude=29.38&longitude=47.99&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto`. `weather_code` is WMO's | fewer than 10,000 a day, 5,000 an hour, 600 a minute, counted "by IP addresses and application". "Only for non-commercial purposes": apps without subscriptions or advertising. VANTA has neither; the day it does, this needs a paid plan. CC BY 4.0: a link beside the card. [Terms](https://open-meteo.com/en/terms), **read** |
+| **Weather** | Open-Meteo | switch | `GET https://api.open-meteo.com/v1/forecast?latitude=29.38&longitude=47.99&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto`. `weather_code` is WMO's | fewer than 10,000 a day, 5,000 an hour, 600 a minute, counted "by IP addresses and application". "Only for non-commercial purposes": apps without subscriptions or advertising. VANTA has neither; the day it does, this needs a paid plan ($29 a month for a million, $99 for five; an older page, summary). CC BY 4.0: a link beside the card. [Terms](https://open-meteo.com/en/terms), **read** |
 | **Sunrise, sunset** | worked out here | use | the usual formula from date and place | no source needed; say "worked out on this computer" |
 | **Definitions** | Wiktionary, in the index | use | part 2 | English good, Arabic fair; credit and link |
-| **Translation** | Firefox's small models, on this computer | off until read and measured: licence and size in [the models' repository](https://github.com/mozilla/firefox-translations-models) | Arabic to English is in its tests (read) | nothing leaves the computer. Needs its engine, and a download of some tens of MB for each direction (memory) |
+| **Translation** | Firefox's small models, on this computer | use, as a download the person asks for | files `model.aren…`, `lex.50.50.aren…`, `vocab.aren.spm` and the same with `enar`, in `models/base-memory/` of [the repository](https://github.com/mozilla/firefox-translations-models), which is no longer looked after; newer ones in [Mozilla's list](https://mozilla.github.io/translations/model-registry/) | nothing leaves the computer. MPL 2.0, **read**. 26 MB from Arabic, 25 MB to Arabic, packed (read from the files). Mozilla's own measure (COMET, higher is better): 0.859 from Arabic, Google 0.885; 0.858 to Arabic, Google 0.885. Needs its engine, Bergamot (memory: MPL 2.0) |
 | | LibreTranslate | key, on one's own server | `POST /translate` with `q`, `source`, `target` | its public server needs a paid key; the program is free to run oneself |
 | | MyMemory | off until read: mymemory.translated.net/terms-and-conditions | `GET https://api.mymemory.translated.net/get?q=…&langpair=en\|ar` | 5,000 letters a day per address; it keeps what it is sent |
 | **Exchange rates** | Frankfurter | off until read: the questions on [frankfurter.dev](https://frankfurter.dev). Its program is read, its conditions only in summary | `GET https://api.frankfurter.dev/v2/rates?base=KWD&quotes=USD,EUR`: `[{"date":"2024-01-15","base":"EUR","quote":"USD","rate":1.089}]` (its own example) | once a day, over 200 currencies, **the dinar too: the Central Bank of Kuwait is one of its sources**. Show the date, never "live". Ask for the mixed rates, not for one bank's. Commercial use and keeping: allowed (summary) |
@@ -205,7 +207,7 @@ area, which the index keeps. Hours, phone and website come from OpenStreetMap, w
 | | Kraken, Coinbase | never | | no applications of third parties "without prior written consent"; not to be shown to others. Summary |
 | **Stocks** | nobody | gap | | nobody was found who lets a free user show prices to others: Twelve Data wants a business plan, Alpha Vantage allows personal use, Finnhub an enterprise plan (all summary). **Boursa Kuwait** sells even delayed prices by contract. Show the company's and the exchange's page as results |
 | **Sports** | openfootball | use, from the index | `worldcup.json`: `name`, `matches[]` with `round`, `date`, `time`, `team1`, `team2`, `score.ft`, `goals1`, `group`, `ground` | public domain, kept by hand: results, not live. [Licence](https://github.com/openfootball/worldcup.json), **read** |
-| | OpenLigaDB, German football | off until read: openligadb.de/lizenz | `GET https://api.openligadb.de/getmatchdata/bl1` | no key; ODbL (summary) |
+| | OpenLigaDB, German football | off until read: openligadb.de/lizenz. Third parties contradict each other on commercial use | `GET https://api.openligadb.de/getmatchdata/bl1` | no key; ODbL (summary); everybody signed in may edit results |
 | | API-Football, football-data.org, TheSportsDB | key, off until read | | 100 a day, 10 a minute, and not for an app in a store. Live needs money. Whether the Kuwaiti league is in them: unknown |
 | **Elections** | Wikidata, in the index | use | date, office, candidates, winner | for what is settled. Counting live: no free source found; say so and link the official page |
 | **Events, holidays** | our own small table, Wikidata | use | | the best free holiday data ([Nager.Date](https://github.com/nager/Nager.Date), looked through) **lacks Kuwait**. Fixed: 1 January, 25 and 26 February. The Islamic ones are set by decision each year: write "expected" |
@@ -226,7 +228,7 @@ own licence, author line and link in the file, and OpenStreetMap's places are th
 | Collection | Licence, what it asks | Where, size, format | Renewed | Take |
 |---|---|---|---|---|
 | **Wikidata's official websites** | CC0, nothing | the query below; the full dump is over 100 GB (memory) and needless | live | the navigational index: name, other names, description in English and Arabic, address |
-| **Most visited sites in Kuwait and the world** | the Chrome UX Report is CC BY 4.0 ([method page](https://developer.chrome.com/docs/crux/methodology), summary: read it before the first release). The copy we take has no licence file of its own | `https://raw.githubusercontent.com/zakird/crux-top-lists/main/data/country/kw/202611.csv.gz`, 271 KB: **34,833 addresses, 973 end in `.kw`** (counted); the world: `data/global/current.csv.gz`, 8.8 MB, a million. CSV `origin,rank`; rank only says 1,000, 5,000, 10,000 … | monthly | which sites count, and for whom; then title and description of each front page, if its robots.txt allows |
+| **Most visited sites in Kuwait and the world** | the Chrome UX Report is CC BY 4.0: name it and Google, **read** in the [source of its page](https://github.com/GoogleChrome/developer.chrome.com/blob/main/site/en/docs/crux/methodology/index.md). The copy we take has no licence file of its own | `https://raw.githubusercontent.com/zakird/crux-top-lists/main/data/country/kw/202611.csv.gz`, 271 KB: **34,833 addresses, 973 end in `.kw`** (counted); the world: `data/global/current.csv.gz`, 8.8 MB, a million. CSV `origin,rank`; rank only says 1,000, 5,000, 10,000 … | monthly | which sites count, and for whom; then title and description of each front page, if its robots.txt allows |
 | **English Wikipedia** | CC BY-SA 4.0: credit, link, same licence (read) | `enwiki-latest-pages-articles.xml.bz2`, about 24 GB (memory), from a mirror | monthly | the first paragraphs of the 50,000 "vital articles" and the most linked |
 | **Arabic Wikipedia** | the same | `arwiki-…-pages-articles.xml.bz2`, **1.9 GB** ([listing](https://dumps.wikimedia.org/arwiki/20261101/), summary) | monthly | the first paragraphs of the 35,000 most linked, and all about Kuwait and the Gulf |
 | **Wikivoyage** | the same | English, 126 MB (summary). There is no Arabic one | monthly | countries, cities, districts |
@@ -311,7 +313,9 @@ A job there may run six hours (memory). From cheap to dear; each step writes its
    article's first paragraph rarely changes.
 
 `dumps.wikimedia.org` allows three connections and blocks nameless programs; its mirrors, such as `dumps.wikimedia.your.org` and `mirror.accum.se`, aren't under that
-rule ([list](https://meta.wikimedia.org/wiki/Mirroring_Wikimedia_project_XML_dumps), summary). That isn't a way around it: mirrors are what Wikimedia asks for.
+rule ([list](https://meta.wikimedia.org/wiki/Mirroring_Wikimedia_project_XML_dumps), summary). That isn't a way around it: Wikimedia itself lists them.
+Another way, with an account that costs nothing: [Wikimedia Enterprise](https://enterprise.wikimedia.com/docs/snapshot/) gives 30 whole projects a month, new on the 1st, already taken
+apart into fields, and 50,000 single articles (summary; whether Arabic is among the prepared ones wasn't found).
 
 What its source removed is gone after the next run. Addresses whose owner asked to be left out stand in a list that every run applies.
 
@@ -325,9 +329,10 @@ Nothing has been bought, no account was made. Example: 30 searches a day by each
 | Brave, $5, first $5 free | $0 | $445 | $44,995 |
 | Mwmbl, $5, 2,000 free | $0 | $440 | $44,990 |
 | You.com, $5 | $4.50 | $450 | $45,000 |
+| Microsoft Web IQ, $7 | $6.30 | $630 | $63,000 |
 | Kagi, $12 | $10.80 | $1,080 | $108,000 |
 | Openverse, free key | $0 | $0 up to 10,000 a day | needs their approval |
-| Everything under "switch" | $0 | $0 | $0; the weather's limit also counts per application: then a paid plan (price not found) |
+| Everything under "switch" | $0 | $0 | $0; the weather's limit also counts per application: then a paid plan, $29 to $99 a month and more |
 
 Pictures, news and videos from the same provider are further requests: a person who opens all tabs costs three to four times as much. Suggestions while typing would
 multiply it again, so they come from the index. A server for the keys costs extra; its price was not looked up. With the **person's own key** the person pays the first
@@ -339,7 +344,7 @@ VANTA's index can answer common, navigational and technical questions and knows 
 gives for its own index. For everything else one provider has to be asked for every search:
 
 1. **Which one.** Brave has the widest index of its own among those found, with Arabic. Mojeek has the cleanest conditions: results may be kept (at £3), reordered and mixed.
-   Neither Google nor Microsoft sells its list of results any more.
+   Google sells no list of results any more; Microsoft's Web IQ may be one, its terms decide.
 2. **What to clear first**, in writing, with Brave: may VANTA order its results anew and mix them with its own? May a browser with a search page of its own use it at
    all? Does it know Kuwait? And with both: how good is Arabic? Ask the fixed questions in `search-tests/` with the free credit.
 3. **What the owner would do**: open the account, agree to the terms, put a payment card there, set a limit on spending, and make a key.
@@ -377,9 +382,9 @@ By how much depends on it:
 | api-dashboard.search.brave.com | `/documentation/resources/terms-of-service`, and the list of countries | whether VANTA may use Brave at all, mix and reorder; Kuwait |
 | www.gdeltproject.org | `/about.html` | news, English and Arabic: nothing else is ready |
 | www.mojeek.com | `/about/legal/api-terms.html`, `/services/search/web-search-api/` | the cleaner second provider |
+| www.microsoft.com, learn.microsoft.com | `/en-us/webiq/webiq-legal`; `/en-us/web-iq/` | whether Bing's index can be had after all |
 | frankfurter.dev | front page, questions | rates of the dinar from central banks |
 | stackoverflow.com, api.stackexchange.com | `/legal/api-terms-of-use`; `/docs` | answers to error messages. Their sites refuse programs: a person |
-| developer.chrome.com | `/docs/crux/methodology` | the list of visited sites |
 | download.geofabrik.de, qlever.cs.uni-freiburg.de, medlineplus.gov | the files themselves | only if the index is to be built here instead of in GitHub Actions |
 | globalvoices.org | the republishing guidelines | a free news source with Arabic |
 | sepiasearch.org, archive.org | legal notice; `/about/terms` | videos |
