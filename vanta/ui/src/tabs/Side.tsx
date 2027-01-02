@@ -10,7 +10,7 @@ import { PANEL, Spring, usePlate, useSort } from "../motion";
 import { row as height } from "../look/look";
 import { tabs } from "../state/store";
 import { filtering } from "../window/commands";
-import { bare, barPeek, OPEN, pulling, RAIL, side, sidePeek, sideWidth, wideness, width, WIDTH } from "../window/frame";
+import { bare, barPeek, OPEN, pulling, RAIL, side, sideNow, sidePeek, sideWidth, wideness, width, WIDTH } from "../window/frame";
 import { useRefs } from "../window/refs";
 import { SpaceRow } from "../window/Spaces";
 import { Toolbar } from "../window/Toolbar";
@@ -35,7 +35,7 @@ const shape: Spring = new Spring([WIDTH.usual, 1, 0], CALM, ([w, p, h]) => {
   follow(sliding);
 }, [0.03, 0.0005, 0.0005]);
 /** With the bars away the sidebar is as well, however it is otherwise. */
-const state = computed(() => (bare.value ? "hidden" : side.value));
+const state = computed(() => (bare.value ? "hidden" : sideNow.value));
 const goal = computed(() => {
   const open = sidePeek.open.value, now = state.value, wide = sideWidth.value;
   if (now === "wide") return [wide, 1, 0];

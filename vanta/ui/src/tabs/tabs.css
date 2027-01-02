@@ -8,6 +8,8 @@
 .t-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; mask: linear-gradient(90deg, #000 calc(100% - 16px), #0000); }
 .t-name:dir(rtl) { mask: linear-gradient(270deg, #000 calc(100% - 16px), #0000); }
 .t-name > span { display: block; width: max-content; min-width: 100%; }
+/* Arabic or Hebrew: cut at its end, which is on the left, and when it is short still beside its icon. */
+.t-name:dir(rtl) > span { text-align: left; }
 .t-read { flex: none; display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 20px; height: 20px; font: var(--fine); color: var(--ink2); }
 .t-read[data-bad] { color: var(--warn); }
 .t-read[data-live] { color: var(--bad); }

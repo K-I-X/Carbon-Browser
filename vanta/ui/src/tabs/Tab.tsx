@@ -112,7 +112,7 @@ export function clicks(tab: Tab, go: () => void) {
 }
 
 export const Name = ({ id, name, rename, save }: { id: string; name: string; rename: boolean; save: (name: string | null) => void }) =>
-  rename ? <Rename value={name} label={`Name for ${name}`} done={(to) => to !== null && to.trim() !== name && save(to.trim() || null)} /> : <span class="t-name"><span dir="auto" id={`n-${id}`}>{name}</span></span>;
+  rename ? <Rename value={name} label={`Name for ${name}`} done={(to) => to !== null && to.trim() !== name && save(to.trim() || null)} /> : <span class="t-name" dir="auto"><span id={`n-${id}`}>{name}</span></span>;
 /** The lines that show which folders a row is in. `lines` is their colours, outermost first. */
 const Lines = ({ lines }: { lines: string }) => <>{lines && lines.split("|").map((c, i) => <i key={i} class="t-line" style={{ "--c": c, "--i": `${i}` }} />)}</>;
 export const Close = ({ tab }: { tab: Tab }) => (
