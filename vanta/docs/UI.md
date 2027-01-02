@@ -112,3 +112,31 @@ the film there, `?starting` is the starting mark).
   metal, which comes after the first frame. Read colours with `token("--mark")`.
 - Load the film only on a first start (`await import("./intro/Intro")`). `<Intro onDone><Welcome /></Intro>`: what is inside is drawn under the end of the film. Mark an element there with `data-intro-mark` and put
   a `<Mark>` in it: the logo travels to it. `autofocus` gets the keyboard. Times for the picture, the lettering and the sound are all in `CUE` (`film.ts`).
+
+## The window and its tabs: `ui/src/window/`, `ui/src/tabs/`
+
+Everything a feature can add, and where. Nothing of it needs a change in the window's own files.
+
+| | |
+|---|---|
+| A command | `addCommands([{ id, title, group, icon, words, run }])` from `command`. Shortcuts, menus, Ctrl+K and the toolbar all find it there. `on` makes it a switch, `off` says it can't be done now |
+| A toolbar button | any command with an `icon`: people find it under "Buttons" when they right-click the bar or the foot of the sidebar. `pinTo("bar" \| "side", id, true)` puts it there; `button: Component` draws it when an icon isn't enough |
+| A line in the V's menu | `addToMenu("new" \| "library" \| "page" \| "vanta", id)` from `window/commands` |
+| A panel beside the page | `addPanel({ id, title, icon, body, width })`, then `showPanel(id)`; the same call again closes it. In a small window it lies over the page |
+| A page of VANTA's own | `addPage({ name, title, body })` from `pages`: `vanta://name` opens in a tab |
+| A page of settings | `addSection({ id, title, icon, body })` from `settings` |
+| Something that is remembered | `keep("area.name", otherwise, fits)` from `state/keep`: the program's setting when it has one by that name, else beside the interface |
+
+- **What lies over a page has to say so**, or the mouse goes to the page: `ref={over}` on the element, `const release = modal()` while the whole window is
+  yours. Layers, menus, dialogs and toasts do it already. One element has one role: `over`, `drag` and `noDrag` can't be on the same one. After moving something
+  without a spring, call `remeasure()`; while it moves, `follow(stillMoving)` with the same function each time.
+- **A small live picture of a page** is an element with `ref={preview(tab.id)}` and nothing painted behind it. The program shows the page there. `<Picture tab live />`
+  does it, and shows the last picture or the icon for a page that sleeps.
+- A tab is acted on through `tabs/act.ts`, never by changing the state: the program answers with the new state and that is drawn. `act.meant(id)` is the tab, or all
+  the picked ones when it is one of them. The order in the list and in the keyboard comes from `tabs/rows.ts`.
+- Where the page area is comes from `insets` in `window/frame.ts`. Below 700 pixels the wide sidebar is the narrow one (`sideNow`), whatever was chosen (`side`).
+- After a click with the mouse the keyboard goes back to the page (`window/keyboard.ts`), unless a field, a menu or picked tabs have it.
+- **Try it** with the stand-in at http://localhost:5300: `?crowd=200`, `?few`, `?ghost`, `?first`, `?set=tabs.layout:vertical,appearance.theme:glacier`, `?keep={"tabs.side":"narrow"}`.
+  In the console `stand.window({ maximized: true })` and `stand.tell("tabs.tab", tab)` say what only Windows or a page would.
+- **Test it**: `node tests/e2e/window.mjs`, and `tabs`, `menus`, `keys`, `looks`, `layout`. `tests/e2e/kit.mjs` has what they share. `SHOTS=<folder>` keeps pictures,
+  `URL_UI=` another server. `crowd.mjs` measures 200 tabs; run it alone.
