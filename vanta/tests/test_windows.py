@@ -74,7 +74,8 @@ def test_the_title_bar_is_windows_own(v):
     # The list of addresses may still be on its way out, and while it is there the whole window is the interface's.
     until("the maximize button is Windows' own", lambda: part(*v.box('[aria-label="Maximize"]')) == "maximize")
     check(part(*v.box('[aria-label="New tab"]')), "inside")
-    free = next((x for x in range(200, int(width) - 150, 10) if part(x, 14) == "title"), None)
+    # Well inside: the tabs grow and shrink with their names.
+    free = next((x for x in range(200, int(width) - 150, 10) if all(part(x + away, 14) == "title" for away in (-40, 0, 40))), None)
     if not free:
         raise Failed("there is no place to take the window by")
     left, top, *_ = v.outside()
