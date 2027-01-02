@@ -1,5 +1,5 @@
 """What the Browser Tools ask of the program: pictures, PDF, permissions, clearing, the article, media, processes, extensions."""
-import json, pathlib, tempfile, time
+import json, pathlib, socket, tempfile, time
 
 from PIL import Image, ImageGrab
 
@@ -7,7 +7,7 @@ from site_pages import STYLE, site
 from test_files import answer, begin, listed
 from test_library import refused
 from test_pages import go
-from vanta import check, press, until
+from vanta import Vanta, check, press, until, write
 
 TEXT = "The heron stood at the edge of the canal for a whole morning, without moving, and nobody passing by took any notice of it. "
 site.pages.update({
@@ -72,7 +72,12 @@ def test_pictures_of_a_page(v):
     check([len(listed(v, 1)), len(listed(v))], [1, 4])
 
 
-def test_what_a_site_may_do(v):
+def test_what_a_site_may_do(exe):
+    with Vanta(exe, name="test_what_a_site_may_do", engine="--use-fake-device-for-media-stream") as v:
+        what_a_site_may_do(v)
+
+
+def what_a_site_may_do(v):
     tab = go(v, "/camera")
     about = {p["kind"]: p["state"] for p in tools(v, "permissions", tab=tab)}
     check([about["camera"], about["microphone"], about["location"]], ["usual"] * 3)
@@ -88,6 +93,28 @@ def test_what_a_site_may_do(v):
     v.call("tabs", cmd="navigate", tab=tab, url="vanta://settings/")
     until("no website", lambda: v.pane() is None)
     refused(v, "tools", cmd="permissions", tab=tab)
+
+
+def test_what_is_typed_into_forms(v):
+    site.pages["/form"] = f"<title>Form</title>{STYLE}<form action=/two><p><input id=field name=email autocomplete=email></p></form>"
+
+    def offered():
+        go(v, "/form")
+        v.click_page("#field")
+        for key in ("down", "down", "enter"):
+            time.sleep(0.5)
+            press(key)
+        time.sleep(0.5)
+        return v.page("document.querySelector('#field')?.value ?? ''")
+
+    go(v, "/form")
+    v.click_page("#field")
+    write("heron@a.example")
+    press("enter")
+    until("it is sent", lambda: v.tab()["title"] == "Second page")
+    until("it is offered again", lambda: offered() == "heron@a.example", 60)
+    v.call("settings", cmd="set", key="privacy.forms", value=False)
+    check(offered(), "")
 
 
 def test_clearing(v):
@@ -230,8 +257,11 @@ def test_what_the_engine_offers_in_a_menu(v):
 
 
 def test_pages_that_cannot_load(v):
+    # A port where nobody answers any more.
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        closed = server.getsockname()[1]
     until("it is ready", lambda: v.window()["ready"])
-    for address, trouble, words in [("http://nothing-here.invalid/", "noSuchSite", "There is no such website"), ("http://127.0.0.1:9/", "refused", "This website doesn’t answer")]:
+    for address, trouble, words in [("http://nothing-here.invalid/", "noSuchSite", "There is no such website"), (f"http://127.0.0.1:{closed}/", "refused", "This website doesn’t answer")]:
         v.call("tabs", cmd="navigate", tab=v.active(), url=address)
         until(f"{address} is {trouble}", lambda: v.tab().get("trouble") == trouble, 40)
         until("VANTA says so itself", lambda: words in v.ui("document.body.innerText") and v.pane() is None)

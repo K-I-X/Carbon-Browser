@@ -10,6 +10,8 @@ def go(v, path, at=0):
     v.click_ui('[aria-label="Address"]', at)
     press("ctrl+a")
     write(url)
+    # Without what the address bar adds from the history.
+    press("delete")
     press("enter")
     until(f"{path} loads", lambda: v.tab(at=at)["url"].startswith(url) and not v.tab(at=at)["loading"] and v.pane(at=at))
     return v.active(at)
@@ -290,7 +292,10 @@ def test_sleep_and_unload(v):
     write("kept")
     time.sleep(0.3)
     press("ctrl+t")
-    second = go(v, "/two")
+    # It gets most of its height only when everything has loaded, as pages with pictures do.
+    site.pages["/tall"] = f"<title>Tall</title>{STYLE}<div style='height:1500px'>Top</div><div id=late></div><script>onload = () => late.style.height = '3000px'</script>"
+    second = go(v, "/tall")
+    v.page("scrollTo(0, 2400)")
     press("ctrl+t")
     until("a third tab", lambda: v.tab()["url"] == "vanta://newtab")
     # The page one just left is still on for a moment, for its last picture, and then it can't sleep.
@@ -303,7 +308,8 @@ def test_sleep_and_unload(v):
     v.call("tabs", cmd="activate", tab=first)
     until("it goes on where it was", lambda: v.page("field.value", first) == "kept")
     v.call("tabs", cmd="activate", tab=second)
-    until("the other loads again", lambda: v.page("document.title", second) == "Second page")
+    until("the other loads again", lambda: v.page("document.title", second) == "Tall")
+    until("it is as far down as before", lambda: v.page("scrollY", second) == 2400)
 
 
 def test_finding_words(v):

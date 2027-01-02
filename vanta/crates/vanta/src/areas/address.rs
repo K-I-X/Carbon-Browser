@@ -30,9 +30,11 @@ pub async fn run(window: &Rc<Window>, cmd: AddressCmd) -> Result<Value> {
 
 /// From this computer at once. What a search engine adds comes through `tell` a little later, if the person allowed that.
 pub async fn suggest(window: &Rc<Window>, text: String, complete: bool, settings: Settings, tell: impl Fn(&Suggestions) + 'static) -> Result<Value> {
-    let own = search::offers(window, &text, &settings).await;
+    // A sum is worked out here and is nobody else's business.
+    let sum = text.trim_start().starts_with('=');
+    let own = if sum { vec![] } else { search::offers(window, &text, &settings).await };
     let now = from_here(window, text.clone(), complete, &own, &settings).await?;
-    if let Some(outside) = search::offers_outside(window, &text, &settings) {
+    if let Some(outside) = (!sum).then(|| search::offers_outside(window, &text, &settings)).flatten() {
         let window = window.clone();
         exec::spawn(PROGRAM, async move {
             let Ok(Some(found)) = outside.await else { return };

@@ -8,8 +8,6 @@ pub const SETTINGS: &[&str] = &[
     "startup.checkDefault",
     "tabs.duplicates",
     "accessibility.zoom",
-    "privacy.passwords",
-    "privacy.forms",
 ];
 
 /// The same for commands: `keys::COMMANDS` holds them all, with their shortcuts.

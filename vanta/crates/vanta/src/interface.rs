@@ -1,11 +1,11 @@
 //! The interface's own web view: its files, its address and its link to the program.
-use crate::{app::app, areas, com::*, exec, input, log, on, view::*, wallpaper, window::{self, Window}};
+use crate::{app::app, areas, com::*, downloads, exec, input, log, on, view::*, wallpaper, window::{self, Window}};
 use anyhow::{Context, Result};
 use std::rc::Rc;
 use vanta_core::api::{Outgoing, Request};
 use vanta_core::route::Target;
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
-use windows::Win32::UI::Shell::SHCreateMemStream;
+use windows::Win32::UI::{Input::KeyboardAndMouse::GetFocus, Shell::SHCreateMemStream};
 use windows::core::{Interface, w};
 
 include!(concat!(env!("OUT_DIR"), "/files.rs"));
@@ -174,6 +174,16 @@ pub async fn open(window: &Rc<Window>) -> Result<()> {
         // The engine is in the middle of its own work here, so the answer starts from the loop.
         exec::spawn(window.scope, answer(window.clone(), request));
     });
+    // A file the person makes of their own things, such as all bookmarks. Nothing else is fetched from here.
+    downloads::follow_folder(&view)?;
+    on!(events, core, add_DownloadStarting, remove_DownloadStarting, DownloadStartingEventHandler, |args| {
+        let (Some(args), Some(window)) = (args, window::find(handle)) else { return Ok(()) };
+        if text(|t| unsafe { args.DownloadOperation()?.Uri(t) }).starts_with(&format!("blob:{ORIGIN}")) {
+            downloads::starting(None, window.ghost, args)?;
+        } else {
+            unsafe { args.SetCancel(true)? };
+        }
+    });
     on!(events, core, add_ProcessFailed, remove_ProcessFailed, ProcessFailedEventHandler, |args| {
         let Some(args) = args else { return Ok(()) };
         let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
@@ -190,6 +200,10 @@ pub async fn open(window: &Rc<Window>) -> Result<()> {
     window.scene.show_interface(&view.layer)?;
     *window.interface.borrow_mut() = Some(view.clone());
     window.arrange()?;
+    // The window had the keyboard before there was anything to give it to.
+    if unsafe { GetFocus() } == window.handle {
+        view.focus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC)?;
+    }
     view.navigate(ORIGIN)
 }
 

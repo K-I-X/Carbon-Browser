@@ -38,21 +38,22 @@ pub fn opening(page: &Rc<Page>, args: &ICoreWebView2ContextMenuRequestedEventArg
     let (sender, picked) = exec::answer();
     OPEN.set(Some((menu.id.clone(), sender)));
     window.send("tools.menu", &menu);
+    window.focus_interface()?;
     let (page, args) = (page.clone(), args.clone());
     exec::spawn(PROGRAM, async move {
         // No answer at all means that another menu is open now.
         if let Ok(pick) = picked.await {
             let done = match pick {
-                Some(pick) => unsafe { args.SetSelectedCommandId(pick) }.map_err(Into::into),
+                // Cut and paste are for where the keyboard is.
+                Some(pick) => window.focus_page().and_then(|()| Ok(unsafe { args.SetSelectedCommandId(pick) }?)),
                 None => {
                     // An entry of VANTA's own may be opening a tab or a dialog now, and that has the keyboard then.
                     exec::sleep(Duration::from_millis(150)).await;
-                    Ok(())
+                    let still = app().active_page(&window).is_some_and(|now| Rc::ptr_eq(&now, &page)) && !window.layout.borrow().modal;
+                    if still { window.focus_page() } else { Ok(()) }
                 }
             };
-            let still = app().active_page(&window).is_some_and(|now| Rc::ptr_eq(&now, &page)) && !window.layout.borrow().modal;
-            let back = if still { window.focus_page() } else { Ok(()) };
-            if let Err(error) = done.and(back) {
+            if let Err(error) = done {
                 log::error("doing what was picked in a page's menu", &error);
             }
         }

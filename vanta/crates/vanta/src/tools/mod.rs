@@ -8,7 +8,7 @@ use crate::{
     com::{text, wide},
     exec,
     pages::Page,
-    view::View,
+    view::{Profile, View},
     wait,
     window::Window,
 };
@@ -50,12 +50,15 @@ pub fn page(tab: &str) -> Result<Rc<Page>> {
 /// A view with the cookies and settings of this window's pages: one that is open, or a new one that ends with this.
 pub async fn view_of(window: &Window) -> Result<Rc<View>> {
     let tab = app().active_tab(&window.id).context("This window has no tab.")?;
-    let profile = app().profile_of(&tab).context("This window has no tab.")?;
-    if let Some(view) = app().view_with(&profile) {
+    view_with(window, &app().profile_of(&tab).context("This window has no tab.")?).await
+}
+
+async fn view_with(window: &Window, profile: &Profile) -> Result<Rc<View>> {
+    if let Some(view) = app().view_with(profile) {
         return Ok(view);
     }
     let engine = app().engine().context("The browser engine isn't running")?;
-    let view = View::new(&engine, window.handle, &profile, false).await?;
+    let view = View::new(&engine, window.handle, profile, false).await?;
     view.show(false)?;
     Ok(Rc::new(view))
 }
@@ -125,10 +128,16 @@ pub async fn set_permission(tab: &str, kind: PermissionKind, state: PermissionSt
     allow(&unsafe { page.view.core.Profile()?.cast()? }, engine, &url, state).await
 }
 
-/// Forgets what the engine kept since `from`. Permissions have no dates, so all of them go.
+/// Forgets what the engine kept since `from`, in every Space. Permissions have no dates, so all of them go.
 pub async fn clear(window: &Window, what: &[Kept], from: Millis) -> Result<()> {
-    let view = view_of(window).await?;
-    let profile: ICoreWebView2Profile4 = unsafe { view.core.Profile()?.cast()? };
+    for profile in app().profiles(window) {
+        let view = view_with(window, &profile).await?;
+        clear_one(&unsafe { view.core.Profile()?.cast()? }, what, from).await?;
+    }
+    Ok(())
+}
+
+async fn clear_one(profile: &ICoreWebView2Profile4, what: &[Kept], from: Millis) -> Result<()> {
     let kinds = what.iter().fold(0, |all, one| {
         all | match one {
             Kept::Cookies => COREWEBVIEW2_BROWSING_DATA_KINDS_ALL_SITE.0 | COREWEBVIEW2_BROWSING_DATA_KINDS_SERVICE_WORKERS.0,
@@ -147,8 +156,8 @@ pub async fn clear(window: &Window, what: &[Kept], from: Millis) -> Result<()> {
         })?;
     }
     if what.contains(&Kept::Permissions) {
-        for setting in settings(&profile).await? {
-            allow(&profile, setting.kind, &setting.origin, COREWEBVIEW2_PERMISSION_STATE_DEFAULT).await?;
+        for setting in settings(profile).await? {
+            allow(profile, setting.kind, &setting.origin, COREWEBVIEW2_PERMISSION_STATE_DEFAULT).await?;
         }
     }
     Ok(())

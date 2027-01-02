@@ -1,5 +1,5 @@
 """measure.py <VANTA.exe with qa> <the released VANTA.exe>: size, start and memory, measured on this computer, not promised."""
-import ctypes, pathlib, statistics, sys, tempfile, time
+import ctypes, os, pathlib, statistics, sys, tempfile, time
 from ctypes import wintypes as w
 
 from site_pages import site
@@ -13,20 +13,22 @@ psapi = ctypes.WinDLL("psapi")
 
 class Counters(ctypes.Structure):
     _fields_ = [("cb", w.DWORD), ("faults", w.DWORD)] + [(n, ctypes.c_size_t) for n in (
-        "peak", "working", "qpp", "qp", "qpnp", "qnp", "pagefile", "peakpage", "private")]
+        "peak", "working", "qpp", "qp", "qpnp", "qnp", "pagefile", "peakpage", "private", "here")] + [("shared", ctypes.c_uint64)]
 
 
 def memory(v):
-    """Private bytes of the program and of every engine process, in MB, and how many processes that is."""
+    """Of the program and every engine process: what they hold in the computer's memory for themselves, as the task manager
+    shows it, and what Windows has promised them, part of which lies compressed or on the disk."""
     ids = [v.process.pid] + [id for id, _ in v.state()["engine"]]
-    total = []
+    here, promised = [], []
     for id in ids:
         handle = kernel.OpenProcess(0x1000, False, id)
         counters = Counters(cb=ctypes.sizeof(Counters))
         if handle and psapi.GetProcessMemoryInfo(w.HANDLE(handle), ctypes.byref(counters), counters.cb):
-            total.append(counters.private / 1e6)
+            here.append(counters.here / 1e6)
+            promised.append(counters.private / 1e6)
         kernel.CloseHandle(w.HANDLE(handle))
-    return f"{sum(total):.0f} MB in {len(total)} processes (VANTA.exe itself {total[0]:.0f} MB)"
+    return f"{sum(here):.0f} MB in use, {sum(promised):.0f} MB promised, in {len(here)} processes (VANTA.exe itself {here[0]:.0f} MB)"
 
 
 exe, released = sys.argv[1:3]
@@ -46,16 +48,40 @@ for _ in range(6):
 print(f"Start to the first interface frame: {statistics.median(interface):.0f} ms (middle of {len(interface)}: {[round(t) for t in interface]})")
 print(f"Start to the restored page's first content: {statistics.median(page):.0f} ms ({[round(t) for t in page]})")
 
+
+# Real pages, each of another article, so that none can share what another has loaded.
+ARTICLES = ["Kuwait", "Lighthouse", "Falcon", "Pearl", "Astrolabe", "Dhow", "Coffee", "Volcano", "Typography", "Glacier"]
+
+
+def open_all(v):
+    for n, name in enumerate(ARTICLES):
+        if n:
+            press("ctrl+t")
+            until("a tab", lambda: len(v.tabs()) == n + 1)
+        v.call("tabs", cmd="navigate", tab=v.active(), url="https://en.wikipedia.org/wiki/" + name)
+        until("the article", lambda: v.tab().get("stage") == "complete", 60)
+        if not n:
+            time.sleep(5)
+            print("Memory with 1 tab:", memory(v))
+    time.sleep(15)
+
+
+os.environ["VANTA_QA_GREEDY"] = "1"
 with Vanta(exe) as v:
-    go(v, "https://example.com/")
-    time.sleep(5)
-    print("Memory with 1 tab:", memory(v))
-    for n in range(9):
-        press("ctrl+t")
-        until("a tab", lambda: len(v.tabs()) == n + 2)
-        go(v, f"https://example.com/?{n}")
-    time.sleep(5)
-    print("Memory with 10 tabs, all awake:", memory(v))
-    v.ask("rest", minutes=2)
-    time.sleep(5)
-    print("Memory with 10 tabs, 9 asleep:", memory(v))
+    open_all(v)
+    print("Memory with 10 tabs, those out of sight not told to save any:", memory(v))
+del os.environ["VANTA_QA_GREEDY"]
+with Vanta(exe) as v:
+    open_all(v)
+    print("Memory with 10 tabs, those out of sight told to save, as VANTA does:", memory(v))
+    first = v.tabs()[0]["id"]
+    for minutes, life in ((2, "asleep"), (300, "unloaded")):
+        v.ask("rest", minutes=minutes)
+        rested = lambda: [t["life"] for t in v.tabs()].count(life)
+        until(f"9 tabs are {life}", lambda: rested() == 9)
+        time.sleep(15)
+        print(f"Memory with 10 tabs, 9 of them {life}:", memory(v))
+        began = time.time()
+        v.call("tabs", cmd="activate", tab=first if life == "asleep" else v.tabs()[1]["id"])
+        until("it is readable", lambda: v.tab()["life"] == "awake" and v.tab().get("stage") in ("readable", "complete"), 60)
+        print(f"Opening one that was {life}: {(time.time() - began) * 1000:.0f} ms until it can be read")

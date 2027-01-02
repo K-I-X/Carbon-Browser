@@ -72,6 +72,9 @@ pub struct App {
     pub search: Search,
     /// The last picture of each tab's page.
     pictures: RefCell<HashMap<Id, Rc<[u8]>>>,
+    /// The address of each unloaded tab, and how far down its page was.
+    // shortcut: known until VANTA ends, keep it with the session when people miss it after a restart
+    pub places: RefCell<HashMap<Id, (String, [f64; 2])>>,
     /// The engine profile of the Ghost windows that are open.
     ghost: RefCell<Option<Profile>>,
     /// The engine's side of it, to delete it with.
@@ -186,6 +189,7 @@ fn run() -> Result<()> {
         downloads: Downloads::default(),
         search: Search::load(searching),
         pictures: RefCell::default(),
+        places: RefCell::default(),
         ghost: RefCell::default(),
         ghost_data: RefCell::default(),
         next_spot: Cell::default(),

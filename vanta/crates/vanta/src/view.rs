@@ -152,8 +152,8 @@ impl View {
         if self.shown.replace(on) != on {
             unsafe {
                 self.controller.SetIsVisible(on)?;
-                // Chromium lets go of caches it can build again.
-                let memory = if on { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW };
+                // Chromium lets go of caches it can build again. A measurement may ask what that is worth.
+                let memory = if on || cfg!(feature = "qa") && std::env::var_os("VANTA_QA_GREEDY").is_some() { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW };
                 self.core.SetMemoryUsageTargetLevel(memory)?;
             }
         }

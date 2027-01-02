@@ -7,6 +7,7 @@ use crate::{
     log, notify,
     pages::Page,
     pick::{Pick, pick},
+    view::View,
     window::{self, Window},
 };
 use anyhow::{Context, Result, ensure};
@@ -246,15 +247,15 @@ pub fn folder() -> Result<PathBuf> {
     }
 }
 
-/// Tells the page's profile where files go. It names them, and makes the folder when it is gone.
-pub fn follow_folder(page: &Page) -> Result<()> {
+/// Tells the view's profile where files go. It names them, and makes the folder when it is gone.
+pub fn follow_folder(view: &View) -> Result<()> {
     let folder = wide(folder()?);
-    unsafe { page.view.core.Profile()?.SetDefaultDownloadFolderPath(folder.ptr())? };
+    unsafe { view.core.Profile()?.SetDefaultDownloadFolderPath(folder.ptr())? };
     Ok(())
 }
 
-/// A page sends a file.
-pub fn starting(page: Rc<Page>, args: ICoreWebView2DownloadStartingEventArgs) -> Result<()> {
+/// A page sends a file, or the interface does when there is none: then it was made here and has no address to go back to.
+pub fn starting(page: Option<Rc<Page>>, private: bool, args: ICoreWebView2DownloadStartingEventArgs) -> Result<()> {
     let list = &app().downloads;
     let operation = unsafe { args.DownloadOperation()? };
     if list.shown.get() {
@@ -262,19 +263,19 @@ pub fn starting(page: Rc<Page>, args: ICoreWebView2DownloadStartingEventArgs) ->
     }
     let path = PathBuf::from(text(|t| unsafe { args.ResultFilePath(t) }));
     let one = Rc::new(One {
-        private: page.profile.private,
-        tab: page.tab.clone(),
+        private,
+        tab: page.as_ref().map(|page| page.tab.clone()).unwrap_or_default(),
         now: RefCell::new(Download {
             id: vanta_core::new_id(),
             // An address can carry the whole file in itself.
-            url: text(|t| unsafe { operation.Uri(t) }).chars().take(2000).collect(),
-            page: page.view.source(),
+            url: page.as_ref().map(|_| text(|t| unsafe { operation.Uri(t) }).chars().take(2000).collect()).unwrap_or_default(),
+            page: page.as_ref().map(|page| page.view.source()).unwrap_or_default(),
             state: DownloadState::Going,
             started: now(),
             ..Default::default()
         }),
         operation,
-        page: RefCell::new(Some(page)),
+        page: RefCell::new(page),
     });
     list.list.borrow_mut().push(one.clone());
     // "Save page as" has already asked: what it saves lies elsewhere than the engine would put it.

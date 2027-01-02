@@ -37,10 +37,42 @@ impl App {
         Some(Profile { name: if apart { format!("Space-{}", tab.space) } else { "Default".into() }, private: false })
     }
 
+    /// The cookies and settings that belong to what this window shows: of all Spaces, or of the Ghost windows.
+    pub fn profiles(&self, window: &Window) -> Vec<Profile> {
+        if window.ghost {
+            return self.active_tab(&window.id).and_then(|tab| self.profile_of(&tab)).into_iter().collect();
+        }
+        let book = self.book.borrow();
+        let apart = book.spaces().iter().filter(|s| s.isolated).map(|s| format!("Space-{}", s.id));
+        std::iter::once("Default".to_owned()).chain(apart).map(|name| Profile { name, private: false }).collect()
+    }
+
+    /// A tab that was only opened for a file has nothing to show. The last one of its window shows a new tab instead.
+    pub fn close_spent(&'static self, tab: &str) {
+        let (window, others) = {
+            let book = self.book.borrow();
+            let Some(own) = book.tab(tab) else { return };
+            (own.window.clone(), book.tabs().any(|t| t.id != own.id && t.window == own.window && t.space == own.space && t.snoozed_until.is_none()))
+        };
+        let tab = tab.to_owned();
+        let cmd = match others {
+            true => TabsCmd::Close { tabs: vec![tab] },
+            false => TabsCmd::Navigate { tab, url: "vanta://newtab".into() },
+        };
+        if let Err(error) = self.tabs(&window, &cmd) {
+            log::error("closing a tab that became a download", &error);
+        }
+    }
+
     pub(super) fn step(&'static self, tab: &str, step: PageDo) {
         let here = match &step {
             PageDo::Load(url) => return self.make_page(tab, url.clone(), None),
-            PageDo::Unload => return self.drop_page(tab),
+            PageDo::Unload => {
+                if let Some(page) = self.page(tab) {
+                    self.places.borrow_mut().insert(tab.into(), (page.view.source(), page.scrolled.get()));
+                }
+                return self.drop_page(tab);
+            }
             PageDo::Go(url) if is_drawn(url) => return self.drop_page(tab),
             _ => self.page(tab),
         };

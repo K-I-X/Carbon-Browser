@@ -196,6 +196,51 @@ def test_before_the_interface_shows_downloads(v):
     v.shot("engine-downloads")
 
 
+def test_a_tab_for_a_file_closes(v):
+    folder = begin(v)
+    files = v.active()
+
+    def fetch(at=0):
+        v.click_ui('[aria-label="Address"]', at)
+        write(site.url + "/report")
+        press("enter")
+
+    press("ctrl+t")
+    until("another tab", lambda: len(v.tabs()) == 2)
+    fetch()
+    newest(v, "done")
+    until("it closes", lambda: len(v.tabs()) == 1)
+    check([v.active(), (folder / "report.txt").read_text()], [files, "All is well"])
+    press("ctrl+shift+n")
+    until("a Ghost window", lambda: len(v.state()["windows"]) == 2 and v.window(1)["ready"])
+    fetch(1)
+    newest(v, "done", 1)
+    until("the only tab of a window shows a new one", lambda: (t := v.tab(at=1))["url"] == "vanta://newtab" and not t["loading"])
+
+
+def test_bookmarks_to_a_file_and_back(v):
+    folder = begin(v)
+    v.call("bookmarks", cmd="save", bookmark={"id": "", "title": "Otters & herons", "url": "https://example.com/otters", "parent": "bar"})
+    v.call("tabs", cmd="navigate", tab=v.active(), url="vanta://bookmarks")
+
+    def more(line):
+        v.click_ui('[aria-label="More about bookmarks"]')
+        v.click_ui(f'[role=menu] [data-line="{line}"]')
+
+    more("Write all to a file")
+    done = newest(v, "done")
+    check([done["url"], done["page"], pathlib.Path(done["path"]).parent], ["", "", folder])
+    check("Otters &amp; herons" in pathlib.Path(done["path"]).read_text("utf-8"), True)
+    more("Bring in from a file…")
+    answer("Open", done["path"])
+    v.click_ui(".v-answers [data-look=main]")
+    until("it is there twice", lambda: [b["title"] for b in v.call("bookmarks", cmd="all")].count("Otters & herons") == 2)
+    # Nothing else can be fetched from there.
+    v.ui("Object.assign(document.createElement('a'), { href: 'data:text/plain,x', download: 'x.txt' }).click()")
+    time.sleep(1)
+    check(len(listed(v)), 1)
+
+
 def answer(title, path):
     """Types a path into one of Windows' own questions."""
     box(title)

@@ -27,6 +27,7 @@ use vanta_core::{
         tabs::{Life, Security, Stage, Trouble},
     },
     route::Target,
+    settings::privacy,
     store,
     tabs::{Facts, Open, PageDo},
 };
@@ -35,6 +36,14 @@ use windows::Win32::{Foundation::HWND, System::Com::IStream};
 use windows::core::Interface;
 
 const SCRIPT: &str = include_str!("page.js");
+/// Once more when the pictures have their sizes, unless the person scrolls meanwhile.
+const BACK_DOWN: &str = r#"(left, top) => {
+    const go = () => scrollTo({ left, top, behavior: "instant" }), own = new AbortController();
+    go();
+    if (document.readyState === "complete") return;
+    for (const event of ["wheel", "keydown", "pointerdown"]) addEventListener(event, () => own.abort(), { signal: own.signal, capture: true, passive: true });
+    addEventListener("load", () => (go(), own.abort()), { signal: own.signal, once: true });
+}"#;
 
 pub struct Page {
     pub tab: Id,
@@ -70,6 +79,8 @@ pub struct Page {
     failed: Cell<bool>,
     /// It has shown something, so "about:blank" is no longer just the empty start.
     begun: Cell<bool>,
+    /// How far down it was when it was last asked what it is doing.
+    pub scrolled: Cell<[f64; 2]>,
     /// The shortcut that waits for what the page does with its key.
     pub asked_key: RefCell<Option<(u32, Sender<bool>)>>,
 }
@@ -121,8 +132,6 @@ pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: 
     unsafe {
         let settings: ICoreWebView2Settings8 = view.core.Settings()?.cast()?;
         settings.SetAreHostObjectsAllowed(false)?;
-        // Passwords and forms are VANTA's own to keep; until they are, the engine keeps none in secret.
-        settings.SetIsPasswordAutosaveEnabled(false)?;
     }
     let page = Rc::new(Page {
         tab: tab.into(),
@@ -144,9 +153,11 @@ pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: 
         failed: Cell::default(),
         begun: Cell::new(by.is_some()),
         asked_key: RefCell::default(),
+        scrolled: Cell::default(),
     });
     listen(&page)?;
-    downloads::follow_folder(&page)?;
+    page.follow_forms()?;
+    downloads::follow_folder(&page.view)?;
     if let Some(at) = window::find(window) {
         view.scale(at.screen_scale())?;
     }
@@ -167,6 +178,27 @@ pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: 
 }
 
 impl Page {
+    /// Whether the engine keeps passwords and what is typed into forms. In a Ghost window it never does.
+    pub fn follow_forms(&self) -> Result<()> {
+        let (passwords, forms) = {
+            let settings = app().settings.borrow();
+            (settings.get(&privacy::PASSWORDS), settings.get(&privacy::FORMS))
+        };
+        let keeps = !self.profile.private;
+        unsafe {
+            let settings: ICoreWebView2Settings8 = self.view.core.Settings()?.cast()?;
+            settings.SetIsPasswordAutosaveEnabled(keeps && passwords)?;
+            settings.SetIsGeneralAutofillEnabled(keeps && forms)?;
+        }
+        Ok(())
+    }
+
+    /// It never showed anything, not even what the page that opened it may have written there.
+    fn is_blank(&self) -> bool {
+        let nothing = |said: &str| matches!(said, "" | "about:blank");
+        nothing(&self.view.source()) && nothing(&text(|t| unsafe { self.view.core.DocumentTitle(t) }))
+    }
+
     pub fn is_in(&self, window: &Window) -> bool {
         self.parent.get() == window.handle.0 as isize
     }
@@ -274,7 +306,11 @@ impl Page {
     /// What it is doing, for the rules about sleeping.
     pub async fn facts(&self) -> Facts {
         // What frames said stays true until they say something else, as long as the page still runs at all.
-        let answers = matches!(exec::within(Duration::from_secs(1), self.view.eval("0")).await, Some(Ok(_)));
+        let answer = exec::within(Duration::from_secs(1), self.view.eval("[scrollX, scrollY]")).await;
+        let answers = matches!(answer, Some(Ok(_)));
+        if let Some(Ok(Ok(scrolled))) = answer.map(|said| said.map(serde_json::from_value)) {
+            self.scrolled.set(scrolled);
+        }
         let said = self.said.borrow();
         let any = |is: fn(&Said) -> bool| said.values().any(is);
         Facts {
@@ -508,9 +544,18 @@ fn listen(page: &Rc<Page>) -> Result<()> {
             search::serve(&page, &args, &url, document)?;
         }
     });
-    let id = tab.clone();
+    let me = here();
     on!(events, core, add_DOMContentLoaded, remove_DOMContentLoaded, DOMContentLoadedEventHandler, |_| {
-        app().update(&id, |t| t.stage = Some(Stage::Readable));
+        let page = still(&me)?;
+        app().update(&page.tab, |t| t.stage = Some(Stage::Readable));
+        let place = app().places.borrow_mut().remove(&page.tab);
+        if let Some((_, [x, y])) = place.filter(|(url, _)| page.view.source() == *url) {
+            exec::spawn(exec::PROGRAM, async move {
+                if let Err(error) = page.view.eval_apart(&format!("({BACK_DOWN})({x}, {y})"), false).await {
+                    log::error("scrolling to where a page was", &error);
+                }
+            });
+        }
     });
     let me = here();
     on!(events, core, add_ContentLoading, remove_ContentLoading, ContentLoadingEventHandler, |args| {
@@ -632,7 +677,11 @@ fn listen(page: &Rc<Page>) -> Result<()> {
     let me = here();
     on!(events, core, add_DownloadStarting, remove_DownloadStarting, DownloadStartingEventHandler, |args| {
         let Some(args) = args else { return Ok(()) };
-        downloads::starting(still(&me)?, args)?;
+        let page = still(&me)?;
+        downloads::starting(Some(page.clone()), page.profile.private, args)?;
+        if page.is_blank() {
+            exec::spawn(exec::PROGRAM, async move { app().close_spent(&page.tab) });
+        }
     });
     let me = here();
     on!(events, core, add_ContextMenuRequested, remove_ContextMenuRequested, ContextMenuRequestedEventHandler, |args| {

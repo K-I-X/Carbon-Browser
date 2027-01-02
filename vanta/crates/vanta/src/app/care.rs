@@ -168,9 +168,17 @@ impl App {
             }
         }
         if change.values.contains_key(settings::downloads::FOLDER.name) {
-            for page in self.pages.borrow().values() {
-                if let Err(error) = downloads::follow_folder(page) {
+            let interfaces = window::all().into_iter().filter_map(|w| w.interface.borrow().clone());
+            for view in self.pages.borrow().values().map(|page| page.view.clone()).chain(interfaces) {
+                if let Err(error) = downloads::follow_folder(&view) {
                     log::error("changing where downloads go", &error);
+                }
+            }
+        }
+        if [settings::privacy::PASSWORDS.name, settings::privacy::FORMS.name].iter().any(|key| change.values.contains_key(*key)) {
+            for page in self.pages.borrow().values() {
+                if let Err(error) = page.follow_forms() {
+                    log::error("changing what the engine remembers of forms", &error);
                 }
             }
         }

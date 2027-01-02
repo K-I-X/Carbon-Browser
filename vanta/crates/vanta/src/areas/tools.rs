@@ -2,11 +2,12 @@ use crate::{page_menu, tools::{self, extensions, picture, processes}, window::Wi
 use anyhow::Result;
 use serde_json::{Value, to_value};
 use std::rc::Rc;
-use vanta_core::api::tools::ToolsCmd;
+use vanta_core::api::tools::{Tool, ToolsCmd};
 
 pub async fn run(window: &Rc<Window>, cmd: ToolsCmd) -> Result<Value> {
     Ok(match cmd {
-        ToolsCmd::Can => to_value(tools::ALL)?,
+        // The engine allows no extensions in a Ghost window.
+        ToolsCmd::Can => to_value(tools::ALL.into_iter().filter(|t| !window.ghost || *t != Tool::Extensions).collect::<Vec<_>>())?,
         ToolsCmd::Picture { tab, of, copy } => to_value(picture::take(window, &tab, of, copy).await?)?,
         ToolsCmd::Pdf { tab } => to_value(picture::pdf(&tab).await?)?,
         ToolsCmd::Permissions { tab } => to_value(tools::permissions(&tab).await?)?,
