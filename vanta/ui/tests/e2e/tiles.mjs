@@ -19,6 +19,7 @@ for (let x = -30; x < 30; x++) for (let y = -30; y < 0; y++) if ((x * 7 + y * 13
   houses.push(area([[a, b], [a + 0.08, b], [a + 0.08, b + 0.07], [a, b + 0.07]], { render_height: 8 + ((x * x * 31 + y * y * 17) % 90), render_min_height: 0 }));
 }
 const LAYERS = {
+  covered: [area([[-15, -14], [15, -14], [15, 20], [-15, 20]])],
   water: [area([...coast, [15, 20], [-15, 20]])],
   park: [area([[-3, -3], [-1.6, -3.1], [-1.5, -2], [-2.8, -1.8]])],
   transportation: [...streets, line([[-15, -5], [0, -4.2], [15, -6]], { class: "motorway" }), line([[-15, -3], [4, -2.4], [6, -14]], { class: "rail" })],
@@ -28,6 +29,8 @@ const LAYERS = {
   water_name: [spot(2, 6, { "name:en": "Made-up Gulf", "name:ar": "خليج مصنوع" })],
   poi: [spot(0.9, -2.6, { class: "railway", "name:en": "Sample Station", "name:ar": "محطة المثال" })],
 };
+// The world is drawn in outline up to zoom 5, and what only Kuwait has begins after that.
+const WORLD = ["water", "waterway", "boundary", "place"];
 const made = Object.fromEntries(Object.entries(LAYERS).map(([name, features]) => [name, new GeoJSONVT({ type: "FeatureCollection", features }, { maxZoom: 14, indexMaxZoom: 6, indexMaxPoints: 0, buffer: 64 })]));
 // PMTiles version 3, uncompressed: a head of 127 bytes, one list of tiles, a few words about it, and the tiles.
 const whole = (n) => (n < 128 ? [n] : [(n % 128) | 128, ...whole(Math.floor(n / 128))]);
@@ -36,7 +39,7 @@ function archive() {
   for (let z = 0; z <= 14; z++) {
     const x = (at) => Math.floor(((at + 180) / 360) * 2 ** z), y = (at) => Math.floor(((1 - Math.asinh(Math.tan((at * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z);
     for (let a = x(long - reach); a <= x(long + reach); a++) for (let b = y(lat + reach); b <= y(lat - reach); b++) {
-      const layers = Object.fromEntries(Object.entries(made).flatMap(([name, index]) => ((tile) => (tile ? [[name, tile]] : []))(index.getTile(z, a, b))));
+      const layers = Object.fromEntries(Object.entries(made).filter(([name]) => z > 5 || WORLD.includes(name)).flatMap(([name, index]) => ((tile) => (tile ? [[name, tile]] : []))(index.getTile(z, a, b))));
       if (Object.keys(layers).length) tiles.push({ id: zxyToTileId(z, a, b), body: Buffer.from(fromGeojsonVt(layers, { version: 2 })) });
     }
   }

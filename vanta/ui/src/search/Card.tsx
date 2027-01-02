@@ -167,7 +167,7 @@ export function CardBlock({ card }: { card: Card }) {
     <>
       <Side name={words.cardOf[card.kind] ?? card.title}>
         {words.cardOf[card.kind] && <span class="s-meta" dir="auto">{card.title}</span>}
-        {!waiting && card.source && <a class="s-meta" {...linkProps(card.url)}>{sourceName(card.source)}</a>}
+        {card.source ? !waiting && <a class="s-meta" {...linkProps(card.url)}>{sourceName(card.source)}</a> : inside && <span class="s-meta">{words.workedOut}</span>}
         {inside && card.at !== null && <span class="s-meta">{words.asOf(w.moment(card.at))}</span>}
       </Side>
       <div class="s-says s-card" data-card={card.kind} data-held={held.current || undefined} aria-busy={waiting}>

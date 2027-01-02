@@ -14,6 +14,8 @@ export type Block = { key: string } & (
   | { is: "about"; about: About }
   | { is: "found"; found: Found }
   | { is: "group"; group: Group }
+  /** What follows is from one source and keeps its order; with null the others go on. */
+  | { is: "from"; source: string | null }
   | { is: "questions"; questions: Question[] }
   | { is: "related"; related: string[] }
   | { is: "personal"; personal: Suggestion[] }
@@ -44,17 +46,31 @@ export function blocks(r: Results, wide: boolean): { main: Block[]; side: Block[
   // With hardly any results there is nothing it could stand between.
   else if (r.items.length < BESIDE_AFTER) main.push(...beside);
 
-  const groups = (after: number) => r.groups.filter((g) => g.after === after && g.items.length).forEach((group) => main.push({ key: `group ${group.kind}`, is: "group", group }));
   const met = new Set<string>();
-  groups(0);
-  r.items.forEach((found, i) => {
+  const add = (found: Found) => {
     if (!met.has(found.url)) main.push({ key: found.url, is: "found", found });
     met.add(found.url);
+  };
+  let apart = false;
+  const put = (group: Group) => {
+    if (group.kind !== r.search.kind) return void main.push({ key: `group ${group.kind}`, is: "group", group });
+    // Of the kind that was asked for: results of a source that may not be mixed with others.
+    const left = group.items.filter((f) => !met.has(f.url));
+    if (!left.length) return;
+    main.push({ key: "from", is: "from", source: left[0]!.sources[0] ?? null });
+    left.forEach(add);
+    apart = true;
+  };
+  const groups = (after: number) => r.groups.filter((g) => g.after === after && g.items.length).forEach(put);
+  groups(0);
+  r.items.forEach((found, i) => {
+    if (apart && !met.has(found.url)) main.push({ key: "others", is: "from", source: null }), (apart = false);
+    add(found);
     if (!wide && i + 1 === BESIDE_AFTER) main.push(...beside);
     if (i + 1 === QUESTIONS_AFTER && r.questions.length) main.push({ key: "questions", is: "questions", questions: r.questions });
     groups(i + 1);
   });
-  r.groups.filter((g) => g.after > r.items.length && g.items.length).forEach((group) => main.push({ key: `group ${group.kind}`, is: "group", group }));
+  r.groups.filter((g) => g.after > r.items.length && g.items.length).forEach(put);
   // At the very end, and so only when nothing can come before them any more.
   if (r.done && r.items.length < QUESTIONS_AFTER && r.questions.length) main.push({ key: "questions", is: "questions", questions: r.questions });
   if (r.done && r.related.length) main.push({ key: "related", is: "related", related: r.related });

@@ -102,6 +102,11 @@ body { min-height: 100vh; }
 .s-list { display: grid; gap: 28px; }
 .s-body :is(main, .s-side) > * + :is(.s-list, .s-block) { margin-top: 28px; }
 .s-body .s-top + * { margin-top: 0 !important; }
+/* Where a title stands right above its facts, both keep to the page's side, whatever language the title is in. */
+:root[dir="ltr"] :is(.s-lines, .s-clips, .s-place) :is(a, h2, p, small) { text-align: left; }
+:root[dir="rtl"] :is(.s-lines, .s-clips, .s-place) :is(a, h2, p, small) { text-align: right; }
+/* Where the order of one source begins or ends. */
+.s-apart { border-top: 1px solid var(--hair); padding-top: 9px; min-height: 28px; }
 .s-found { align-items: start; grid-template-columns: var(--from) var(--axis) minmax(0, 1fr) auto auto; max-width: calc(var(--from) + var(--axis) + var(--main)); }
 .s-from { grid-column: 1; grid-row: 1; text-align: end; display: grid; justify-items: end; align-content: start; gap: 1px; min-width: 0; padding-top: 2px; user-select: text; }
 .s-host { font-weight: 650; overflow-wrap: anywhere; color: var(--ink); text-align: end; unicode-bidi: isolate; max-width: 100%; }

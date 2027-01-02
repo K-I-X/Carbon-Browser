@@ -74,6 +74,7 @@ function answer(search: Search): Results {
     const lens = lenses().find((l) => l.id === search.lens);
     if (lens) all.items = lensed(all.items, lens.text).map(({ f, by }) => ({ ...f, moved: !!by }));
   }
+  if (state === "apart") all.groups.push({ kind: search.kind, after: 4, items: all.items.splice(4, 3).map((f) => ({ ...f, sources: ["broad"] })) });
   if (/kuwiat/.test(search.text)) Object.assign(all, search.asTyped ? { spelling: search.text.replace("kuwiat", "kuwait"), corrected: false } : { spelling: search.text.replace("kuwiat", "kuwait"), corrected: true });
   for (const [sign] of search.text.matchAll(/\b(inanchor|contains|feed):\S+/g)) all.notes.push({ kind: "plain", what: sign, count: 0 });
   if (search.from) all.notes.push({ kind: "undated", what: "", count: 3 });

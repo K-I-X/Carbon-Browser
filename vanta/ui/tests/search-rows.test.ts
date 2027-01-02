@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { Found } from "../src/api/gen/Found.ts";
+import type { Results } from "../src/api/gen/Results.ts";
+import { blocks } from "../src/search/blocks.ts";
 import { graph } from "../src/search/graph.ts";
 import { rows } from "../src/search/rows.ts";
 
@@ -25,4 +28,14 @@ test("a graph goes from edge to edge, its highest value on top, and one point is
   assert.match(graph([[0, 2], [1, 2]], 10, 20)!.path, /M0.0 10.0L10.0 10.0/);
   assert.equal(graph([[0, 1]], 100, 40), null);
   assert.equal(graph([[3, 1], [3, 2]], 100, 40), null);
+});
+
+test("a source that may not be mixed keeps its order under its own name, and what comes after it is not taken for its own", () => {
+  const found = (url: string, source: string) => ({ url, sources: [source] }) as Found;
+  const results = { search: { kind: "web" }, answers: [], cards: [], about: null, personal: [], questions: [], related: [], done: true, items: ["a", "b", "c"].map((u) => found(u, "own")),
+    groups: [{ kind: "news", after: 1, items: [found("n", "own")] }, { kind: "web", after: 2, items: ["z", "a", "y"].map((u) => found(u, "other")) }] } as unknown as Results;
+  const told = (r: Results) => blocks(r, true).main.map((b) => (b.is === "from" ? `from ${b.source}` : b.key));
+  assert.deepEqual(told(results), ["a", "group news", "b", "from other", "z", "y", "from null", "c"]);
+  assert.deepEqual(told({ ...results, items: results.items.slice(0, 2) }), ["a", "group news", "b", "from other", "z", "y"]);
+  assert.deepEqual(told({ ...results, items: [] }), ["group news", "from other", "z", "a", "y"]);
 });

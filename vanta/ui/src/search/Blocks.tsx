@@ -1,16 +1,18 @@
 // The page from top to bottom: results in lists, and the other blocks between them.
 import type { ComponentChildren } from "preact";
-import { AboutBlock, AnswerBlock, Personal, Questions, Related } from "./Around";
+import { AboutBlock, AnswerBlock, Personal, Questions, Related, Side } from "./Around";
 import type { Block } from "./blocks";
 import { CardBlock } from "./Card";
 import { GroupBlock } from "./Group";
 import { Result } from "./Result";
+import { say, sourceName } from "./state";
 
 const other = (block: Exclude<Block, { is: "found" }>) => {
   switch (block.is) {
     case "answer": return <AnswerBlock answer={block.answer} />;
     case "card": return <CardBlock card={block.card} />;
     case "about": return <AboutBlock about={block.about} />;
+    case "from": return <><Side name={block.source ? say.value.ofOne(sourceName(block.source)) : say.value.others} /><div class="s-says s-apart">{block.source && <p class="second">{say.value.ownOrder}</p>}</div></>;
     case "group": return <GroupBlock group={block.group} />;
     case "questions": return <Questions list={block.questions} />;
     case "related": return <Related list={block.related} />;

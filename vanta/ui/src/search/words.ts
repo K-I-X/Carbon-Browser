@@ -61,10 +61,11 @@ const en = {
   quoted: "Search without the quotation marks and other signs", elsewhere: "The same words on another site", elsewhereAbout: "Opens that site's own search. It gets your words.",
   cantReach: "No source could be reached", cantReachAbout: "This computer may be offline. VANTA's own index has nothing for these words.", again: "Search again", broken: "The search stopped", few: "This is all that was found.",
   end: "What was searched", covers: "VANTA Search asks only what is listed here. That is not the whole web.",
+  ofOne: (w: string) => `From ${w}`, ownOrder: "In that source's own order, apart from the other results.", others: "More results",
   didNot: "didn't answer", waiting: "still being asked", foundHere: many("1 result", "# results"), none: "nothing",
   note: {
     plain: (w: string) => `${w} isn't a search sign VANTA knows, so it was taken as a word.`, undated: (_: string, n: number) => (n === 1 ? "1 page without a known date was left out." : `${n} pages without a known date were left out.`),
-    cut: (w: string) => `A search has room for 40 words, so everything from ${w} on was left out.`, shown: (w: string) => `You hid ${w}. You asked for it here, so it is shown this once.`,
+    cut: (w: string) => `That is longer than a search can be, so everything from ${w} on was left out.`, shown: (w: string) => `You hid ${w}. You asked for it here, so it is shown this once.`,
     hidden: (_: string, n: number) => (n === 1 ? "1 result from a site you hid was left out." : `${n} results from sites you hid were left out.`),
     lens: (w: string, n: number) => (n === 1 ? `1 result was left out by the lens ${w}.` : `${n} results were left out by the lens ${w}.`),
     unsafe: (_: string, n: number) => (n === 1 ? "SafeSearch left out 1 result." : `SafeSearch left out ${n} results.`),
@@ -76,7 +77,7 @@ const en = {
   takenFrom: "Word for word from the page", open: "Open", shut: "Close", amount: "Amount", swap: "The other way round", result: "Result",
   sky: { clear: "Clear", cloudy: "Partly cloudy", overcast: "Overcast", fog: "Fog", drizzle: "Drizzle", rain: "Rain", snow: "Snow", storm: "Thunderstorm" } as Record<string, string>,
   feels: "Feels like", wind: "Wind", humidity: "Humidity", rainy: "Chance of rain", sunrise: "Sunrise", sunset: "Sunset", daylight: (h: string, m: string) => `${h} h ${m} min of daylight`, minutes: (n: string) => `${n} minutes`, serves: (n: string) => `Serves ${n}`,
-  low: "Lowest", high: "Highest", cardOf: { weather: "Weather", sun: "Sun", currency: "Exchange rate", crypto: "Crypto", stock: "Shares", definition: "Meaning", translation: "Translation", sport: "Sports", event: "Events", recipe: "Recipe", election: "Election" } as Record<string, string>,
+  low: "Lowest", high: "Highest", cardOf: { weather: "Weather", sun: "Sun", currency: "Exchange rate", crypto: "Crypto", stock: "Shares", definition: "Meaning", translation: "Translation", sport: "Sports", event: "Events", recipe: "Recipe", election: "Election", holidays: "Holidays" } as Record<string, string>,
   part: {} as Record<string, string>, openTab: "Open tab", inHistory: "History",
 
   author: "By", licence: "Licence", unknownLicence: "The source doesn't say. Ask before you use it.", sizeOf: "Size", openPage: "Open the page", openPicture: "Open the picture", previousPicture: "Previous picture", nextPicture: "Next picture", picture: "Picture", noPicture: "The picture couldn't be loaded.",
@@ -152,10 +153,11 @@ const ar: Said = {
   quoted: "ابحث بلا علامات الاقتباس والرموز الأخرى", elsewhere: "الكلمات نفسها في موقع آخر", elsewhereAbout: "يفتح بحث ذلك الموقع، وتصل إليه كلماتك.",
   cantReach: "تعذّر الوصول إلى أي مصدر", cantReachAbout: "قد يكون هذا الجهاز غير متصل. ليس في فهرس VANTA شيء عن هذه الكلمات.", again: "ابحث مجدداً", broken: "توقف البحث", few: "هذا كل ما عُثر عليه.",
   end: "أين جرى البحث", covers: "لا يسأل بحث VANTA إلا المذكور هنا، وهذا ليس الويب كله.",
+  ofOne: (w) => `من ${w}`, ownOrder: "بترتيب هذا المصدر، منفصلة عن سائر النتائج.", others: "نتائج أخرى",
   didNot: "لم يرد", waiting: "ما زال يُسأل", foundHere: counted("نتيجة واحدة", "نتيجتان", "# نتائج", "# نتيجة"), none: "لا شيء",
   note: {
     plain: (w) => `لا يعرف VANTA الرمز ${w} فعدّه كلمة.`, undated: (_, n) => counted("استُبعدت صفحة لا يُعرف تاريخها.", "استُبعدت صفحتان لا يُعرف تاريخهما.", "استُبعدت # صفحات لا يُعرف تاريخها.", "استُبعدت # صفحة لا يُعرف تاريخها.")(n),
-    cut: (w) => `يتسع البحث لأربعين كلمة، فتُرك كل شيء ابتداءً من ${w}.`, shown: (w) => `أخفيت ${w}، لكنك سألت عنه هنا، فيظهر هذه المرة.`,
+    cut: (w) => `هذا أطول مما يتسع له البحث، فتُرك كل شيء ابتداءً من ${w}.`, shown: (w) => `أخفيت ${w}، لكنك سألت عنه هنا، فيظهر هذه المرة.`,
     hidden: (_, n) => counted("استُبعدت نتيجة من موقع أخفيته.", "استُبعدت نتيجتان من مواقع أخفيتها.", "استُبعدت # نتائج من مواقع أخفيتها.", "استُبعدت # نتيجة من مواقع أخفيتها.")(n),
     lens: (w, n) => `${counted("نتيجة واحدة استبعدتها", "نتيجتان استبعدتهما", "# نتائج استبعدتها", "# نتيجة استبعدتها")(n)} العدسة ${w}.`,
     unsafe: (_, n) => counted("استبعد البحث الآمن نتيجة واحدة.", "استبعد البحث الآمن نتيجتين.", "استبعد البحث الآمن # نتائج.", "استبعد البحث الآمن # نتيجة.")(n),
@@ -167,7 +169,7 @@ const ar: Said = {
   takenFrom: "منقول حرفياً من الصفحة", open: "افتح", shut: "أغلق", amount: "المبلغ", swap: "اعكس الاتجاه", result: "الناتج",
   sky: { clear: "صافٍ", cloudy: "غائم جزئياً", overcast: "غائم", fog: "ضباب", drizzle: "رذاذ", rain: "مطر", snow: "ثلج", storm: "عاصفة رعدية" },
   feels: "المحسوسة", wind: "الرياح", humidity: "الرطوبة", rainy: "احتمال المطر", sunrise: "الشروق", sunset: "الغروب", daylight: (h, m) => `النهار ${h} س ${m} د`, minutes: (n) => `${n} دقيقة`, serves: (n) => `يكفي ${n}`,
-  low: "الأدنى", high: "الأعلى", cardOf: { weather: "الطقس", sun: "الشمس", currency: "سعر الصرف", crypto: "عملة رقمية", stock: "سهم", definition: "المعنى", translation: "ترجمة", sport: "رياضة", event: "فعاليات", recipe: "وصفة", election: "انتخابات" },
+  low: "الأدنى", high: "الأعلى", cardOf: { weather: "الطقس", sun: "الشمس", currency: "سعر الصرف", crypto: "عملة رقمية", stock: "سهم", definition: "المعنى", translation: "ترجمة", sport: "رياضة", event: "فعاليات", recipe: "وصفة", election: "انتخابات", holidays: "العطل" },
   part: { noun: "اسم", verb: "فعل", adjective: "صفة", adverb: "ظرف" }, openTab: "تبويب مفتوح", inHistory: "السجل",
 
   author: "تصوير", licence: "الترخيص", unknownLicence: "لا يذكره المصدر. استأذن قبل استخدامها.", sizeOf: "الأبعاد", openPage: "افتح الصفحة", openPicture: "افتح الصورة", previousPicture: "الصورة السابقة", nextPicture: "الصورة التالية", picture: "صورة", noPicture: "تعذّر تحميل الصورة.",
