@@ -10,6 +10,8 @@ Logic that needs neither goes into `vanta-core`, where a test takes a second.
 | `window.rs` `place.rs` `scene.rs` | A window: frame, size, material, and where each view is drawn |
 | `input.rs` `keys.rs` `drop.rs` | Who gets the mouse, the keyboard, a shortcut, a dragged file |
 | `view.rs` `pages.rs` `interface.rs` | A WebView2; a website in one; the interface in one |
+| `trail.rs` `page_menu.rs` `downloads.rs` `tools/` | Back and forward; a page's right-click menu; files; pictures, PDF, permissions, clearing, processes, extensions |
+| `app/care.rs` `start.rs` `watch.rs` `log.rs` | Resting tabs, crashes and quitting; the command line and a second start; a window that hangs; `errors.log` |
 | `exec.rs` `com.rs` | Futures on the window thread; the macros `wait!` and `on!` for the engine's calls and events |
 
 ## Add an area
@@ -41,6 +43,20 @@ A setting or command that now does something leaves `settings/arriving.rs`; a te
 ## Tell the interface
 
 `app().tell_all("notes.changed", &data)` for every window, `window.send("notes.changed", &data)` for one. Not inside a borrow.
+
+## The life of a page
+
+- A tab out of sight for some minutes sleeps, which costs nothing and gives nothing back. After an hour (`tabs.unload`) its view is closed and only
+  then does the memory come back: 10 real pages take 621 MB, 629 asleep, 159 with nine unloaded. Who stays is decided by `Facts` in
+  `vanta-core/src/tabs/rest.rs`: sound, a call, typed text, a download, a PDF, a page that another one holds on to. **A feature that needs a page to go on
+  adds a fact there**, and a case to its test.
+- So `app().page(tab)` can be `None` at any time. Address, title, icon, picture, scroll place and back and forward are kept beside it.
+- Back and forward go through `Page::step`, never through `GoBack`: in a tab that was unloaded the engine doesn't know where it has been.
+- A tab that a page opens is `about:blank` until the engine has arrived somewhere: the page that opened it can write into it, so it must not stand there
+  under the address that was only asked for. In `pages::open` the order is `SetNewWindow`, then filters for requests: older ones may never be asked.
+- A page's full screen ends when its tab closes, sleeps, moves, crashes or isn't in front any more (`Window::follow_full_page`).
+- To make a page do something for the person, use `eval_apart(…, true)`; for VANTA itself `eval` or `eval_apart(…, false)`, which a page can't take
+  for a click. Never `ExecuteScript`: it always counts as one.
 
 ## Look into a page
 
@@ -81,6 +97,9 @@ The program has to be built with `--features qa`, which opens a local pipe for t
         press("ctrl+t")                                        # the real keyboard
         until("the note shows", lambda: "otters" in v.ui("document.body.textContent"))
         v.shot("note")                                         # a picture of the screen, in the run's log
+
+`v.page(…)` and `v.ui(…)` run a script there, `v.ask("rest", minutes=300)` lets time pass for the tabs. A click
+never goes past the page: below the window is the taskbar, and Windows' search would take the keys of every test after it.
 
 Wait with `until`, never with a fixed `sleep` where something can be asked. Without Windows, push: `.github/workflows/vanta.yml`
 builds, runs all of this, measures, and prints small pictures at the end of its log. From Linux,
