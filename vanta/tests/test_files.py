@@ -248,6 +248,10 @@ def answer(title, path):
     write(str(path))
     time.sleep(0.5)
     press("enter")
+    time.sleep(1)
+    # Windows' question for a folder sometimes goes into it first.
+    if user.FindWindowW("#32770", title):
+        press("enter")
 
 
 def test_choosing_a_folder(v):
@@ -288,9 +292,11 @@ def test_a_picture_and_a_video_of_ones_own(v):
 
     def choose(tile, file):
         v.call("tabs", cmd="navigate", tab=v.active(), url="vanta://settings/appearance/wallpaper")
-        v.click_ui(f'.s-row .p-look[aria-label^="{tile}"]')
+        # Another tab's settings may be kept there, hidden.
+        here = f'.w-pane:not([hidden]) .s-row .p-look[aria-label^="{tile}"]'
+        v.click_ui(here)
         answer("Open", file)
-        until(f"{tile} is in use", lambda: v.ui(f"""document.querySelector('.p-look[aria-label^="{tile}"]').ariaChecked""") == "true")
+        until(f"{tile} is in use", lambda: v.ui(f"document.querySelector('{here}').ariaChecked") == "true")
         press("ctrl+t")
 
     choose("Your picture", picture)

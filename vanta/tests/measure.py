@@ -35,19 +35,30 @@ exe, released = sys.argv[1:3]
 first_start(exe)
 print(f"VANTA.exe: {pathlib.Path(released).stat().st_size / 1e6:.1f} MB")
 
-interface, page, folder = [], [], tempfile.mkdtemp(prefix="vanta-measure-")
-for _ in range(6):
-    with Vanta(exe, folder=folder) as v:
-        state = until("it starts", lambda: (s := v.state())["firstInterface"] and s)
-        if len(v.tabs()) == 1 and v.tab()["url"] != site.url + "/two":
-            go(v, "/two")
-        else:
-            page.append(until("the page shows", lambda: v.state()["firstPage"]))
-            interface.append(state["firstInterface"])
-        time.sleep(1)
-print(f"Start to the first interface frame: {statistics.median(interface):.0f} ms (middle of {len(interface)}: {[round(t) for t in interface]})")
-print(f"Start to the restored page's first content: {statistics.median(page):.0f} ms ({[round(t) for t in page]})")
+def starts(name, opens):
+    """Five starts, each with what was open the last time. The first one of a folder is left out: its engine's files are new."""
+    interface, page, folder = [], [], tempfile.mkdtemp(prefix="vanta-measure-")
+    for n in range(6):
+        with Vanta(exe, folder=folder) as v:
+            until("it starts", lambda: v.state()["firstInterface"])
+            if n:
+                if opens:
+                    page.append(until("the page shows", lambda: v.state()["firstPage"]))
+                interface.append(v.state()["firstInterface"])
+                if interface[-1] > 1000:
+                    print("      a slow one:", [(what, round(at)) for what, at in v.state()["phases"]])
+            elif opens:
+                go(v, opens)
+            paints = "performance.getEntriesByType('paint').map(p => p.name + ' ' + Math.round(p.startTime))"
+            time.sleep(1)
+            last = v.ui(f"[...{paints}, 'loaded ' + Math.round(performance.getEntriesByType('navigation')[0].loadEventEnd)]")
+    print(f"Start with {name}, to the first interface frame: {statistics.median(interface):.0f} ms (middle of {[round(t) for t in interface]}; inside the interface: {last})")
+    if opens:
+        print(f"Start with {name}, to its first content: {statistics.median(page):.0f} ms ({[round(t) for t in page]})")
 
+
+starts("a website", "/two")
+starts("a new tab", "")
 
 # Real pages, each of another article, so that none can share what another has loaded.
 ARTICLES = ["Kuwait", "Lighthouse", "Falcon", "Pearl", "Astrolabe", "Dhow", "Coffee", "Volcano", "Typography", "Glacier"]

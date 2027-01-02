@@ -77,9 +77,11 @@ def test_every_mouse_button(v):
     v.page("scrollTo(0, 0)")
     v.click(x, y, button="right")
     until("the right button", lambda: "contextmenu:2:" in v.page("seen"))
+    until("a menu", lambda: v.ui("!!document.querySelector('[role=menu]')"))
     time.sleep(0.5)
     v.shot("menu")
     press("esc")
+    until("it closes", lambda: not v.ui("!!document.querySelector('[role=menu]')"))
     v.click_page("#next")
     until("the link opens", lambda: v.tab()["title"] == "Second page")
     v.click(*v.middle(), button="back")
@@ -202,7 +204,13 @@ def test_a_page_may_use_a_shortcut_first(v):
 
 def test_dragging(v):
     go(v, "/drag")
-    v.drag(v.in_page("#thing"), v.in_page("#target"), steps=25, arrived=lambda: until("it is over the other", lambda: v.page("!!window.over")))
+    site.asked.clear()
+
+    def arrived():
+        until("it is over the other", lambda: "/over" in site.asked)
+        until("VANTA answers meanwhile", lambda: v.state()["windows"])
+
+    v.drag(v.in_page("#thing"), v.in_page("#target"), steps=25, arrived=arrived)
     until("it is dropped", lambda: v.page("target.textContent") == "carried")
 
 

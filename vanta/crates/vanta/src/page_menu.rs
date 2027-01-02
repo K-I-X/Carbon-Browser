@@ -82,7 +82,7 @@ fn entries(items: &ICoreWebView2ContextMenuItemCollection) -> Result<Vec<PageMen
         let inner = if kind == COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SUBMENU { entries(&item.Children()?)? } else { vec![] };
         Ok(PageMenuEntry {
             pick: (kind != COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SEPARATOR && inner.is_empty()).then_some(pick),
-            label: text(|t| item.Label(t)),
+            label: plain(&text(|t| item.Label(t))),
             name: text(|t| item.Name(t)),
             enabled: flag(|f| item.IsEnabled(f)),
             on: ticked.then(|| flag(|f| item.IsChecked(f))),
@@ -90,4 +90,17 @@ fn entries(items: &ICoreWebView2ContextMenuItemCollection) -> Result<Vec<PageMen
         })
     };
     (0..count).map(|at| one(unsafe { items.GetValueAtIndex(at)? })).collect()
+}
+
+/// A label without the sign for its key: `C&opy` is "Copy", `A && B` is "A & B".
+fn plain(label: &str) -> String {
+    label.replace("&&", "\0").replace('&', "").replace('\0', "&")
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_label_has_no_signs_for_keys() {
+        assert_eq!(["Save lin&k as", "Salt && &pepper", "&"].map(super::plain), ["Save link as", "Salt & pepper", ""]);
+    }
 }

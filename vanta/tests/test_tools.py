@@ -16,10 +16,11 @@ site.pages.update({
         <aside>{TEXT}ADVERT</aside><h2>Later</h2><p>{TEXT}</p><p>{TEXT}</p><ul><li>One fish</li></ul></article></main><footer>{TEXT}</footer>
         <script>Element.prototype.querySelector = () => null; window.hacked = 1</script>""",
     "/film": f"""<title>Film</title>{STYLE}<canvas id=c width=320 height=180></canvas><video id=film width=640 height=360></video><script>
+        // Long enough to count as a film: shorter ones are decoration.
         const g = c.getContext('2d'), all = [], r = new MediaRecorder(c.captureStream(30), {{ mimeType: 'video/webm' }})
         setInterval(() => {{ g.fillStyle = `hsl(${{performance.now() / 10 % 360}} 90% 50%)`; g.fillRect(0, 0, 320, 180) }}, 33)
         r.ondataavailable = e => all.push(e.data); r.onstop = () => {{ film.src = URL.createObjectURL(new Blob(all)); film.loop = true; film.muted = true }}
-        r.start(); setTimeout(() => r.stop(), 2500)
+        r.start(); setTimeout(() => r.stop(), 5000)
         navigator.mediaSession.metadata = new MediaMetadata({{ title: 'Colours', artist: 'The canvas' }})</script>""",
     "/keeps": f"<title>Keeps</title>{STYLE}<p>Keeps</p>",
 })
@@ -165,7 +166,8 @@ def test_film_and_music(v):
     tools(v, "mediaDo", tab=tab, what="pause")
     until("it stands still", lambda: v.ui("media.at(-1).playing") is False)
     check(tools(v, "media", tab=None), None)
-    heard = v.ui("media.length")
+    # What was wished is answered, and after that nobody is told any more.
+    heard = 1 + v.ui("media.length")
     tools(v, "mediaDo", tab=tab, what="play")
     time.sleep(2)
     check(v.ui("media.length"), heard)

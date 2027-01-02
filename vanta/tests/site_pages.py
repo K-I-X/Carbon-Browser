@@ -48,7 +48,7 @@ site = Site({
         addEventListener('keydown',e=>{{if(e.ctrlKey&&'sm'.includes(e.key)){{keys.push(e.key);if(e.key=='s')e.preventDefault()}}}})</script>""",
     "/drag": f"""<title>Drag</title>{STYLE}<p id=thing draggable=true style="width:200px;background:#fc8">Drag me</p>
         <p id=target style="width:300px;height:120px;background:#8cf">Here</p><script>
-        thing.ondragstart=e=>e.dataTransfer.setData('text/plain','carried');target.ondragover=e=>{{e.preventDefault();window.over=true}};
+        thing.ondragstart=e=>e.dataTransfer.setData('text/plain','carried');target.ondragover=e=>{{e.preventDefault();window.over||fetch('/over');window.over=true}};
         target.ondrop=e=>{{e.preventDefault();target.textContent=e.dataTransfer.getData('text/plain')}}</script>""",
     "/camera": f"""<title>Camera</title>{STYLE}<button id=on onclick="navigator.mediaDevices.getUserMedia({{video:true,audio:true}}).then(s=>{{window.s=s;on.textContent='On'}},e=>on.textContent=e)">Camera</button>
         <button id=off onclick="s.getTracks().forEach(t=>t.stop())">Off</button>""",
