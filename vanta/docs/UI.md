@@ -99,19 +99,32 @@ Try them at http://localhost:5300/src/wallpaper/play.html?panel (`w=silver`, `t=
 
 ## The logo, the dials and the first launch: `ui/src/dial/`, `ui/src/intro/`, `brand/`
 
-Look at them at http://localhost:5300/tests/dial/bench.html (`?dials`, `?empty`, `?theme=glacier`) and `/tests/dial/intro.html` (`?hold=2.5` stops
-the film there, `?starting` is the starting mark).
+Look at them at http://localhost:5300/tests/dial/bench.html (`?dials`, `?empty`, `?theme=glacier`), `/tests/dial/circle.html` (`?size=panel`) and
+`/tests/dial/intro.html` (`?hold=2.5` stops the film there, `?starting` is the starting mark).
 
 - The logo is numbers in `dial/mark.ts`; the interface, the film and `node brand/make.mjs` (every icon and picture) draw from them.
   `<Mark size={17} />` picks the right cut for its size; `flat` is one colour, `onLight` the dark one for light ground.
-- `<DayDial slices planned since onTurn onSlice onPlanned />` fills its parent. Slices are five minutes long, in order, and may hold any
-  more fields: the callbacks give your own object back. Fetch a day in `onTurn`. Without data it is a clock. Put what you lay on the metal in `--ink`.
+- `<DayDial slices planned since onTurn onSlice onPlanned />` fills its parent and lies on a `<Wallpaper>`, which comes before it in the same box. It runs in real
+  time, the hand, wheel and arrow keys turn it through the day, and let go it swings back to now; `stay` keeps it where it is. `top`, `radius`, `band`, `depth`
+  and `pointer` may change at any time: it glides there. Slices are five minutes long, in order, and may hold any more fields: the callbacks give your own
+  object back. Fetch a day in `onTurn`. Without data it is a clock.
+- `<DialTime class="…" />` is the time in large figures with the day under it, as the dial shows it. `dialTime` is the time under the pointer while the dial is
+  not at now, otherwise `null`; `dialAway` says that a person turned it there.
+- Saved moments: `moments={[{ at, tabs, splits }]}` puts a mark on the scale for each (`Moment` in `dial/Moments.tsx`), and its card lists the tabs. `onRestore` and
+  `onForget` draw their keys; without them there are none. Pass moments only when the person has switched them on. None are made up here.
+- One dial in a window: two share `dialPlace`, and the metal follows the last one that moved.
 - `<AssistantDial seconds busy />`, `<FocusDial total left>`, `<LoadingScale stage />`, `<MemoryScale used target />`, `<Swatch of={theme} />`. Give them
   measured values only. They draw when a value changes and never in between, so there is nothing to stop.
 - A dial of your own: `useCanvas(draw, deps)` is sharp on every screen and follows theme, type and high contrast; `usePixels` is for
   metal, which comes after the first frame. Read colours with `token("--mark")`.
-- Load the film only on a first start (`await import("./intro/Intro")`). `<Intro onDone><Welcome /></Intro>`: what is inside is drawn under the end of the film. Mark an element there with `data-intro-mark` and put
-  a `<Mark>` in it: the logo travels to it. `autofocus` gets the keyboard. Times for the picture, the lettering and the sound are all in `CUE` (`film.ts`).
+- **The assistant's circle** is one element in four sizes: `circleSize.value = "bar" | "ring" | "panel" | "window"` (and `"parked"`, held at an edge). Set it at any
+  moment, also halfway. Put `<CircleKey seconds busy />` in the bar and `<Circle seconds busy status>…the conversation…</Circle>` once, last in the window. `seconds`
+  grows by one `{ doing, amount }` for each second that was measured; `status` says the same in words. What has `autofocus` inside gets the keyboard.
+  An action on its ring: `const remove = addCircleAction({ id, title, icon, order, off, run })`; nine have room. **Nobody draws it yet: put it in the bar with the
+  assistant that can answer, not before.**
+- Load the film only on a first start (`await import("./intro/Intro")`). `<Intro onDone><Welcome /></Intro>`: what is inside is drawn under the end of the film. With a
+  `<DayDial>` on the screen behind it, the film's V and scale become the clock's pointer and scale; without one it fades. `autofocus` gets the keyboard. Times for
+  the picture, the lettering and the sound are all in `CUE` (`film.ts`).
 
 ## The window and its tabs: `ui/src/window/`, `ui/src/tabs/`
 
