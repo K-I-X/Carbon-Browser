@@ -11,6 +11,10 @@ vanta-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 rusqlite = { version = "0.37", features = ["bundled"] }
+# Presentation forms of Arabic letters and full-width Latin. Already part of vanta-core.
+icu_normalizer = "2"
+# The rules of every time zone are inside the program: a search for the time somewhere needs no network.
+jiff = { version = "1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 
 [lints]
 workspace = true

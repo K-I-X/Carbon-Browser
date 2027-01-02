@@ -9,7 +9,7 @@ pub mod route;
 pub mod settings;
 pub mod store;
 pub mod tabs;
-mod text;
+pub mod text;
 
 #[cfg(test)]
 mod seen;
