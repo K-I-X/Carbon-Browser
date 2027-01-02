@@ -158,3 +158,16 @@ fn titles_lose_the_name_of_their_site_only() {
         assert_eq!(write::bare_title(title, site, host), is);
     }
 }
+
+#[test]
+fn texts_are_kept_small_and_read_the_same() {
+    for text in ["", "short", "المزيد من الكلمات", &lorem(3000)] {
+        let value = pack(text);
+        assert_eq!(unpack((&value).into()), text);
+    }
+    assert!(matches!(pack(&lorem(3000)), Value::Blob(b) if b.len() < 15_000));
+    let bomb = miniz_oxide::deflate::compress_to_vec(&vec![b'a'; 10_000_000], 8);
+    for broken in [bomb.as_slice(), b"no such thing", b""] {
+        assert_eq!(unpack(ValueRef::Blob(broken)), "");
+    }
+}

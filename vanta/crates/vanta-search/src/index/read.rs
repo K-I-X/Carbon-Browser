@@ -1,6 +1,6 @@
 //! Reads the index. Opening takes a millisecond or two and keeps nothing in memory but what SQLite caches.
 use super::{
-    Collection, FORMAT, Holds, KINDS, MARK, Trouble,
+    Collection, FORMAT, Holds, KINDS, MARK, Trouble, unpack,
     write::{Extra, key},
 };
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, params};
@@ -114,7 +114,7 @@ impl Reader {
 
     pub fn text(&self, id: i64) -> Result<String, Trouble> {
         let mut ask = self.db.prepare_cached("SELECT text FROM docs WHERE id = ?")?;
-        Ok(ask.query_row([id], |r| r.get(0)).optional()?.unwrap_or_default())
+        Ok(ask.query_row([id], |r| Ok(unpack(r.get_ref(0)?))).optional()?.unwrap_or_default())
     }
 
     /// The best standing any document of a site has. `None` for a site that isn't in the index.

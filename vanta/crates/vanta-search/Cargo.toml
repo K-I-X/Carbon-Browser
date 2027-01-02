@@ -17,6 +17,8 @@ serde_json.workspace = true
 # Reads what stands behind the `?` of an address as browsers do. Already part of vanta-core.
 url = "2.5"
 rusqlite = { version = "0.37", features = ["bundled"] }
+# The texts in the index are kept small with it. Already part of ureq's gzip and of the builder.
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 # Presentation forms of Arabic letters and full-width Latin. Already part of vanta-core.
 icu_normalizer = "2"
 # The rules of every time zone are inside the program: a search for the time somewhere needs no network.

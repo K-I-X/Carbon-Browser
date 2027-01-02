@@ -1,8 +1,8 @@
 //! Makes the index, and renews it in steps: what is there stays until a document with the same address replaces it.
 use super::{
-    Collection, Document, FORMAT, KINDS, MARK, Trouble, hash, kind_tag,
+    Collection, Document, FORMAT, KINDS, LONGEST_TEXT, MARK, Trouble, hash, kind_tag,
     near::{self, Prints},
-    site_and_path,
+    pack, site_and_path, unpack,
 };
 use crate::words::{self, Word};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -24,7 +24,7 @@ const SCHEMA: &str = "
         url TEXT NOT NULL, title TEXT NOT NULL, names TEXT NOT NULL, kind INTEGER NOT NULL, language TEXT, region TEXT,
         site INTEGER NOT NULL, collection TEXT NOT NULL, licence TEXT NOT NULL, date REAL, seen REAL NOT NULL, standing REAL NOT NULL,
         official INTEGER NOT NULL, adult INTEGER, latitude REAL, longitude REAL, extra TEXT NOT NULL,
-        -- Last, so reading the others never walks through it.
+        -- Last, so reading the others never walks through it. See `pack`.
         text TEXT NOT NULL);
     CREATE INDEX docs_near ON docs(latitude, longitude) WHERE latitude IS NOT NULL;
     CREATE VIRTUAL TABLE found USING fts5(title, heads, body, addr, more, tags, content='', contentless_delete=1, tokenize=\"ascii tokenchars '._+#=-'\");
@@ -34,8 +34,6 @@ const SCHEMA: &str = "
     CREATE TABLE starts(start TEXT NOT NULL, place INTEGER NOT NULL, folded TEXT NOT NULL, PRIMARY KEY(start, place)) WITHOUT ROWID;
 ";
 
-/// What is kept of one document. More would be a book, and no question needs all of it.
-const LONGEST_TEXT: usize = 60_000;
 const LONGEST_TITLE: usize = 300;
 const MOST_HINTS: usize = 200_000;
 /// Documents written between two commits.
@@ -251,7 +249,7 @@ impl Writer {
             place.map(|p| p.latitude),
             place.map(|p| p.longitude),
             extra,
-            text,
+            pack(text),
         ])?;
         drop(insert);
         if has_copies(document.kind) {
@@ -312,7 +310,7 @@ impl Writer {
         )?;
         let mut rows = ask.query([])?;
         while let Some(row) = rows.next()? {
-            let (title, text, names): (String, String, String) = (row.get(0)?, row.get(1)?, row.get(2)?);
+            let (title, text, names): (String, String, String) = (row.get(0)?, unpack(row.get_ref(1)?), row.get(2)?);
             let (standing, kind, adult): (f64, usize, Option<bool>) = (row.get(3)?, row.get(4)?, row.get(5)?);
             let (site, host): (String, String) = (row.get(6)?, row.get(7)?);
             let mut once = HashSet::new();

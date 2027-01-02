@@ -12,6 +12,7 @@ pub use read::{Entry, Known, Reader};
 pub(crate) use write::{bare_title, cut, file_type, language};
 pub use write::{Added, Writer};
 
+use rusqlite::types::{Value, ValueRef};
 use serde::{Deserialize, Serialize};
 use vanta_core::api::{
     Millis,
@@ -20,6 +21,8 @@ use vanta_core::api::{
 
 /// A file of another format is refused, and the builder makes a new one.
 pub const FORMAT: i32 = 1;
+/// What is kept of one document. More would be a book, and no question needs all of it.
+const LONGEST_TEXT: usize = 60_000;
 /// `VANT`
 const MARK: i32 = 0x5641_4e54;
 
@@ -138,6 +141,21 @@ const KINDS: [SearchKind; 7] = [
     SearchKind::Shopping,
     SearchKind::Discussions,
 ];
+
+/// A text as it stands in the file: smaller when that helps, which makes room for a third more documents.
+fn pack(text: &str) -> Value {
+    let small = miniz_oxide::deflate::compress_to_vec(text.as_bytes(), 8);
+    if small.len() < text.len() { Value::Blob(small) } else { Value::Text(text.into()) }
+}
+
+/// The file may have been downloaded: a text that is broken, or would become larger than any the writer takes, is none.
+fn unpack(text: ValueRef) -> String {
+    match text {
+        ValueRef::Text(text) => String::from_utf8_lossy(text).into_owned(),
+        ValueRef::Blob(small) => miniz_oxide::inflate::decompress_to_vec_with_limit(small, LONGEST_TEXT).ok().and_then(|t| String::from_utf8(t).ok()).unwrap_or_default(),
+        _ => String::new(),
+    }
+}
 
 /// A number for a text that is the same on every computer and in every version.
 pub(crate) fn hash(text: &str) -> i64 {
