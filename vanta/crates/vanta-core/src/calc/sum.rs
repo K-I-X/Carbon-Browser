@@ -278,6 +278,10 @@ impl<'a> Sum<'a> {
         let mut text = String::new();
         let mut at = digits(0);
         text.push_str(&self.rest[..at]);
+        // `0x80070005` is a code, not nought times something.
+        if text == "0" && matches!(bytes.get(1), Some(b'x' | b'X')) {
+            return None;
+        }
         let mut point = false;
         if !self.arguments && bytes.get(at) == Some(&b',') {
             if (1..=3).contains(&at) && digits(at + 1) == 3 {

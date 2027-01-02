@@ -167,7 +167,7 @@ mod tests {
         for text in [
             "", "otters", "what is 3.5", "2024", "3.5", "-5", "2024-05-01", "555-123-4567", "+1 555 1234", "1/0", "0^-1", "5 mod 0",
             "sqrt(-1)", "ln(0)", "2 +", "(2+3", "2+3)", "1.2.3", "192.168.1.1", "10 km in kg", "5 usd in eur", "e", "pi day", "c++",
-            "10 apples", "3 m", "iphone 15", "windows 11", "200!", "1e999", "a+b", "rtx 4080", "1 2", "10:30", "max()", "-300 c to f",
+            "10 apples", "3 m", "iphone 15", "windows 11", "200!", "1e999", "a+b", "rtx 4080", "0x80070005", "0x1A + 1", "1 2", "10:30", "max()", "-300 c to f",
             "500 days of summer", "1,2,3", "in", "to", "day to day", "c to f", "9^9^9^9", "ＡＢＣ", "İ+1",
         ] {
             assert_eq!(answer(text), None, "{text}");
