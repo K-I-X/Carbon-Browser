@@ -88,13 +88,23 @@ pub enum Stage {
     Complete,
 }
 
-/// The page broke. Reloading it clears this.
+/// Why there is no page to see. Loading it again clears this.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum Trouble {
     Crashed,
+    /// It is still there, and may answer again.
     Frozen,
+    /// This computer has no connection.
+    Offline,
+    /// No website has this name.
+    NoSuchSite,
+    /// The website is there but takes no connection, or broke it off.
+    Refused,
+    TimedOut,
+    /// Anything else between VANTA and the website.
+    Unreachable,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]

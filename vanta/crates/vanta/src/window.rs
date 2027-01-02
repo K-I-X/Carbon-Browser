@@ -387,7 +387,7 @@ impl Window {
         Size { w: r.right as f64 / scale, h: r.bottom as f64 / scale }
     }
 
-    fn edges(&self, r: &Rect) -> Edges {
+    pub fn edges(&self, r: &Rect) -> Edges {
         let s = self.scale();
         let at = |v: f64| (v * s).round() as i32;
         Edges { left: at(r.x), top: at(r.y), right: at(r.x + r.w), bottom: at(r.y + r.h) }

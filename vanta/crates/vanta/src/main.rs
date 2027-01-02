@@ -22,6 +22,7 @@ mod qa;
 mod scene;
 mod start;
 mod thumbs;
+mod tools;
 mod view;
 mod wallpaper;
 mod watch;

@@ -38,6 +38,8 @@ const WAIT: Duration = Duration::from_secs(1);
 #[derive(Default)]
 pub struct Downloads {
     list: RefCell<Vec<Rc<One>>>,
+    /// Files a Ghost window made itself. Elsewhere they are in the store.
+    made: RefCell<Vec<Download>>,
     /// The interface has asked for the list, so it can show one. Until then the engine shows its own.
     shown: Cell<bool>,
 }
@@ -75,6 +77,7 @@ impl Downloads {
     pub fn forget_ghost(&self) {
         let gone: Vec<_> = self.list.borrow_mut().extract_if(.., |one| one.private).collect();
         gone.iter().for_each(|one| one.stop());
+        self.made.take();
     }
 
     /// VANTA ends. What had arrived of them is deleted; the list says so the next time.
@@ -89,7 +92,9 @@ impl Downloads {
         let mut all: Vec<Download> = self.list.borrow().iter().filter(mine).map(|one| one.now.borrow().clone()).collect();
         // The person is still being asked where it goes.
         all.retain(|d| !d.name.is_empty());
-        if !window.ghost {
+        if window.ghost {
+            all.extend(self.made.borrow().iter().cloned());
+        } else {
             let kept = app().stored(store::all).await?;
             let new: Vec<_> = kept.into_iter().filter(|kept| all.iter().all(|d| d.id != kept.id)).collect();
             all.extend(new);
@@ -158,12 +163,40 @@ impl Downloads {
         Ok(())
     }
 
+    /// Puts a file VANTA made from a page on the list, such as a picture of it.
+    pub fn made(&self, page: &Page, path: &Path, size: f64) -> Download {
+        let url = page.view.source();
+        let file = Download {
+            id: vanta_core::new_id(),
+            page: url.clone(),
+            url,
+            name: path.file_name().unwrap_or_default().to_string_lossy().into(),
+            path: path.to_string_lossy().into(),
+            state: DownloadState::Done,
+            received: size,
+            total: Some(size),
+            started: now(),
+            ended: Some(now()),
+            ..Default::default()
+        };
+        if page.profile.private {
+            self.made.borrow_mut().push(file.clone());
+        } else {
+            let kept = file.clone();
+            app().keep("keeping a file on the list", move |db| store::save(db, &kept));
+        }
+        tell("downloads.changed", &file, page.profile.private);
+        file
+    }
+
     /// Takes them off the list, except those still on their way.
     pub async fn remove(&self, mut ids: Vec<Id>, window: &Window) -> Result<()> {
         ids.retain(|id| !self.one(id, window).is_some_and(|one| one.goes()));
         let gone: Vec<_> = self.list.borrow_mut().extract_if(.., |one| one.private == window.ghost && ids.contains(&one.now.borrow().id)).collect();
         drop(gone);
-        if !window.ghost {
+        if window.ghost {
+            self.made.borrow_mut().retain(|d| !ids.contains(&d.id));
+        } else {
             let ids = ids.clone();
             app().stored(move |db| store::remove(db, &ids)).await?;
         }

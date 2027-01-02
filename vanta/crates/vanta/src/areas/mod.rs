@@ -15,6 +15,7 @@ pub mod search;
 mod settings;
 mod spaces;
 mod tabs;
+mod tools;
 mod window;
 
 pub async fn run(from: &Rc<Window>, request: Request) -> Result<Value> {
@@ -32,6 +33,7 @@ pub async fn run(from: &Rc<Window>, request: Request) -> Result<Value> {
         "bookmarks" => bookmarks::run(from, read(args)?).await,
         "downloads" => downloads::run(from, read(args)?).await,
         "find" => find::run(from, read(args)?).await,
+        "tools" => tools::run(from, read(args)?).await,
         "address" => address::run(from, read(args)?).await,
         other => bail!("There is no area called {other}"),
     }

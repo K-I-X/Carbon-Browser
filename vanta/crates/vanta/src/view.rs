@@ -55,24 +55,6 @@ impl Engine {
         text(|t| unsafe { self.environment.BrowserVersionString(t) })
     }
 
-    /// The engine's processes: their ids, and what kind each is (0 is the one that runs the others).
-    #[cfg(feature = "qa")]
-    pub fn processes(&self) -> Vec<(i32, i32)> {
-        unsafe {
-            let Ok(all) = self.environment.GetProcessInfos() else { return vec![] };
-            let mut count = 0;
-            _ = all.Count(&mut count);
-            let one = |at| {
-                let info = all.GetValueAtIndex(at).ok()?;
-                let (mut id, mut kind) = (0, COREWEBVIEW2_PROCESS_KIND::default());
-                info.ProcessId(&mut id).ok()?;
-                info.Kind(&mut kind).ok()?;
-                Some((id, kind.0))
-            };
-            (0..count).filter_map(one).collect()
-        }
-    }
-
     /// Answers when the engine's process has ended and its files are closed.
     pub fn ended(&self) -> Result<exec::Receiver<()>> {
         let (sender, receiver) = exec::answer();
@@ -242,7 +224,20 @@ impl View {
     /// Runs a script in the page and returns what it came to. `ExecuteScript` would count as the person's own click and
     /// let the page open pop-ups and play sound.
     pub async fn eval(&self, script: &str) -> Result<serde_json::Value> {
-        let args = json!({ "expression": script, "returnByValue": true, "awaitPromise": true, "userGesture": false });
+        self.evaluate(json!({ "expression": script, "returnByValue": true, "awaitPromise": true, "userGesture": false })).await
+    }
+
+    /// The same, but apart from the page's own scripts, which can't change what it finds there. `person` is for what the
+    /// person just asked for: some things a page may only do then.
+    pub async fn eval_apart(&self, script: &str, person: bool) -> Result<serde_json::Value> {
+        let tree = self.devtools("Page.getFrameTree", json!({})).await?;
+        let world = json!({ "frameId": tree["frameTree"]["frame"]["id"], "worldName": "vanta" });
+        let world = self.devtools("Page.createIsolatedWorld", world).await?;
+        let world = &world["executionContextId"];
+        self.evaluate(json!({ "expression": script, "contextId": world, "returnByValue": true, "awaitPromise": true, "userGesture": person })).await
+    }
+
+    async fn evaluate(&self, args: serde_json::Value) -> Result<serde_json::Value> {
         let mut answer = self.devtools("Runtime.evaluate", args).await?;
         if let Some(error) = answer.get("exceptionDetails") {
             bail!("the script failed: {}", error["exception"]["description"].as_str().unwrap_or("no reason given"));

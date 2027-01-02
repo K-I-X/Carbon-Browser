@@ -1,5 +1,6 @@
 //! Which tabs have a page, and where it is.
 use super::*;
+use crate::view::View;
 
 impl App {
     pub fn engine(&self) -> Option<Engine> {
@@ -10,12 +11,21 @@ impl App {
         self.pages.borrow().get(tab).cloned()
     }
 
+    pub fn all_pages(&self) -> Vec<Rc<Page>> {
+        self.pages.borrow().values().cloned().collect()
+    }
+
+    /// The view of any page with these cookies and settings.
+    pub fn view_with(&self, profile: &Profile) -> Option<Rc<View>> {
+        self.pages.borrow().values().find(|page| page.profile == *profile).map(|page| page.view.clone())
+    }
+
     pub fn active_page(&self, window: &Window) -> Option<Rc<Page>> {
         self.page(&self.active_tab(&window.id)?)
     }
 
     /// Whose cookies a tab's page uses: everyone's, its Space's own, or a Ghost window's.
-    pub(super) fn profile_of(&self, tab: &str) -> Option<Profile> {
+    pub fn profile_of(&self, tab: &str) -> Option<Profile> {
         let book = self.book.borrow();
         let tab = book.tab(tab)?;
         if tab.space == GHOST {

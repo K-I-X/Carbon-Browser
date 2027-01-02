@@ -62,6 +62,8 @@ pub struct Page {
     connection: RefCell<String>,
     /// Its `https` was VANTA's guess, so `http` may be tried once.
     pub guessed: Cell<bool>,
+    /// What it shows now is the engine's own page about what went wrong.
+    failed: Cell<bool>,
     /// It has shown something, so "about:blank" is no longer just the empty start.
     begun: Cell<bool>,
     /// The shortcut that waits for what the page does with its key.
@@ -135,6 +137,7 @@ pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: 
         visit: RefCell::default(),
         connection: RefCell::default(),
         guessed: Cell::default(),
+        failed: Cell::default(),
         begun: Cell::new(by.is_some()),
         asked_key: RefCell::default(),
     });
@@ -497,9 +500,10 @@ fn listen(page: &Rc<Page>) -> Result<()> {
         if page.finding.replace(false) {
             page.tell_found();
         }
+        page.failed.set(args.is_some_and(|a| flag(|f| unsafe { a.IsErrorPage(f) })));
         app().first_page();
         app().update(&page.tab, |t| (t.stage, t.camera, t.microphone, t.color) = (Some(Stage::Answered), false, false, None));
-        if page.fresh.take() && !args.is_some_and(|a| flag(|f| unsafe { a.IsErrorPage(f) })) {
+        if page.fresh.take() && !page.failed.get() {
             let sent = app().arrivals.borrow_mut().remove(&page.tab);
             // The first page of a tab that nobody sent anywhere is the one it had the last time.
             let restored = sent.is_none() && page.visit.borrow().is_empty();
@@ -514,9 +518,12 @@ fn listen(page: &Rc<Page>) -> Result<()> {
     on!(events, core, add_NavigationCompleted, remove_NavigationCompleted, NavigationCompletedEventHandler, |args| {
         let page = still(&me)?;
         let ok = args.as_ref().is_none_or(|a| flag(|f| unsafe { a.IsSuccess(f) }));
-        let mut why = COREWEBVIEW2_WEB_ERROR_STATUS::default();
+        let (mut why, mut answer) = (COREWEBVIEW2_WEB_ERROR_STATUS::default(), 0);
         if let Some(args) = &args {
-            unsafe { args.WebErrorStatus(&mut why)? };
+            unsafe {
+                args.WebErrorStatus(&mut why)?;
+                args.cast::<ICoreWebView2NavigationCompletedEventArgs2>()?.HttpStatusCode(&mut answer)?;
+            }
         }
         let guessed = page.guessed.replace(false);
         let unreachable = matches!(
@@ -527,7 +534,7 @@ fn listen(page: &Rc<Page>) -> Result<()> {
                 | COREWEBVIEW2_WEB_ERROR_STATUS_TIMEOUT
                 | COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN
         );
-        if !ok && guessed && unreachable
+        if !ok && guessed && unreachable && answer == 0
             && let Some(rest) = page.view.source().strip_prefix("https://")
         {
             let plain = format!("http://{rest}");
@@ -538,7 +545,9 @@ fn listen(page: &Rc<Page>) -> Result<()> {
             });
             return Ok(());
         }
-        app().update(&page.tab, |t| (t.loading, t.stage) = (false, Some(Stage::Complete)));
+        // A website that answers, even with "not found", says itself what is wrong.
+        let trouble = if page.failed.get() && answer == 0 { failure(why) } else { None };
+        app().update(&page.tab, |t| (t.loading, t.stage, t.trouble) = (false, Some(Stage::Complete), trouble));
     });
     let me = here();
     on!(events, core, add_FaviconChanged, remove_FaviconChanged, FaviconChangedEventHandler, |_| {
@@ -767,9 +776,37 @@ pub fn trouble(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> Option<Trouble> {
     }
 }
 
+/// Why a page couldn't load. About a certificate the engine's own page has the last word, since only there a person can
+/// see what is wrong with it.
+fn failure(why: COREWEBVIEW2_WEB_ERROR_STATUS) -> Option<Trouble> {
+    match why {
+        COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_COMMON_NAME_IS_INCORRECT
+        | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_EXPIRED
+        | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_IS_INVALID
+        | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_REVOKED
+        | COREWEBVIEW2_WEB_ERROR_STATUS_CLIENT_CERTIFICATE_CONTAINS_ERRORS
+        | COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED => None,
+        COREWEBVIEW2_WEB_ERROR_STATUS_DISCONNECTED => Some(Trouble::Offline),
+        COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED => Some(Trouble::NoSuchSite),
+        COREWEBVIEW2_WEB_ERROR_STATUS_CANNOT_CONNECT
+        | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED
+        | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_RESET
+        | COREWEBVIEW2_WEB_ERROR_STATUS_SERVER_UNREACHABLE => Some(Trouble::Refused),
+        COREWEBVIEW2_WEB_ERROR_STATUS_TIMEOUT => Some(Trouble::TimedOut),
+        _ => Some(Trouble::Unreachable),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bad_certificate_is_left_to_the_engine() {
+        assert_eq!(failure(COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_EXPIRED), None);
+        assert_eq!(failure(COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED), Some(Trouble::NoSuchSite));
+        assert_eq!(failure(COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN), Some(Trouble::Unreachable));
+    }
 
     #[test]
     fn what_a_page_says_is_only_believed_in_its_own_form() {

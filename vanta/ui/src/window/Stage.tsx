@@ -150,12 +150,12 @@ export function Stage() {
 }
 
 function PaneBox({ tab, hidden = false, many, front, split }: { tab: Tab; hidden?: boolean; many: boolean; front: boolean; split: Split | undefined }) {
-  const ref = useMemo(() => holder(tab.id), []), own = isOwnPage(tab.url), broken = tab.trouble === "crashed";
+  const ref = useMemo(() => holder(tab.id), []), own = isOwnPage(tab.url), broken = !!tab.trouble && tab.trouble !== "frozen";
   // A page of its own tells the program itself when it gets the keyboard; one drawn here has to say so.
   const choose = () => own && many && !front && act.send({ cmd: "activate", tab: tab.id });
   return (
     <div class="w-pane" ref={ref} hidden={hidden} data-front={(many && front) || undefined} data-own={own || undefined} onPointerDownCapture={choose} onFocusIn={choose}>
-      {own ? <OwnPage tab={tab} /> : broken ? <Crashed tab={tab} /> : <div class="w-hole" ref={pane(tab.id)} />}
+      {own ? <OwnPage tab={tab} /> : broken ? <Broken tab={tab} /> : <div class="w-hole" ref={pane(tab.id)} />}
       {tab.trouble === "frozen" && (
         <div class="w-frozen" role="alert" ref={over}>
           <span>This page isn’t answering.</span>
@@ -167,13 +167,24 @@ function PaneBox({ tab, hidden = false, many, front, split }: { tab: Tab; hidden
     </div>
   );
 }
-const Crashed = ({ tab }: { tab: Tab }) => (
-  <div class="w-broken">
-    <Empty icon="warning" title="This page stopped working" action={<Key look="main" onClick={() => act.send({ cmd: "reload", tab: tab.id, hard: false })}>Reload</Key>}>
-      Something went wrong inside it. Your other tabs are fine. Text you typed here may be gone.
-    </Empty>
-  </div>
-);
+const WHY: Record<Exclude<NonNullable<Tab["trouble"]>, "frozen">, [title: string, text: (site: string) => string]> = {
+  crashed: ["This page stopped working", () => "Something went wrong inside it. Your other tabs are fine. Text you typed here may be gone."],
+  offline: ["You’re offline", () => "This computer has no connection to the internet. Check the Wi-Fi or the cable, then try again."],
+  noSuchSite: ["There is no such website", (site) => `Nothing is found under ${site}. Check how it is spelled.`],
+  refused: ["This website doesn’t answer", (site) => `${site} took no connection. It may be down for a while.`],
+  timedOut: ["This website takes too long", (site) => `${site} didn’t answer in time. It may be busy, or your connection is slow.`],
+  unreachable: ["This page couldn’t be loaded", (site) => `Something went wrong between VANTA and ${site}.`],
+};
+function Broken({ tab }: { tab: Tab }) {
+  const [title, text] = WHY[tab.trouble as keyof typeof WHY], crashed = tab.trouble === "crashed";
+  return (
+    <div class="w-broken" role="alert">
+      <Empty icon="warning" title={title} action={<Key look="main" onClick={() => act.send({ cmd: "reload", tab: tab.id, hard: false })}>{crashed ? "Reload" : "Try again"}</Key>}>
+        {text(URL.parse(tab.url)?.host || "this address")}
+      </Empty>
+    </div>
+  );
+}
 
 /** What can be done with one page of a split: a small bar at its top edge that opens when pointed at. */
 function Grip({ tab, split }: { tab: Tab; split: Split }) {
