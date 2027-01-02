@@ -1,0 +1,55 @@
+/* Browser layout; controls are the official shadcn/ui sources. */
+:root { --radius: .625rem; --background:#fcfbf8; --foreground:#262421; --card:#fff; --card-foreground:#262421; --popover:#fff; --popover-foreground:#262421; --primary:#262421; --primary-foreground:#fcfbf8; --secondary:#f2efea; --secondary-foreground:#262421; --muted:#f2efea; --muted-foreground:#6e685f; --accent:#efebe5; --accent-foreground:#262421; --border:#ebe7e0; --input:#e2ddd5; --ring:#a29b91; --sidebar:#f6f4f0; --sidebar-foreground:#2e2b28; --sidebar-accent:#fff; --sidebar-border:#e8e4dd; --chrome:#f6f4f0;
+ --pop:#8fb3ff; --ink:#10162a; --font-display:"Fraunces Variable",Georgia,serif; }
+.dark { --background:#1c1c1e; --foreground:#f2f2f3; --card:#242426; --card-foreground:#f2f2f3; --popover:#29292c; --popover-foreground:#f2f2f3; --primary:#f2f2f3; --primary-foreground:#1c1c1e; --secondary:#2c2c2f; --secondary-foreground:#f2f2f3; --muted:#2c2c2f; --muted-foreground:#a1a1a8; --accent:#333336; --accent-foreground:#fafafa; --border:#ffffff15; --input:#ffffff1f; --ring:#8e8e95; --sidebar:#151517; --sidebar-foreground:#ededef; --sidebar-accent:#2c2c2f; --sidebar-border:#ffffff12; --chrome:#151517;
+ --pop:#8fb3ff; --ink:#10162a; }
+html,body,#root { width:100%;height:100%;margin:0;overflow:hidden;background:var(--background);font-family:"Geist Variable",sans-serif; }
+body { font-size:13px;-webkit-font-smoothing:antialiased;user-select:none; }
+button,[role="menuitem"],[cmdk-item] { cursor:default; }
+button { transition:background-color 200ms var(--ease-flow),color 200ms var(--ease-flow),opacity 200ms var(--ease-flow),box-shadow 200ms var(--ease-flow),border-color 200ms var(--ease-flow),scale 240ms var(--ease-spring); }
+svg { stroke-width:1.5; }
+kbd { font-family:inherit;font-size:10px;color:var(--muted-foreground);white-space:nowrap; }
+.carbon-mark { display:flex;gap:6px;align-items:center;justify-content:center;margin-bottom:18px;color:var(--foreground); }
+.carbon-mark i { display:block;width:6px;height:28px;border-radius:4px;background:currentColor; }
+.carbon-mark.is-small { gap:3px;margin:0; } .carbon-mark.is-small i { width:3.5px;height:15px;border-radius:2px; }
+@keyframes spin { to{transform:rotate(360deg)} }.spin { animation:spin .9s linear infinite; }
+[data-slot="dialog-overlay"],[data-slot="alert-dialog-overlay"] { background:#0007;backdrop-filter:blur(8px); }
+[data-slot="dialog-content"],[data-slot="alert-dialog-content"] { border:1px solid var(--input);background:var(--card);box-shadow:0 32px 100px #0008,0 4px 18px #0004,inset 0 1px 0 #ffffff07;border-radius:18px; }
+[data-slot="dialog-title"] { font-size:21px;letter-spacing:-.55px;font-weight:550; }[data-slot="dialog-description"] { font-size:12px;line-height:1.7;color:var(--muted-foreground); }
+[data-slot="dropdown-menu-content"],[data-slot="context-menu-content"],[data-slot="select-content"] { background:var(--popover);border:1px solid var(--input);border-radius:13px;padding:6px;box-shadow:0 14px 40px #0005,0 2px 8px #0003,inset 0 1px 0 #ffffff05; }
+[data-slot="dropdown-menu-item"],[data-slot="context-menu-item"] { font-size:12px;min-height:34px;border-radius:7px;gap:11px;padding:8px 10px;transition:background-color 140ms var(--ease-flow),color 140ms var(--ease-flow); }
+[data-slot="dropdown-menu-item"],[data-slot="context-menu-item"] { font-size:12px;min-height:34px;border-radius:7px;gap:11px;padding:8px 10px;transition:background-color 140ms var(--ease-flow),color 140ms var(--ease-flow); }
+[data-slot="tooltip-content"] { font-size:11px;border:1px solid var(--border);background:var(--popover);color:var(--foreground);border-radius:6px;box-shadow:0 4px 15px #0004; }
+[data-sonner-toast].carbon-toast { min-height:35px;max-height:36px;padding:9px 14px;border-radius:7px;font-size:11px;overflow:hidden;white-space:nowrap; }
+[data-sonner-toast].carbon-toast [data-title] { overflow:hidden;text-overflow:ellipsis; }
+/* Undo after a delete (Undo.tsx): the button stays readable in the slim toast. */
+[data-sonner-toast].undo-toast [data-button] { height:22px; padding:0 10px; margin-left:auto; border-radius:5px; font-size:11px; font-weight:600; }
+[data-sonner-toaster],[data-sonner-toast] { pointer-events:none!important; }
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important; } }
+@keyframes carbon-suggest { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+[data-slot="dialog-title"] { font-weight:480; letter-spacing:-.015em; }
+.carbon-mark.is-live i { animation:carbon-live .9s ease-in-out infinite alternate; } .carbon-mark.is-live i:last-child { animation-delay:-.45s; }
+@keyframes carbon-live { from { transform:scaleY(.45); } to { transform:scaleY(1); } }
+
+/* An AI drives the page in view: a glow at the page's edge and its controls floating over it (PageControl). */
+[data-kind=claude] { --drive:#de7d58; } [data-kind=chatgpt] { --drive:#3fb79a; } [data-kind=grok] { --drive:#a6d930; }
+[data-slot=dropdown-menu-content], [data-slot=context-menu-content], [data-slot=select-content] { scrollbar-width:thin; scrollbar-color:color-mix(in oklab,var(--foreground) 18%,transparent) transparent; }
+.is-unread { display:inline-block; flex:none; width:8px; height:8px; border-radius:50%; background:#678fff; }
+.is-needs { display:inline-block; width:7px; height:7px; border-radius:50%; background:#c98e00; }
+
+
+/* tab groups */
+[data-color="blue"] { --group:#3b82f6; } [data-color="green"] { --group:#22a06b; } [data-color="amber"] { --group:#d99a1e; } [data-color="rose"] { --group:#e0527a; }
+[data-color="violet"] { --group:#8b5cf6; } [data-color="cyan"] { --group:#0ea5b7; } [data-color="orange"] { --group:#ea7a2f; } [data-color="grey"] { --group:#8a8f98; }
+html.is-waiting #root { opacity:0; }
+[data-slot=select-content] { z-index:100; }
+
+/* The intro (Intro.tsx): a dark layer the companion wakes up on. One clock: every cue is a delay from the start, in step
+   with sounds/intro.ogg and the "wake" clip. The bloom is a hole in the dark layer growing out of the companion, so it
+   ends on whatever is behind: the welcome's own background in light or dark, or the app when it's replayed. */
+@property --bloom { syntax:"<length>"; inherits:false; initial-value:-90px; }
+
+/* Carbon's companions as cards, in the library and in setup: a faint tint of the companion's color with a border in it,
+   its mascot whole on a soft glow of the color (it waves when you point at the card), the name, the role in small caps
+   and what to expect. Hire is a ghost button that takes the color on hover; Hired is a soft check. */
+:root { --font-ui:"Geist Variable",ui-sans-serif,system-ui,sans-serif; --soft:#71717a; } .dark { --soft:#a1a1aa; }

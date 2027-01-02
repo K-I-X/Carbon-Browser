@@ -44,7 +44,7 @@ export function HomeRail({ view, setView, profile, onSettings }: { view: HomeVie
 export function CompanionSwitch({ ai, companion, onPick, onEdit }: { ai: AiState; companion: Companion; onPick: (id: string) => void; onEdit: (c: Companion) => void }) {
  const row = useRef<HTMLDivElement>(null)
  useEffect(() => { row.current?.querySelector(".mate-switch-on")?.scrollIntoView({ block: "nearest", inline: "nearest" }) }, [companion.id])
- // In the team's order, so a pick opens into the name pill where it stands and the last one closes (App.css)
+ // In the team's order, so a pick opens into the name pill where it stands and the last one closes (styles/home.css)
  const shown = [...ai.companions ?? []]
  if (!shown.includes(companion)) shown.unshift(companion)
  return <div ref={row} className="mate-switch" role="radiogroup" aria-label="Who to work with">

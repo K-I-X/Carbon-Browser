@@ -9,7 +9,7 @@ import { play, type Playing } from "./sound"
 // Carbon's intro, about five seconds, in step with sounds/intro.ogg and the companion's "wake" gesture (Mascot.tsx): the
 // window is dark and the companion asleep; a spark drifts in and lands in its chest at 1.0 s; it wakes, stretches and
 // gives a little shake; from 3.0 s light blooms out of it and fills the window with the theme's own background; Carbon's
-// name comes into focus below it, and it turns to wave at you. Plain CSS on one clock (App.css, "The intro"), no video.
+// name comes into focus below it, and it turns to wave at you. Plain CSS on one clock (styles/welcome.css, "The intro"), no video.
 // Reduced motion gets a short fade and no sound. A click, Space, Enter or Escape skips it.
 const LENGTH = 5100, REDUCED = 1400, WAIT = 2500
 
