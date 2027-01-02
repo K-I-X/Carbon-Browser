@@ -6,6 +6,7 @@ for (const layout of ["vertical", "horizontal"]) {
   const page = await open(`set=tabs.layout:${layout}`), side = layout === "vertical";
   // What the Windows tests look for.
   for (const name of ["New tab", "Address", "Minimize", "Maximize", "Close"]) assert.ok(await page.locator(`[aria-label="${name}"]`).count(), `${layout}: ${name}`);
+  assert.equal(await page.evaluate(() => document.querySelector('[aria-label="New tab"]').tagName), "BUTTON");
   const now = await report(page), [hole] = now.panes, place = await page.locator(".w-hole").boundingBox();
   assert.deepEqual(hole.rect, { x: place.x, y: place.y, w: place.width, h: place.height }, "the page has a place");
   assert.ok(now.maximize && now.drag.length && now.noDrag.length > 3 && !now.modal);
@@ -13,7 +14,7 @@ for (const layout of ["vertical", "horizontal"]) {
   await row(page, "Redshift").click();
   await until("a click goes to a tab", async () => (await book(page)).active === (await book(page)).tabs.find((t) => t.title.startsWith("Redshift")).id);
   const before = (await book(page)).tabs.length;
-  await page.locator('[aria-label="New tab"]').click();
+  await page.locator('[aria-label="New tab"]').first().click();
   await until("a new tab", async () => (await book(page)).tabs.length === before + 1);
   await until("ready for an address", () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Address"));
   await page.keyboard.type("x");

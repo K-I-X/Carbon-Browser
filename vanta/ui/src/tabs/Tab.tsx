@@ -15,7 +15,7 @@ import { between } from "./rows";
 import { since } from "./times";
 
 /** Drawn again only when what it is given is another: with 200 tabs, one that changes must not draw the others. */
-function steady<P extends object>(Inner: FunctionComponent<P>) {
+export function steady<P extends object>(Inner: FunctionComponent<P>) {
   return class extends Component<P> {
     override shouldComponentUpdate(next: P) {
       return Object.keys(next).some((key) => next[key as keyof P] !== this.props[key as keyof P]);
@@ -95,7 +95,7 @@ function Rename({ value, label, done }: { value: string; label: string; done: (n
 
 export type Where = "side" | "top";
 /** Ids of the tabs in the order they are seen, in every list of the window. */
-const order = () => [...document.querySelectorAll<HTMLElement>(".t-list .t-row, .t-grid .t-pic")].flatMap((r) => (r.dataset.tabs ?? "").split(" ").filter(Boolean));
+const order = () => [...document.querySelectorAll<HTMLElement>(document.querySelector(".t-grid") ? ".t-grid .t-pic" : ".t-list .t-row")].flatMap((r) => (r.dataset.tabs ?? "").split(" ").filter(Boolean));
 /** What a click on a tab does, with Ctrl, Shift or the middle button too. */
 export function clicks(tab: Tab, go: () => void) {
   return {
@@ -111,11 +111,11 @@ export function clicks(tab: Tab, go: () => void) {
   };
 }
 
-const Name = ({ id, name, rename, save }: { id: string; name: string; rename: boolean; save: (name: string | null) => void }) =>
+export const Name = ({ id, name, rename, save }: { id: string; name: string; rename: boolean; save: (name: string | null) => void }) =>
   rename ? <Rename value={name} label={`Name for ${name}`} done={(to) => to !== null && to.trim() !== name && save(to.trim() || null)} /> : <span class="t-name"><span dir="auto" id={`n-${id}`}>{name}</span></span>;
 /** The lines that show which folders a row is in. `lines` is their colours, outermost first. */
 const Lines = ({ lines }: { lines: string }) => <>{lines && lines.split("|").map((c, i) => <i key={i} class="t-line" style={{ "--c": c, "--i": `${i}` }} />)}</>;
-const Close = ({ tab }: { tab: Tab }) => (
+export const Close = ({ tab }: { tab: Tab }) => (
   <button type="button" class="t-x" data-still tabIndex={-1} aria-label={`Close ${act.nameOf(tab)}`} onClick={(e) => (e.stopPropagation(), act.close([tab.id]))} onDblClick={(e) => e.stopPropagation()}><Icon name="close" size={14} /></button>
 );
 
@@ -132,7 +132,7 @@ interface Common {
 export const TabRow = steady(({ tab, on, picked, pin = false, bare = false, where, depth, lines, stop, rename, size }: Common & { tab: Tab; on: boolean; picked: boolean; pin?: boolean; bare?: boolean }) => {
   const name = act.nameOf(tab), state = stateOf(tab);
   return (
-    <div class="t-row" role="treeitem" aria-level={depth + 1} aria-selected={on} aria-label={state ? `${name}, ${state.toLowerCase()}` : name} tabIndex={stop ? 0 : -1}
+    <div class="t-row" role="treeitem" aria-level={depth + 1} aria-selected={on} {...(state ? { "aria-label": `${name}, ${state.toLowerCase()}` } : { "aria-labelledby": `n-${tab.id}` })} tabIndex={stop ? 0 : -1}
       data-id={tab.id} data-tab={tab.id} data-tabs={tab.id} data-name={name} data-on={on || undefined} data-picked={picked || undefined} data-pin={pin || undefined} data-bare={bare || undefined}
       data-life={tab.life} data-sound={tab.audible || tab.muted || undefined} style={{ "--d": `${depth}` }}
       {...clicks(tab, () => act.activate(tab.id))} onDblClick={() => where === "side" && !pin && (act.renaming.value = tab.id)} onContextMenu={(e) => tabMenu(e, tab.id, where)}>

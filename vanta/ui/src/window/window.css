@@ -50,6 +50,8 @@
 .w-stage { position: fixed; }
 #app > .w-stage { pointer-events: none; }
 .w-stage > * { pointer-events: auto; }
+/* What is carried over the page is dropped on the page area. */
+:root[data-carrying] #app > .w-stage { pointer-events: auto; }
 .w-pane { position: absolute; border-radius: var(--r-pane); }
 /* A web page lies under this one, so the mouse belongs to it. */
 .w-pane:not([data-own]) { pointer-events: none; }

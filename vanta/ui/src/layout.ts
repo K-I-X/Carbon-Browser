@@ -14,11 +14,15 @@ interface Mark {
 }
 
 const marks = new Map<Element, Mark>();
+/** In the order they lie: a page on its way through the window (`data-top`) is above the others. */
+const stacked = () => [...marks].sort(([a], [b]) => Number(!!a.closest("[data-top]")) - Number(!!b.closest("[data-top]")));
 let modals = 0;
 let sent = "";
 let frame = 0;
 /** Some parts are made before the program is there to be told about them. */
 let watching = false;
+/** Did a page move since the last frame? */
+let behind = false;
 
 const seen = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => remeasure());
 
@@ -36,7 +40,7 @@ function opacityOf(element: Element) {
 
 export function measure(): LayoutReport {
   const report: LayoutReport & { previews: Pane[] } = { width: innerWidth, height: innerHeight, panes: [], previews: [], over: [], modal: modals > 0, drag: [], noDrag: [], maximize: null };
-  for (const [element, { role, tab }] of marks) {
+  for (const [element, { role, tab }] of stacked()) {
     const rect = rectOf(element);
     if (rect.w < 1 || rect.h < 1) continue;
     if (role === "pane" || role === "preview") {
@@ -56,9 +60,11 @@ function send() {
   if (!watching) return;
   const report = measure();
   const text = JSON.stringify(report);
+  if (text === sent && !behind) return;
+  behind = uncover();
+  if (behind) remeasure();
   if (text === sent) return;
   sent = text;
-  uncover(report);
   call("window", { cmd: "layout", report }).catch((error: unknown) => console.error(error));
 }
 /** Cheap to call often: it measures once per frame, and sends only what changed. Call it after `element.animate()`. */
@@ -82,34 +88,59 @@ export function follow(moving: () => boolean) {
   }, "draw");
 }
 
-/** The interface's painted grounds, with what they leave open: pages lie under it. */
-const grounds = new Map<HTMLElement, "panes" | "previews">();
-const grounded = (what: "panes" | "previews") => (element: HTMLElement | null) => {
+type Cuts = (page: Element) => boolean;
+/** What the interface paints, with what leaves it open: pages lie under it. */
+const grounds = new Map<HTMLElement, Cuts>();
+/** For something painted: it has a hole wherever one of these pages is. */
+export const around = (cuts: Cuts) => (element: HTMLElement | null) => {
   if (!element) return;
-  grounds.set(element, what);
+  grounds.set(element, cuts);
   sent = "";
   remeasure();
   return () => void grounds.delete(element);
 };
+/** Is it in the window itself, not in a card over it? */
+const inApp: Cuts = (page) => !!document.getElementById("app")?.contains(page);
 /** The window's own ground: around the pages, never over them. */
-export const aroundPanes = grounded("panes");
-/** The ground of something that shows many pages small: open at the previews beside it. */
-export const aroundPreviews = grounded("previews");
-const round = ({ rect: { x, y, w, h }, radius: r }: Pane, left: number, top: number) => {
-  const a = Math.min(r, w / 2, h / 2), [l, t] = [x - left, y - top];
-  return `M${l + a} ${t}h${w - 2 * a}a${a} ${a} 0 0 1 ${a} ${a}v${h - 2 * a}a${a} ${a} 0 0 1 ${-a} ${a}h${2 * a - w}a${a} ${a} 0 0 1 ${-a} ${-a}v${2 * a - h}a${a} ${a} 0 0 1 ${a} ${-a}z`;
-};
-function cut(element: HTMLElement, holes: Pane[]) {
-  const { left, top, width, height } = element.getBoundingClientRect();
-  element.style.clipPath = holes.length ? `path(evenodd, "M0 0H${width}V${height}H0z${holes.map((h) => round(h, left, top)).join("")}")` : "";
+export const aroundPages = around(inApp);
+/** What is left of `a` beside `b`: two holes in one place would close each other. */
+function beside(a: Rect & { r: number }, b: Rect) {
+  const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y), right = Math.min(a.x + a.w, b.x + b.w), low = Math.min(a.y + a.h, b.y + b.h);
+  if (right <= x || low <= y) return [a];
+  return [{ ...a, h: y - a.y }, { ...a, y: low, h: a.y + a.h - low }, { ...a, y, h: low - y, w: x - a.x }, { ...a, y, h: low - y, x: right, w: a.x + a.w - right }].filter((p) => p.w > 0 && p.h > 0).map((p) => ({ ...p, r: 0 }));
 }
-function uncover({ panes, previews = [] }: LayoutReport) {
-  const small = [...marks].filter(([e, m]) => m.role === "preview" && previews.some((p) => p.tab === m.tab) && e.isConnected);
-  const at = (inside: (e: Element) => boolean) => small.filter(([e]) => inside(e)).flatMap(([e, m]) => ({ tab: m.tab!, rect: rectOf(e), radius: parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0, opacity: 1 }));
-  for (const [element, what] of grounds) cut(element, what === "panes" ? panes : at((e) => !!element.parentElement?.contains(e)));
+function cut(element: HTMLElement, pages: Element[]) {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  const all = pages.map((page) => ({ ...(open.get(page) ?? rectOf(page)), r: parseFloat(getComputedStyle(page).borderTopLeftRadius) || 0 }));
+  const holes = all.flatMap((a, i) => all.slice(i + 1).reduce((parts, b) => parts.flatMap((p) => beside(p, b)), [a]));
+  const hole = ({ x, y, w, h, r: round }: (typeof all)[0]) => {
+    const r = Math.min(round, w / 2, h / 2);
+    return `M${x - left + r} ${y - top}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z`;
+  };
+  element.style.clipPath = holes.length ? `path(evenodd, "M0 0H${width}V${height}H0z${holes.map(hole).join("")}")` : "";
+}
+const were = new WeakMap<Element, Rect>();
+/** A page comes a frame after what is drawn here. So a place on its way is open only where the page was as well as is:
+ * otherwise a rim of nothing would show beside it. */
+let open = new Map<Element, Rect>();
+function shared(page: Element): Rect {
+  const now = rectOf(page), was = were.get(page) ?? now;
+  were.set(page, now);
+  const x = Math.max(now.x, was.x), y = Math.max(now.y, was.y), w = Math.min(now.x + now.w, was.x + was.w) - x, h = Math.min(now.y + now.h, was.y + was.h) - y;
+  return w > 0 && h > 0 ? { x, y, w, h } : now;
+}
+/** Says whether something is still on its way. */
+function uncover(): boolean {
+  const pages = stacked().filter(([e, m]) => (m.role === "pane" || m.role === "preview") && e.getBoundingClientRect().width >= 1).map(([e]) => e);
+  open = new Map(pages.map((page) => [page, shared(page)]));
+  for (const [element, cuts] of grounds) cut(element, pages.filter(cuts));
   // A card lies beside the interface and over it: what it shows is under both.
   const app = document.getElementById("app");
-  if (app) cut(app, at((e) => !app.contains(e)));
+  if (app) cut(app, pages.filter((e) => !inApp(e)));
+  return [...open].some(([page, { x, y, w, h }]) => {
+    const now = were.get(page)!;
+    return now.x !== x || now.y !== y || now.w !== w || now.h !== h;
+  });
 }
 
 // A ref is kept per role and tab, or a new function on every draw would make Preact unmark and mark again each time.

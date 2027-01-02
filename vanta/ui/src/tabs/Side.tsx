@@ -93,7 +93,7 @@ function List({ size }: { size: number }) {
   return (
     <div class="t-crowd">
       <div class="t-scroll scroll" ref={scroll} onScroll={remeasure}>
-        <div class="t-all" ref={inner} role="tree" aria-label="Tabs" aria-multiselectable="true" onKeyDown={(e) => keyDown(e, true)} {...cards("right", 460)}>
+        <div class="t-all" ref={inner} role="tree" aria-label="Tabs" aria-multiselectable="true" onKeyDown={(e) => keyDown(e, "down")} {...cards("right", 460)}>
           <Pins rows={text ? pins.filter((r) => fits(r, text)) : pins} size={size} grid={!narrow} />
           <div class="t-list" ref={ref} role="group">
             {draw(rows, "side", size, stop)}

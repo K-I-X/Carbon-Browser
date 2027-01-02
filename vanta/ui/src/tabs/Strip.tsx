@@ -106,7 +106,7 @@ export function Strip() {
           hover.onWheel();
           if (e.deltaY) all.current!.scrollLeft += e.deltaY;
         }}>
-          <div class="t-all" ref={inner} role="tree" aria-orientation="horizontal" aria-label="Tabs" aria-multiselectable="true" onKeyDown={(e) => keyDown(e, false)}>
+          <div class="t-all" ref={inner} role="tree" aria-orientation="horizontal" aria-label="Tabs" aria-multiselectable="true" onKeyDown={(e) => keyDown(e, "along")}>
             <div class="t-pins" ref={pinRef} role="group" aria-label="Pinned" data-waits={waits || undefined} data-empty={(!pins.length && !waits) || undefined}>{draw(pins, "top", size, stopAt(pins.map((r) => r.tabs.map((t) => t.id))), () => ({ pin: true }))}</div>
             <div class="t-list" role="group" ref={useRefs<HTMLDivElement>(ref, noDrag)}>
               {draw(rows, "top", size, stopAt(rows.map((r) => r.tabs.map((t) => t.id))), (row) => ({ bare: (wide.get(row.id) ?? 0) < TITLED && row.kind === "tab" }))}

@@ -6,11 +6,12 @@ import { focusAddress } from "./address";
 import { over } from "./layout";
 import { First } from "./pages/first";
 import { activeTab, win } from "./state/store";
+import { Overview } from "./tabs/Overview";
 import { Side } from "./tabs/Side";
 import { Strip } from "./tabs/Strip";
 import { Bar } from "./window/Bar";
 import "./window/commands";
-import { atTop, bare, barPeek, gone } from "./window/frame";
+import { atTop, bare, barPeek, gone, overview } from "./window/frame";
 import { Stage } from "./window/Stage";
 import { useRefs } from "./window/refs";
 import "./window/window.css";
@@ -22,11 +23,10 @@ effect(() => void document.documentElement.toggleAttribute("data-blurred", win.v
 export function App() {
   const top = atTop.value, away = bare.value, open = barPeek.open.value, tab = activeTab.value;
   // A new, empty tab is for typing an address.
-  useEffect(() => void (tab?.url.startsWith("vanta://newtab") && focusAddress()), [tab?.id]);
+  useEffect(() => void (tab?.url.startsWith("vanta://newtab") && focusAddress()), [tab?.id, overview.value]);
   const ref = useRefs<HTMLDivElement>((e) => (barPeek.ref(e), () => barPeek.ref(null)), over);
   return (
     <>
-      <Stage />
       {!gone.value && (
         <>
           <div class="w-top" ref={ref} data-away={away || undefined} data-open={(away && open) || undefined}>
@@ -37,6 +37,9 @@ export function App() {
           {!top && <Side />}
         </>
       )}
+      {/* After the bars, so the keyboard goes from them to the page. */}
+      <Stage />
+      {overview.value && <Overview />}
       <First />
     </>
   );

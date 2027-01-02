@@ -186,8 +186,8 @@
 .t-hover-words em + span::before { content: " · "; }
 .t-live, .t-still { position: absolute; inset: 0; border-radius: 4px; }
 .t-still { display: grid; place-items: center; background: var(--well); color: var(--ink2); overflow: hidden; }
-.t-still > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-.t-still:is([data-life="asleep"], [data-life="unloaded"]) > img { filter: grayscale(.85) brightness(.72); }
+.t-still > img:not(.v-site) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.t-still:is([data-life="asleep"], [data-life="unloaded"]) > img:not(.v-site) { filter: grayscale(.85) brightness(.72); }
 
 /* ---------- the card in the hand ---------- */
 .t-card { border-radius: var(--r-field); }
@@ -199,6 +199,8 @@
 .t-card-page > :is(.t-live, .t-still) { inset: 5px; }
 .t-card-page > .t-live { box-shadow: 0 0 0 20px var(--up); }
 .t-card-page:has(.t-still) { background: var(--up); }
+.t-card-goal { position: absolute; left: 50%; top: calc(100% + 8px); translate: -50%; padding: 3px 9px; border-radius: var(--r-key); background: var(--face); color: var(--on-plate); font: 600 12.5px/18px var(--f); white-space: nowrap; box-shadow: var(--sh-float); }
+.t-card[data-page] > .t-card-goal { top: calc(100% + 156px); }
 .m-card:has([data-page]) { rotate: 0deg !important; }
 
 /* ---------- small parts of menus and dialogs ---------- */
@@ -225,3 +227,38 @@
 .t-icons > button { width: 32px; height: 32px; border-radius: var(--r-key); display: grid; place-items: center; color: var(--soft); }
 .t-icons > button:hover { background: var(--hover); color: var(--ink); }
 .t-icons > button[aria-checked="true"] { background: var(--face); color: var(--on-plate); box-shadow: var(--glint); }
+
+/* ---------- all tabs ---------- */
+.t-over { position: fixed; z-index: 1; display: flex; flex-direction: column; }
+.t-over-head { display: flex; align-items: center; gap: 10px; padding: 10px 18px 6px; flex: none; flex-wrap: wrap; }
+.t-over-find { width: 300px; max-width: 100%; }
+.t-over-scroll { flex: 1; min-height: 0; padding: 4px 18px 24px; }
+.t-grid { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 12px 14px; }
+.t-grid > .m-plate { display: none; }
+.t-pic { position: relative; min-width: 0; padding-top: 22px; transition: opacity var(--t-page) linear; outline: 0; }
+.t-grid:not(:has(.t-run)) > .t-pic { padding-top: 0; }
+.t-pic[data-dark] { opacity: .14; }
+.t-run { position: absolute; left: 0; right: -14px; top: 0; height: 18px; padding-right: 14px; display: flex; align-items: baseline; gap: 6px; font: var(--second); color: var(--soft); border-bottom: 1px solid var(--c); pointer-events: none; }
+.t-run[data-last] { right: 0; padding-right: 0; }
+/* The line ends with a short mark at either side, as on a scale. */
+.t-run::before, .t-run::after { position: absolute; bottom: -4px; width: 1px; height: 3px; background: var(--c); }
+.t-run[data-first]::before { content: ""; left: 0; }
+.t-run[data-last]::after { content: ""; right: 0; }
+.t-run em { font: var(--fine); color: var(--ink2); }
+.t-pic-page { position: relative; aspect-ratio: 16 / 10; border-radius: 5px; transition: translate var(--t-key) var(--ease); }
+.t-pic-page > :is(.t-live, .t-still) { border-radius: 5px; }
+.t-pic-page::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); pointer-events: none; }
+.t-pic:hover > .t-pic-page::after { box-shadow: 0 0 0 1.5px var(--edge-hi); }
+.t-pic:is(:focus-visible, [data-best]) > .t-pic-page::after { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--point); }
+.t-pic[data-on] > .t-pic-page::after { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--plate); }
+.t-pic[data-picked] > .t-pic-page::after { box-shadow: inset 0 0 0 3px var(--point); }
+.t-pic-page > .t-x { position: absolute; z-index: 1; right: 6px; top: 6px; width: 24px; height: 24px; border-radius: var(--r-key); background: var(--up); color: var(--ink); box-shadow: var(--sh-key); }
+.t-pic-page > .t-x:hover { background: var(--key-hi); }
+.t-pic:is(:hover, :focus-visible) .t-x { display: grid; }
+.t-pic-name { height: 26px; margin-top: 4px; padding: 0 6px; display: flex; align-items: center; gap: 7px; border-radius: var(--r-key); color: var(--soft); }
+.t-pic:hover > .t-pic-name { color: var(--ink); }
+.t-pic[data-on] > .t-pic-name { background: var(--face); color: var(--on-plate); font-weight: 600; box-shadow: var(--glint); }
+.t-pic[data-on] > .t-pic-name > .t-read { color: var(--on-plate2); }
+.t-pic:not([data-on]):is([data-life="asleep"], [data-life="unloaded"]) > .t-pic-name { color: var(--ink2); }
+.t-fly { position: fixed; z-index: 1; pointer-events: none !important; }
+.t-fly > :is(.t-live, .t-still) { border-radius: var(--r-pane); }

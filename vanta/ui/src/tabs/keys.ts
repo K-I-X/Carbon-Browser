@@ -2,10 +2,11 @@
 import { tabs } from "../state/store";
 import * as act from "./act";
 
-const rowsIn = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>(".t-row")].filter((r) => !r.dataset.leaving);
-/** For the element that holds every row. `upright`: the rows stand under each other. */
-export function keyDown(e: KeyboardEvent, upright: boolean) {
-  const row = (e.target as Element).closest<HTMLElement>(".t-row"), list = e.currentTarget as HTMLElement;
+const rowsIn = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>(".t-row, .t-pic")].filter((r) => !r.dataset.leaving);
+/** For the element that holds every row. They stand under each other, beside each other, or so many in each line. */
+export function keyDown(e: KeyboardEvent, way: "down" | "along" | number) {
+  const upright = way === "down", line = typeof way === "number" ? way : 0;
+  const row = (e.target as Element).closest<HTMLElement>(".t-row, .t-pic"), list = e.currentTarget as HTMLElement;
   if (!row || e.target !== row || e.altKey) return;
   const rows = rowsIn(list), at = rows.indexOf(row), folder = row.dataset.folder ? act.folderOf(row.dataset.folder) : undefined, tab = row.dataset.tab;
   const go = (to: HTMLElement | undefined) => {
@@ -14,7 +15,7 @@ export function keyDown(e: KeyboardEvent, upright: boolean) {
     to.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (e.shiftKey && to.dataset.tab) act.pick([tab, to.dataset.tab].filter((id) => id !== undefined));
   };
-  const step = { ArrowDown: upright ? 1 : 0, ArrowUp: upright ? -1 : 0, ArrowRight: !upright || row.dataset.pin ? 1 : 0, ArrowLeft: !upright || row.dataset.pin ? -1 : 0 }[e.key];
+  const step = { ArrowDown: upright ? 1 : line, ArrowUp: upright ? -1 : -line, ArrowRight: !upright || row.dataset.pin ? 1 : 0, ArrowLeft: !upright || row.dataset.pin ? -1 : 0 }[e.key];
   if (e.ctrlKey && e.key !== " ") return;
   if (step) go(rows[at + step]);
   else if (e.key === "Home") go(rows[0]);

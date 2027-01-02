@@ -32,7 +32,7 @@ export async function until(what, test, time = 3000) {
 }
 export const row = (page, name) => page.locator(".t-row, .t-part").filter({ hasText: name }).first();
 export async function middle(at) {
-  const { x, y, width, height } = await at.boundingBox();
+  const { x, y, width, height } = await until("it is to be seen", () => at.boundingBox());
   return [x + width / 2, y + height / 2];
 }
 /** Carries something by hand, slowly enough to be seen on the way. `held` is called before letting go. */

@@ -37,11 +37,11 @@ const ICONS = {
 };
 
 export const makeTab = (url: string, title: string, more: Partial<Tab> = {}): Tab => ({
-  id: newId("t"), window: "w1", space: "s1", folder: null, url, title, name: null, icon: null, customIcon: null, pinned: false,
+  stage: "complete", id: newId("t"), window: "w1", space: "s1", folder: null, url, title, name: null, icon: null, customIcon: null, pinned: false,
   life: "awake", loading: false, canBack: false, canForward: false, audible: false, muted: false, zoom: 1,
   security: url.startsWith("https:") ? "secure" : "local", camera: false, microphone: false, color: null,
   lastActive: Date.now() - made * 61_000, snoozedUntil: null, ...more,
-});
+}) as Tab;
 const folder = (id: string, name: string, color: string, more: Partial<Folder> = {}): Folder => ({ id, space: "s1", parent: null, name, color, icon: null, collapsed: false, ...more });
 
 function usual() {

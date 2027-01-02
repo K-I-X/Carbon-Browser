@@ -7,7 +7,8 @@ import { set } from "../settings";
 import { activeSplit, isOwnPage, spaces, tabs } from "../state/store";
 import * as act from "../tabs/act";
 import { backItems } from "../tabs/menus";
-import { atTop, immersive, side, type SideState } from "./frame";
+import { leaveOverview } from "../tabs/Overview";
+import { atTop, immersive, overview, side, type SideState } from "./frame";
 import { editSpace } from "./Spaces";
 
 /** Opens the menu behind the V, from the keyboard. The V puts it here. */
@@ -31,7 +32,8 @@ async function closeCopies() {
 const restful = () => tabs.value.tabs.filter((t) => t.space === tabs.value.space && t.life === "awake" && !act.isShown(t.id) && !t.audible && !isOwnPage(t.url)).map((t) => t.id);
 
 addCommands([
-  { id: "tabs.search", title: "Find a tab", group: "Tabs", icon: "filter", words: "search filter", off: () => atTop.value || side.value !== "wide", run: () => void (filtering.value = true) },
+  { id: "tabs.overview", title: "All tabs", group: "Tabs", icon: "grid", words: "overview grid expose", on: () => overview.value, run: () => void (overview.value ? leaveOverview() : (overview.value = true)) },
+  { id: "tabs.search", title: "Find a tab", group: "Tabs", icon: "filter", words: "search filter", run: () => void (atTop.value || side.value !== "wide" ? (overview.value = true) : (filtering.value = true)) },
   { id: "tabs.split", title: "Split screen", group: "Tabs", icon: "split", words: "side by side two", on: () => !!activeSplit.value, off: () => !tabs.value.active, run: () => act.toggleSplit() },
   { id: "tabs.vertical", title: "Tabs at the side", group: "Tabs", icon: "tabsSide", words: "vertical sidebar top layout", on: () => !atTop.value, run: () => void set("tabs.layout", atTop.value ? "vertical" : "horizontal") },
   { id: "tabs.narrow", title: "Narrow sidebar", group: "Tabs", icon: "sidebar", words: "rail icons collapse compact", on: () => isAt("narrow"), off: () => atTop.value, run: () => side.set(isAt("narrow") ? "wide" : "narrow") },

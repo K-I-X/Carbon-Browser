@@ -68,7 +68,7 @@ export function lay(report: LayoutReport) {
     Object.assign(page.style, { width: `${size[0]}px`, height: `${size[1]}px`, transform: small ? `scale(${rect.w / size[0]})` : "" });
   };
   report.panes.forEach((p) => put(p, 1, false));
-  report.previews?.forEach((p) => put(p, 2, true));
+  report.previews?.forEach((p, i) => put(p, 2 + i, true));
   for (const id of left) pages.get(id)!.box.style.display = "none";
   for (const id of left) if (!world.tabs.tabs.some((t) => t.id === id)) pages.get(id)!.box.remove(), pages.delete(id);
 }

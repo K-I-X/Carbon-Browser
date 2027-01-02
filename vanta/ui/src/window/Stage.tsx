@@ -7,12 +7,12 @@ import type { Split } from "../api/gen/Split";
 import type { Tab } from "../api/gen/Tab";
 import { call } from "../bridge";
 import { Empty, IconKey, Key, menuProps, openMenu, tell } from "../controls";
-import { aroundPanes, follow, modal, over, pane } from "../layout";
+import { aroundPages, follow, modal, over, pane } from "../layout";
 import { PANEL, Spring, target, useAttached } from "../motion";
 import { OwnPage } from "../pages";
 import { activeSplit, isOwnPage, tabs } from "../state/store";
 import * as act from "../tabs/act";
-import { carriedTabs } from "../tabs/carry";
+import { carriedTabs, goal } from "../tabs/carry";
 import { splitItems } from "../tabs/menus";
 import { bare, GAP, gone, insets, overview } from "./frame";
 import { drag, even, lines, parts, plan, type Line, type Part, type Plan } from "./split";
@@ -67,8 +67,12 @@ effect(() => {
   first = false;
 });
 addEventListener("resize", draw);
-/** Where a page is, or would be, for what grows out of it. */
-export const placeOf = (tab: string): DOMRect | undefined => slots.get(tab)?.element?.getBoundingClientRect() ?? stage?.getBoundingClientRect();
+/** Where a page is or would be, also while the page area is hidden: for what grows out of it. */
+export function placeOf(tab: string) {
+  const [l, t, r, b] = area.goal as [number, number, number, number], [x, y, w, h] = (slots.get(tab)?.spring.goal ?? [0, 0, 1, 1]) as [number, number, number, number];
+  const wide = innerWidth - l - r + GAP, high = innerHeight - t - b + GAP;
+  return [l + x * wide, t + y * high, w * wide - GAP, h * high - GAP];
+}
 
 /** VANTA's own pages that were on the screen stay made, the newest last: what was typed in them is still there. */
 const KEPT = 8;
@@ -76,6 +80,15 @@ function useOwn(shown: readonly Tab[]): Tab[] {
   const kept = useRef<string[]>([]), now = shown.filter((t) => isOwnPage(t.url)).map((t) => t.id);
   kept.current = [...kept.current.filter((id) => !now.includes(id)), ...now].slice(-KEPT);
   return kept.current.flatMap((id) => tabs.value.tabs.find((t) => t.id === id && isOwnPage(t.url)) ?? []);
+}
+
+/** Where the carried page would be, in words. */
+function planName({ tabs: all, shape }: Plan, id: string) {
+  const at = all.indexOf(id), first = at === 0;
+  if (all.length === 2) return shape === "rows" ? (first ? "Upper half" : "Lower half") : first ? "Left half" : "Right half";
+  if (shape === "grid") return ["Top left", "Top right", "Bottom left", "Bottom right"][at]!;
+  if (shape === "mainLeft") return ["Left", "Top right", "Bottom right"][at]!;
+  return shape === "rows" ? ["At the top", "In the middle", "At the bottom"][at]! : ["Left", "In the middle", "Right"][at]!;
 }
 
 export function Stage() {
@@ -103,8 +116,9 @@ export function Stage() {
         const same = planned.peek(), value = made ?? "open";
         if (same === value || (same && same !== "open" && made && same.shape === made.shape && same.tabs.join() === made.tabs.join())) return;
         planned.value = value;
+        goal.value = made ? planName(made, id) : "Open here";
       },
-      leave: () => void (planned.value = null),
+      leave: () => void (planned.value = null, goal.value = ""),
       drop: (id) => {
         const made = planned.peek(), tab = carriedTabs.peek()[0] ?? id;
         // Held until the program answers, so the pages don't swing back first.
@@ -124,7 +138,7 @@ export function Stage() {
 
   return (
     <>
-      <div class="w-ground" ref={aroundPanes} />
+      <div class="w-ground" ref={aroundPages} />
       <main class="w-stage" ref={ref} aria-label="Page" data-bare={bare.value || one || undefined} hidden={overview.value}>
         {own.map((t) => <PaneBox key={t.id} tab={t} hidden={!ids.includes(t.id)} many={ids.length > 1} front={t.id === active} split={split} />)}
         {shown.filter((t) => !isOwnPage(t.url)).map((t) => <PaneBox key={t.id} tab={t} many={ids.length > 1} front={t.id === active} split={split} />)}
