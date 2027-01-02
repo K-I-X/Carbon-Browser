@@ -56,6 +56,8 @@ export function List<T>({ items, id, words, label, line, heading, onOpen, onMenu
     const from = found > 0 && !can(found - 1) ? top - height : top;
     if (from < element.scrollTop) element.scrollTop = from;
     else if (top + height > element.scrollTop + element.clientHeight) element.scrollTop = top + height - element.clientHeight;
+    // Not waiting for the scroll event: the line must exist when a screen reader asks for it.
+    look({ top: element.scrollTop, height: element.clientHeight });
   };
   const keyDown = (e: KeyboardEvent) => {
     if (e.target !== box.current) return;

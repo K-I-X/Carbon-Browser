@@ -17,8 +17,10 @@
     --readout: 300 30px/36px var(--f);
     --readout-big: 300 60px/64px var(--f);
 
-    --row: 28px;
-    --row-menu: calc(var(--row) - 2px);
+    /* Side tabs and lists. Menus stay 26 until rows are roomy. */
+    --row: 32px;
+    --row-icon: 20px;
+    --row-menu: max(26px, var(--row) - 6px);
     --key-h: 28px;
     --field-h: 32px;
     --bar: 40px;
@@ -43,7 +45,8 @@
     --needle: cubic-bezier(0.3, 1.5, 0.5, 1);
     --px: 1px;
   }
-  :root[data-calm="true"] { --t-key: 0ms; --t-menu: 0ms; --t-page: 0ms; --t-needle: 0ms; --move: 0; }
+  :root[data-life="calm"] { --needle: var(--ease); }
+  :root[data-life="off"] { --needle: linear; --t-key: 0ms; --t-menu: 0ms; --t-page: 0ms; --t-needle: 0ms; --move: 0; }
 
   /* Made of the theme's colours, so they are worked out again wherever a theme is put on (see `dress`). */
   [data-tone] {

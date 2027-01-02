@@ -6,6 +6,7 @@ use serde_json::Value;
 use std::{collections::BTreeMap, marker::PhantomData, sync::LazyLock};
 
 pub mod accessibility;
+pub mod appearance;
 pub mod arriving;
 pub mod downloads;
 pub mod general;
@@ -19,6 +20,7 @@ type Section = (&'static str, fn() -> Vec<Def>);
 const SECTIONS: &[Section] = &[
     ("general", general::defs),
     ("startup", startup::defs),
+    ("appearance", appearance::defs),
     ("tabs", tabs::defs),
     ("search", search::defs),
     ("downloads", downloads::defs),

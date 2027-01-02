@@ -96,7 +96,8 @@ export function Select<V extends string>({ options, value, onChange, label, plac
     <button
       type="button" role="combobox" class="v-select" aria-haspopup="listbox" aria-expanded={open} aria-label={label} {...rest} ref={box} style={{ width: px(width) }} onKeyDown={keyDown}
       onPointerDown={(e) => e.button === 0 && e.pointerType === "mouse" && show(false)}
-      onClick={(e) => (e as unknown as PointerEvent).pointerType !== "mouse" && e.detail !== 0 && show(false)}
+      // Without a mouse and without a key press it is a screen reader that asks.
+      onClick={(e) => (e as unknown as PointerEvent).pointerType !== "mouse" && show(e.detail === 0)}
     >
       {now?.icon && <Icon name={now.icon} />}
       <span class={now ? "cut" : "cut dim"} dir="auto">{now?.label ?? placeholder}</span>

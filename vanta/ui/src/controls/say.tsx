@@ -66,7 +66,7 @@ function OneToast({ id, text, note, icon, bad, action, gone }: Shown) {
     remeasure();
   });
   return (
-    <div class="v-toast" ref={box} data-bad={bad || undefined} data-gone={gone || undefined} inert={gone}>
+    <div class="v-toast" data-lamp="" ref={box} data-bad={bad || undefined} data-gone={gone || undefined} inert={gone}>
       {icon && <Icon name={icon} />}
       <span role={bad ? "alert" : undefined} dir="auto">{text}{note && <small> {note}</small>}</span>
       {action && <Key look="quiet" onClick={() => (drop(id), action.run())}>{action.label}</Key>}

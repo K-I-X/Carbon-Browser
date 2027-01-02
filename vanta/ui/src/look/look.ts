@@ -30,20 +30,23 @@ export const theme = computed((): Theme => {
 
 /** What the person wants on top of any theme. */
 export const wish = computed((): Wish => ({
-  accent: (trying.value ? "" : read("appearance.accent", "")) as Hex || undefined,
+  accent: (trying.value || !read("appearance.ownAccent", false) ? "" : read("appearance.accent", "#dddee3")) as Hex || undefined,
   strong: read("accessibility.contrast", "system") === "more" || win.value?.highContrast,
   glass: win.value?.backdrop ? read("appearance.seeThrough", 35) / 100 : 0,
 }));
 export const worn = computed(() => colours(theme.value, wish.value));
 
 /** The height of a tab, a line in a list and so on, in pixels. In CSS it is `--row`. */
-export const row = computed(() => Number(read("appearance.rows", "28")));
+export const row = computed(() => Number(read("appearance.rows", "32")));
 
-/** Nothing slides or grows, things only fade. */
-export const calm = computed(() => {
-  const motion = read("accessibility.motion", "system");
-  return motion === "less" || (motion === "system" && !!win.value?.reducedMotion);
+/** How much VANTA moves. Windows' own wish for less wins, unless the person said in Accessibility that it shouldn't. */
+export const life = computed((): "full" | "calm" | "off" => {
+  const motion = read("accessibility.motion", "system"), wanted = read("appearance.life", "full");
+  if (motion === "less" || (motion === "system" && win.value?.reducedMotion)) return "off";
+  return wanted === "calm" || wanted === "off" ? wanted : "full";
 });
+/** Nothing slides or grows, things only fade. */
+export const calm = computed(() => life.value === "off");
 /** How long something that takes `n` milliseconds should take for this person, for `element.animate`. */
 export const ms = (n: number) => (calm.peek() ? 0 : n / read("appearance.speed", 1));
 
@@ -71,7 +74,8 @@ effect(() => {
   root.style.setProperty("--row", `${row.value}px`);
   root.style.setProperty("--r-pane", `${read("appearance.corners", 7)}px`);
   root.style.setProperty("--speed", String(read("appearance.speed", 1)));
-  root.dataset.calm = String(calm.value);
+  root.style.setProperty("--row-icon", row.value < 32 ? "16px" : "20px");
+  root.dataset.life = life.value;
   root.dataset.focus = read("accessibility.focus", false) ? "always" : "keyboard";
   // The first theme is simply there. Later ones fade in.
   if (!root.dataset.worn) requestAnimationFrame(() => requestAnimationFrame(() => (root.dataset.worn = "")));

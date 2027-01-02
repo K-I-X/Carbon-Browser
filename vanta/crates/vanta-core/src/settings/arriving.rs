@@ -6,6 +6,8 @@ pub const SETTINGS: &[&str] = &[
     "general.homeButton",
     "startup.signIn",
     "startup.checkDefault",
+    "appearance.wallpaper",
+    "appearance.material",
     "tabs.layout",
     "tabs.previews",
     "tabs.duplicates",

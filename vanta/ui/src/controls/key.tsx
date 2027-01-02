@@ -17,7 +17,7 @@ interface KeyProps extends Rest {
   children: ComponentChildren;
 }
 export const Key = ({ look = "plain", icon, danger, children, class: more = "", ...rest }: KeyProps) => (
-  <button type="button" {...rest} class={`v-key ${more}`} data-look={look} data-danger={danger}>
+  <button type="button" {...rest} class={`v-key ${more}`} data-look={look} data-lamp={look === "plain" ? "" : undefined} data-danger={danger}>
     {icon && <Icon name={icon} />}
     {children}
   </button>

@@ -128,7 +128,7 @@ function Frame({ layer }: { layer: Layer }) {
   }, []);
   const { body: Body } = layer;
   return (
-    <div class={`v-layer v-${layer.kind}`} ref={box} tabIndex={-1} data-gone={layer.gone || undefined} style={{ zIndex: layer.kind === "tip" ? 1 : undefined }}>
+    <div class={`v-layer v-${layer.kind}`} ref={box} tabIndex={-1} data-lamp={layer.kind === "tip" ? undefined : ""} data-gone={layer.gone || undefined} style={{ zIndex: layer.kind === "tip" ? 1 : undefined }}>
       <Body layer={layer} />
     </div>
   );

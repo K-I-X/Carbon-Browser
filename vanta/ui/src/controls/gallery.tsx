@@ -8,12 +8,14 @@ import { ICONS, type IconName } from "../icons/icons";
 import { dress, theme, trying, wish } from "../look/look";
 import { colours, isDark, type Theme } from "../look/theme";
 import { THEMES } from "../look/themes";
+import { watchLayout } from "../layout";
 import { mock } from "../mock/host";
 import { settings, start } from "../state/store";
 import { ask, Answers, Choice, contextMenu, Empty, Field, Icon, IconKey, Key, List, Mark, MenuKey, openDialog, openPopover, Progress, Search, Select, ShortcutField, SiteIcon, Slider, Switch, Tick, toast, type Items } from ".";
 import "./gallery.css";
 
 connect(mock);
+watchLayout();
 await start();
 const from = new URLSearchParams(location.search);
 const set = (key: string, value: string | number | boolean) => void call("settings", { cmd: "set", key, value });
@@ -117,7 +119,7 @@ const ROWS = Array.from({ length: 5000 }, (_, i) => ({ id: String(i), title: i %
 
 function Live() {
   const [see, setSee] = useState(35), [corner, setCorner] = useState(7), [speed, setSpeed] = useState(1), [zoom, setZoom] = useState(100);
-  const [rows, setRows] = useState("28"), [time, setTime] = useState("30"), [words, setWords] = useState(""), [home, setHome] = useState("");
+  const [rows, setRows] = useState("32"), [amount, setAmount] = useState("full"), [time, setTime] = useState("30"), [words, setWords] = useState(""), [home, setHome] = useState("");
   const [keys, setKeys] = useState<string | null>("Ctrl+Shift+T"), [on, setOn] = useState(true), [load, setLoad] = useState(0.36);
   return (
     <div class="g-live">
@@ -139,7 +141,8 @@ function Live() {
           ["Movement", "1 is normal speed", <Slider aria-labelledby="g-Movement" width={240} value={speed} min={0.5} max={2} step={0.25} onInput={setSpeed} onDone={(v) => set("appearance.speed", v)} />, String(speed)],
           ["Page zoom", "The size of every website", <Slider aria-labelledby="g-Page zoom" width={240} value={zoom} min={25} max={500} step={5} onInput={setZoom} />, `${zoom}%`],
         ] as const).map(([name, about, control, value]) => <div class="g-setting" key={name}><div><span id={`g-${name}`}>{name}</span><p class="second">{about}</p></div>{control}<output>{value}</output></div>)}
-        <div class="g-setting"><div><span id="g-rows">Row height</span><p class="second">Tabs, menus and lists</p></div><Choice aria-labelledby="g-rows" options={["24", "28", "32", "36"]} value={rows} onChange={(v) => (setRows(v), set("appearance.rows", v))} /></div>
+        <div class="g-setting"><div><span id="g-rows">Size of tabs and lists</span><p class="second">Compact also makes the icons of tabs smaller</p></div><Choice aria-labelledby="g-rows" options={[{ value: "28", label: "Compact" }, { value: "32", label: "Normal" }, { value: "36", label: "Roomy" }]} value={rows} onChange={(v) => (setRows(v), set("appearance.rows", v))} /></div>
+        <div class="g-setting"><div><span id="g-life">How alive VANTA is</span><p class="second">Light, weight and movement</p></div><Choice aria-labelledby="g-life" options={[{ value: "full", label: "Full" }, { value: "calm", label: "Calm" }, { value: "off", label: "Off" }]} value={amount} onChange={(v) => (setAmount(v), set("appearance.life", v))} /></div>
         <div class="g-setting"><div><span id="g-sleep">Sleep tabs out of use</span><p class="second">After this long</p></div><Select aria-labelledby="g-sleep" width={200} options={[...Array(40)].map((_, i) => ({ value: String((i + 1) * 5), label: `${(i + 1) * 5} minutes` }))} value={time} onChange={setTime} /></div>
         <div class="g-setting"><div><span id="g-site">Follow the site's colour</span><p class="second">Tints the top bar with the page in front</p></div><Switch aria-labelledby="g-site" on={on} onChange={setOn} /></div>
         <div class="g-setting"><div><span>New tab</span><p class="second">Press it, then the keys</p></div><ShortcutField label="New tab" value={keys} onChange={setKeys} /></div>
