@@ -73,3 +73,35 @@
   .ring > .disc, .day-bead::after { display: none; }
   .swatch { forced-color-adjust: none; }
 }
+
+/* The assistant's circle. Its size is a spring's; what is in it stands where it will stand, and the glass opens over it. */
+.circle { position: fixed !important; left: 0; top: 0; z-index: 6; isolation: isolate; contain: layout; touch-action: none; color: var(--ink); }
+.circle[data-held], .circle[data-held] * { cursor: grabbing !important; }
+/* Nothing shines through: what lies behind is a live page, which can't be blurred, and its words would mix with these. */
+.circle-glass { position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: var(--glass-on); background: linear-gradient(rgb(255 255 255 / .045), #0000 62%), var(--up); box-shadow: inset 0 0 0 1px var(--edge), var(--lit), var(--sh-float); }
+.circle[data-size="window"] > .circle-glass { background: var(--bg); transition: background-color 200ms linear; }
+/* On the silver plate its key has while the circle is out. */
+.v-icon-key[aria-expanded="true"] > .ring { --mark: var(--on-plate); --mark-off: var(--on-plate); }
+.circle-dial { position: absolute; z-index: 1; left: var(--ox); top: var(--oy); translate: -50% -50%; scale: var(--dial); padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; --turn: -.6rad; }
+.circle-dial .disc { rotate: var(--turn); }
+.circle-dial:focus-visible { outline: 1.5px solid var(--point); outline-offset: 3px; }
+.circle-keys { position: absolute; left: var(--ox); top: var(--oy); width: 0; height: 0; }
+.circle-key { position: absolute; left: -21px; top: -21px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--soft); cursor: pointer; translate: calc(var(--x) * var(--reach)) calc(var(--y) * var(--reach)); scale: calc(.4 + .6 * var(--keys)); opacity: calc(1.6 * var(--keys) - .5); transition: color var(--t-fade) linear, background-color var(--t-fade) linear; }
+.circle-key:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.circle-key:active:not(:disabled) { background: var(--press, var(--hover)); scale: .94; }
+.circle-key:focus-visible { outline: 1.5px solid var(--point); outline-offset: 1px; color: var(--ink); }
+.circle-key:disabled { color: var(--ink2); cursor: default; }
+.circle[data-bare] > .circle-keys { visibility: hidden; }
+.circle-say { position: absolute; left: 50%; top: calc(100% + 10px); translate: -50% 0; margin: 0; padding: 5px 11px; border-radius: 6px; white-space: nowrap; font: var(--second); background: var(--up); box-shadow: var(--lit), var(--sh-menu); opacity: calc(3 * var(--keys) - 2); }
+.circle-clip { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.circle-words { position: absolute; left: 0; top: 0; opacity: var(--words); pointer-events: none; } .circle-words > * { pointer-events: auto; }
+.circle[data-silent] .circle-words { visibility: hidden; }
+.circle-words > header { position: absolute; left: calc(var(--at) + 66px); right: 10px; top: 10px; display: flex; gap: 2px; }
+.circle-words > header > div { flex: 1; min-width: 0; padding: 30px 0 0; } .circle-words h2 { font: var(--section); margin: 0; }
+.circle-words header p { margin: 2px 0 0; font: var(--second); color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.circle-words > main { position: absolute; left: 0; right: 0; bottom: 0; top: calc(var(--low) + 14px); overflow: auto; touch-action: auto; user-select: text; }
+.circle[data-size="window"] .circle-words > header { left: auto; }
+.circle[data-size="window"] .circle-words > header > div { position: fixed; left: var(--at); top: calc(var(--low) + 8px); translate: -50% 0; padding: 0; text-align: center; }
+.circle[data-size="window"] .circle-words > main { top: calc(var(--low) + 66px); }
+.circle[data-size="window"][data-wide] .circle-words > main { left: 54%; right: 7%; top: 52px; }
+@media (forced-colors: active) { .circle-glass { background: Canvas !important; border: 1px solid CanvasText; } .v-icon-key[aria-expanded="true"]:has(> .ring) { background: Canvas; outline: 2px solid Highlight; } }

@@ -18,12 +18,12 @@ interface RingProps {
   /** Where the marks begin and end, as shares of the radius. */
   inner: number;
   outer: number;
-  /** Turns since the top. It may pass 1, so the pointer never has to run back. */
-  turn: number;
-  pointer: number;
+  /** Turns since the top. It may pass 1, so the pointer never has to run back. Without it there is no pointer and no metal. */
+  turn?: number;
+  pointer?: number;
   children?: ComponentChildren;
 }
-function Ring({ size, marks, inner, outer, turn, pointer, children }: RingProps) {
+export function Ring({ size, marks, inner, outer, turn, pointer = 0, children }: RingProps) {
   const ref = useCanvas(
     (g, width, _h, token) => {
       const c = width / 2, lit = token("--mark"), unlit = token("--mark-off");
@@ -43,11 +43,11 @@ function Ring({ size, marks, inner, outer, turn, pointer, children }: RingProps)
   const face = size * (inner - 0.05);
   return (
     <div class="ring" style={box(size)}>
-      <Disc size={face} theme={theme.value} shade />
+      {turn !== undefined && <Disc size={face} theme={theme.value} shade />}
       <canvas ref={ref} aria-hidden="true" />
-      <div class="ring-hand" style={{ height: `${size}px`, rotate: `${turn}turn` }} aria-hidden="true">
+      {turn !== undefined && <div class="ring-hand" style={{ height: `${size}px`, rotate: `${turn}turn` }} aria-hidden="true">
         <span style={{ marginTop: `${(size * (1 - inner + 0.02)) / 2}px` }}><Hand size={pointer} /></span>
-      </div>
+      </div>}
       {children && <div class="ring-words">{children}</div>}
     </div>
   );
