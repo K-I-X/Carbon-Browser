@@ -6,6 +6,8 @@ import { shortcuts } from "../command/commands";
 import { query, ready, score } from "../command/fuzzy.ts";
 import { ask, IconKey, Key, keyWords, Search, ShortcutField, tell } from "../controls";
 
+/** Meanwhile every key comes here, also those that are shortcuts already. */
+const record = (on: boolean) => tell(call("keys", { cmd: "record", on }));
 function One({ command: c }: { command: Command }) {
   const [clash, say] = useState<{ text: string; keys: string[] } | null>(null), [adding, add] = useState(false);
   const save = (keys: string[], take = false) => call("keys", { cmd: "set", command: c.id, keys, take }).then(() => (say(null), add(false)), (error: Error) => say({ text: error.message, keys }));
@@ -14,8 +16,8 @@ function One({ command: c }: { command: Command }) {
     <div class="s-key" data-wrong={clash ? "" : undefined}>
       <span class="cut">{c.title}</span>
       <div>
-        {c.keys.map((k, i) => <ShortcutField key={k} label={c.title} value={k} onChange={(to) => change(i, to)} />)}
-        {(adding || !c.keys.length) && <ShortcutField key="new" label={`${c.title}, another`} value={null} onChange={(to) => to && void save([...c.keys, to])} />}
+        {c.keys.map((k, i) => <ShortcutField key={k} onRecord={record} label={c.title} value={k} onChange={(to) => change(i, to)} />)}
+        {(adding || !c.keys.length) && <ShortcutField key="new" onRecord={record} label={`${c.title}, another`} value={null} onChange={(to) => to && void save([...c.keys, to])} />}
       </div>
       <IconKey icon="plus" size="small" label={`Another shortcut for ${c.title}`} disabled={adding || !c.keys.length} onClick={() => add(true)} />
       <IconKey icon="reset" size="small" class="s-reset" label={`Reset ${c.title}`} data-off={!c.changed || undefined} tabIndex={c.changed ? 0 : -1} aria-hidden={!c.changed} onClick={() => tell(call("keys", { cmd: "reset", command: c.id }))} />

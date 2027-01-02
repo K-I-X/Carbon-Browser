@@ -18,6 +18,8 @@ answer("keys", (c) => {
     const { [c.command ?? ""]: _, ...rest } = own();
     return change({ [KEY]: c.command ? rest : {} }), null;
   }
+  // Here the keys come by themselves, and what only Windows can do is left to the real program.
+  if (c.cmd === "record" || c.cmd === "run") return null;
   if (c.cmd !== "set") throw new Error(`The stand-in can't do "${(c as { cmd: string }).cmd}".`);
   const has = list().find((other) => other.id !== c.command && other.keys.some((k) => c.keys.includes(k)));
   if (has && !c.take) throw new Error(`${c.keys.at(-1)} is already for “${has.title}”.`);

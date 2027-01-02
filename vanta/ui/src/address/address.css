@@ -22,6 +22,9 @@
 .a-zoom:hover { background: var(--hover); color: var(--ink); }
 .a-zoom:active { background: var(--press); }
 .a-bar > .a-uses { color: var(--bad); }
+.a-bar > .a-star { margin-right: 2px; color: var(--ink2); } .a-bar > .a-star[aria-pressed="true"] { color: var(--ink); background: none; box-shadow: none; } .a-star[aria-pressed="true"] > .v-icon { fill: currentColor; }
+/* The page's own progress, along the lower edge, over nothing that can be pressed. */
+.a-bar > .loading { position: absolute; left: 8px; right: 8px; bottom: 1px; height: 4px; }
 
 .a-site { width: 300px; display: grid; gap: 6px; user-select: text; }
 .a-site h3 { font: var(--base); font-weight: 700; }

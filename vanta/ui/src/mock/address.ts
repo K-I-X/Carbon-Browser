@@ -3,7 +3,11 @@ import type { Engine } from "../api/gen/Engine";
 import type { Shown } from "../api/gen/Shown";
 import type { Suggestion } from "../api/gen/Suggestion";
 import type { SuggestionKind } from "../api/gen/SuggestionKind";
+import type { Bookmark } from "../api/gen/Bookmark";
+import type { Tab } from "../api/gen/Tab";
+import { on } from "../bridge";
 import { answer, tell } from "./link";
+import { change } from "./tabs";
 import { world } from "./world";
 import lists from "./lists.json";
 
@@ -16,7 +20,25 @@ const PAGES: [string, string, number][] = [
   ["http://router.lan/", "Router", 5], ["https://news.ycombinator.com/", "Hacker News", 30], ["https://www.openstreetmap.org/", "OpenStreetMap", 8],
   ["https://example.com/a/very/long/address/that/goes/on/and/on/and/does/not/fit/anywhere?with=a&few=parameters&and=more", "A page whose title is also far longer than any line it could ever be asked to fit into, and then some", 4],
 ];
-const BOOKMARKS = new Set(["https://doc.rust-lang.org/book/", "https://www.openstreetmap.org/"]);
+let bookmarks: Bookmark[] = ["https://doc.rust-lang.org/book/", "https://www.openstreetmap.org/"]
+  .map((url, i) => ({ id: `b${i}`, parent: "bar", title: PAGES.find((p) => p[0] === url)![1], url, icon: null, tags: [], space: null, added: i }));
+const removed = new Map<string, Bookmark[]>();
+answer("bookmarks", (c) => {
+  if (c.cmd === "all") return bookmarks;
+  let reply: unknown = null;
+  if (c.cmd === "save") bookmarks = [...bookmarks.filter((b) => b.id !== c.bookmark.id), (reply = { ...c.bookmark, id: c.bookmark.id || `b${Date.now()}`, added: Date.now() }) as Bookmark];
+  else if (c.cmd === "remove") removed.set((reply = `r${Date.now()}`) as string, bookmarks.filter((b) => c.ids.includes(b.id))), (bookmarks = bookmarks.filter((b) => !c.ids.includes(b.id)));
+  else if (c.cmd === "putBack") bookmarks = [...bookmarks, ...(removed.get(c.removed) ?? [])];
+  else throw new Error(`The stand-in can't do "${c.cmd}".`);
+  tell("bookmarks.changed", null);
+  return reply;
+});
+// A page that loads goes through the same moments as in the engine, each told after the event that brings it about.
+on<Tab>("tabs.tab", ({ id, loading, stage }) => {
+  const then = (next: Tab["stage"], after: number) => setTimeout(() => world.tabs.tabs.find((t) => t.id === id)?.loading === loading && change(id, { stage: next }), after);
+  if (!loading) return void (stage !== "complete" && then("complete", 0));
+  if (stage === "complete") then("asked", 0), then("answered", 250), then("readable", 550);
+});
 const KINDS = { tab: 8, bookmark: 5, history: 0 };
 
 const decode = (text: string) => text.replace(/(?:%[89A-F][0-9A-F])+/gi, (part) => {
@@ -70,7 +92,7 @@ function suggest(typed: string, complete: boolean) {
     else all.set(url, { kind, title, url, shown: text(url), icon: null, tab, worth: worth + KINDS[kind] });
   };
   for (const t of world.tabs.tabs) if (t.id !== world.tabs.active && t.url !== "vanta://newtab" && !t.snoozedUntil) add("tab", t.name ?? t.title, t.url, t.id, 0);
-  for (const [url, title, visits] of PAGES) add(BOOKMARKS.has(url) ? "bookmark" : "history", title, url, null, visits);
+  for (const [url, title, visits] of PAGES) add(bookmarks.some((b) => b.url === url) ? "bookmark" : "history", title, url, null, visits);
   const known = [...all.values()].sort((a, b) => b.worth - a.worth), plain = ({ worth: _, ...s }: Suggestion & { worth: number }): Suggestion => s;
   const items: Suggestion[] = [], line = typed.trim().toLowerCase();
   if (!line) return { text: typed, inline: null, items: known.filter((k) => k.kind !== "tab").slice(0, 8).map(plain) };

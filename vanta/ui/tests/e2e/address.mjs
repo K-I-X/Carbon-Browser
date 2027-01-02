@@ -125,4 +125,32 @@ await until("its glass opens", async () => (await page.locator(".n-glass").bound
 await press("Enter");
 await until("and it goes", async () => (await front()).url === "https://news.ycombinator.com/");
 await page.close();
+// The scale shows what the engine reports, and the star keeps a page where the new tab page shows it.
+{
+  const page = await open("set=appearance.newTab:productive"), scale = page.getByRole("progressbar", { name: "Loading the page" });
+  assert.equal(await scale.count(), 0, "nothing is loading");
+  await page.evaluate(() => {
+    globalThis.said = [];
+    new MutationObserver(() => {
+      const words = document.querySelector(".a-bar .loading")?.getAttribute("aria-valuetext");
+      if (words && words !== globalThis.said.at(-1)) globalThis.said.push(words);
+    }).observe(document.querySelector(".a-bar"), { subtree: true, childList: true, attributes: true });
+  });
+  await page.keyboard.press("Control+r");
+  const all = ["Waiting for the site", "The page is arriving", "Readable, still loading", "Loaded"];
+  await until("every moment, in order", async () => (await page.evaluate(() => globalThis.said)).slice(-4).join() === all.join());
+  await until("it leaves when the page is there", async () => !(await scale.count()));
+  const star = page.getByRole("button", { name: "Bookmark this page" }), gone = page.getByRole("button", { name: "Take the bookmark away" });
+  await star.click();
+  await until("starred", () => gone.count());
+  await gone.click();
+  await until("taken away", () => star.count());
+  await page.getByRole("button", { name: "Undo" }).click();
+  await until("and back", () => gone.count());
+  await page.evaluate(async () => (await import("/src/bridge.ts")).call("settings", { cmd: "set", key: "appearance.widgets", value: ["favourites tall"] }));
+  await page.keyboard.press("Control+t");
+  await until("it stands on the new tab page", () => page.locator(".n-widget .n-row", { hasText: "Ten days" }).count());
+  await page.close();
+}
+
 await done("address");

@@ -4,6 +4,7 @@ import type { FunctionComponent } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import type { Tab } from "../api/gen/Tab";
 import { call } from "../bridge";
+import { LoadingScale } from "../dial/Scale";
 import { Icon, openLayer, openPopover, tell, type IconName, type Layer } from "../controls";
 import { Line, pick } from "./Field";
 import { Finder, from } from "./find";
@@ -91,6 +92,11 @@ function Bar({ tab }: { tab: Tab }) {
     return () => layer.current?.close();
   }, [open]);
 
+  // Only a load that was seen here fills the scale; going to a tab that is ready draws nothing.
+  const seen = useRef("");
+  if (tab.loading) seen.current = tab.id;
+  else if (seen.current !== tab.id) seen.current = "";
+
   const text = of.text.value !== "" || of.open.value;
   return (
     <div class="a-bar" ref={box} role="search" data-kind={tab.url.startsWith("vanta:") ? "own" : tab.security} data-typing={text || undefined} data-lamp>
@@ -106,6 +112,7 @@ function Bar({ tab }: { tab: Tab }) {
         {!text && <div class="a-at" dir="ltr" aria-hidden="true">{at && <><span>{at.before}</span><b>{at.host}</b><span>{at.after}</span></>}</div>}
       </div>
       {actions.value.map(({ id, draw: Draw }) => <Draw key={id} tab={tab} />)}
+      <LoadingScale key={tab.id} stage={(seen.current && tab.stage) || null} />
     </div>
   );
 }

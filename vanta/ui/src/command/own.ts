@@ -48,6 +48,8 @@ export function openSettings(rest = "") {
   return activeTab.value?.url === "vanta://newtab" ? send({ cmd: "navigate", tab: activeTab.value.id, url }) : send({ cmd: "open", url, background: false, place: null });
 }
 
+/** What the program does all by itself. */
+const program = (id: string, more: Omit<NewCommand, "id" | "run">): NewCommand => ({ id, ...more, run: () => call("keys", { cmd: "run", command: id }) });
 const list: NewCommand[] = [
   { id: "tabs.new", icon: "plus", words: "open blank", run: () => send({ cmd: "open", url: null, background: false, place: null }) },
   { id: "tabs.close", icon: "close", off: none, run: (about) => send({ cmd: "close", tabs: [tabOf(about)!.id] }) },
@@ -67,6 +69,12 @@ const list: NewCommand[] = [
   { id: "window.fullscreen", icon: "fullscreen", on: () => !!win.value?.fullscreen, run: () => call("window", { cmd: "toggleFullscreen" }) },
   { id: "page.back", icon: "back", off: () => !activeTab.value?.canBack, run: () => send({ cmd: "back", tab: activeTab.value!.id }) },
   { id: "page.forward", icon: "forward", off: () => !activeTab.value?.canForward, run: () => send({ cmd: "forward", tab: activeTab.value!.id }) },
+  program("page.home", { icon: "home", off: none }),
+  program("page.print", { icon: "print", words: "paper pdf", off: noPage }),
+  program("page.save", { icon: "save", words: "download keep", off: noPage }),
+  program("page.openFile", { icon: "folderOpen", words: "computer disk pdf picture" }),
+  program("page.source", { icon: "code", words: "html", off: noPage }),
+  program("page.devtools", { icon: "wrench", words: "inspect console developer", off: noPage }),
   { id: "page.reload", icon: "reload", words: "refresh", off: noPage, run: (about) => send({ cmd: "reload", tab: tabOf(about)!.id, hard: false }) },
   { id: "page.reloadHard", icon: "reload", words: "refresh cache", off: noPage, run: () => send({ cmd: "reload", tab: activeTab.value!.id, hard: true }) },
   { id: "page.zoomIn", icon: "zoomIn", words: "bigger larger", off: noPage, run: () => zoom(1) },
