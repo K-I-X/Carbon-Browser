@@ -166,7 +166,7 @@ class Carry {
     const home = this.hold(from);
     this.put(home, this.home);
     from.wish.lifted?.(this.id);
-    run(this.look, true);
+    run(this.look, "measure");
   }
   private size: { w: number; h: number };
   private home = 0;
@@ -390,7 +390,7 @@ class Carry {
       addEventListener("click", swallow, { capture: true, once: true });
       setTimeout(() => removeEventListener("click", swallow, true));
     }
-    run(this.look, true);
+    run(this.look, "measure");
   }
   /** Every frame until it lies still: to where the row really is by now. */
   private land(): boolean {

@@ -83,7 +83,7 @@ export class Spring {
     }
     this.moving = moving;
     this.draw(this.at, this);
-    if (!moving) this.settle();
+    if (!this.moving) this.settle();
     return this.moving;
   };
   private go() {

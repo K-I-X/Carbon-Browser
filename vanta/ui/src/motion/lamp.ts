@@ -65,7 +65,7 @@ function move(e: PointerEvent) {
   const stale = performance.now() - measured > STALE;
   // After a pause it lights up where the pointer is now, not where it was.
   if (spring.goal[2] === 0 && spring.at[2]! < 0.05) spring.jump([e.clientX, e.clientY, undefined]);
-  if (stale) run(measure, true);
+  if (stale) run(measure, "measure");
   spring.to([e.clientX, e.clientY, 1]);
 }
 export const lampOut = () => spring.to([undefined, undefined, 0]);
@@ -82,7 +82,7 @@ export function startLamp() {
   const moved = () => {
     measured = -1e9;
     if (spring.goal[2]) {
-      run(measure, true);
+      run(measure, "measure");
       run(() => (light(), false));
     }
   };
