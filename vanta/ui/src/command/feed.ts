@@ -10,7 +10,8 @@ import { sectionOf } from "../settings/sections";
 import { commands, run, type Ask } from "./commands";
 import { folderPath, openSettings } from "./own";
 import { addSource, type Entry } from "./sources";
-import { used, worth } from "./learn";
+import { worth } from "./count.ts";
+import { used } from "./learn";
 
 
 const site = (url: string) => url.replace(/^\w+:\/\/(www\.)?/, "").split(/[/?#]/)[0]!;

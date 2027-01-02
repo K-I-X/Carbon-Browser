@@ -8,7 +8,8 @@ import { Icon, IconKey, keyWords, openLayer, SiteIcon, tell, type Layer } from "
 import { pressed } from "../controls/words";
 import { usePlate } from "../motion";
 import { type Ask, asker } from "./commands";
-import { learn, used, worth } from "./learn";
+import { worth } from "./count.ts";
+import { learn, used } from "./learn";
 import { allSources, type Entry, type Group, type Hit, search } from "./sources";
 import "./palette.css";
 

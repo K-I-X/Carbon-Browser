@@ -5,7 +5,8 @@ import { useAttached, useSort } from "../../motion";
 import { settings } from "../../state/store";
 import { set } from "../../settings/change";
 import { glassPlate } from "./plate";
-import { type Placed, placed, SIZES, type Size, type Widget, widgets, written } from "./widgets";
+import { type Placed, placed, SIZES, type Size, written } from "./options";
+import { type Widget, widgets } from "./widgets";
 
 const NAMES: Record<Size, string> = { small: "Small", wide: "Wide", tall: "Tall", large: "Large" };
 const KEY = "appearance.widgets";

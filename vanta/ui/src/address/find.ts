@@ -9,17 +9,12 @@ import { call, on } from "../bridge";
 import { tell, toast } from "../controls/say";
 import type { IconName } from "../icons/icons";
 import { boot, tabs, win } from "../state/store";
+import { carry } from "./carry.ts";
 
 declare module "../bridge" {
   interface Areas {
     address: AddressCmd;
   }
-}
-
-/** How much of a completion is still right after more was typed: `git|hub.com`, then h. Null when it isn't any more. */
-export function carry(before: { text: string; rest: string }, text: string): string | null {
-  const more = text.slice(before.text.length);
-  return more && text.startsWith(before.text) && before.rest.toLowerCase().startsWith(more.toLowerCase()) ? before.rest.slice(more.length) : null;
 }
 
 const engines = signal<Engine[]>([]);
