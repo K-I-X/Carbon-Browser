@@ -10,7 +10,7 @@ import { Stage } from "./stage.ts";
 import { lookOf, values } from "./Wallpaper";
 
 /** How much more of the scene it shows than its own size. */
-const WIDER = 2.4;
+const WIDER = 3.6;
 let shared: Stage | null = null, users = 0;
 /** They wait for each other: there is only one canvas to draw on. */
 let queue: Promise<unknown> = Promise.resolve();
@@ -30,7 +30,7 @@ export function Live({ id, source, options, look }: { id: string; source?: strin
     let w = 0, h = 0, over = false, gone = false;
     const light = new Spring([0, 0, 0.75], [{ quick: 40, damp: 1 }, { quick: 40, damp: 1 }, { quick: 14, damp: 1 }], ([x, y, on]) => owner === canvas && stage.light(x!, y!, on!), [0.3, 0.3, 0.005]);
     const take = async () => {
-      if (gone || !stage.works) return;
+      if (gone || !stage.works || !w) return;
       owner = canvas;
       stage.after = () => owner === canvas && canvas.getContext("2d")!.drawImage(stage.canvas, 0, 0);
       stage.forget();

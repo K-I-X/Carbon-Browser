@@ -17,9 +17,9 @@ vec3 behind(vec2 p, float blur) {
   vec2 q = p / size;
   vec3 warm = lin(mix(tint, accent, .5)), cool = lin(tint);
   float low = exp(-sq((q.x - .2) / .2) - sq((q.y - 1.02) / .42)), tall_ = exp(-sq((q.x - .79) / .035) - sq((q.y - .5) / .5)), wide_ = exp(-sq((q.x - .72) / .2) - sq((q.y - .1) / .5));
-  vec3 c = cool * low * .16 + warm * tall_ * .30 + cool * wide_ * .07;
+  vec3 c = cool * low * .10 + warm * tall_ * .27 + cool * wide_ * .028;
   float d = length(p - lamp.xy);
-  c += (warm * exp(-sq(d / 46.)) * .9 + mix(cool, warm, .4) * exp(-d / 105.) * .34) * lamp.z * opt.y;
+  c += (warm * exp(-sq(d / 46.)) * .9 + mix(cool, warm, .4) * (exp(-d / 62.) * .34 + exp(-d / 190.) * .07)) * lamp.z * opt.y;
   for (int i = 0; i < 4; i++) {
     if (press[i].w <= 0.) continue;
     float x = (length(p - press[i].xy) - press[i].z * 640.) / (40. + press[i].z * 80.);
@@ -44,7 +44,7 @@ vec3 scene(vec2 p) {
   return min(mix(night, light, day), vec3(1.));
 }`,
   still(look) {
-    const glow = (x: number) => css(look.bg, metal(look, 1), look.day ? x * 0.5 : x * look.shine * 1.6);
+    const glow = (x: number) => css(look.bg, metal(look, 1), look.day ? x * 0.5 : x * look.shine * 0.8);
     const rib = look.day ? "rgb(0 0 0 / .05)" : "rgb(0 0 0 / .5)";
     return `repeating-linear-gradient(90deg, ${rib} 0, transparent 7px, rgb(255 255 255 / .03) 12px, transparent 26px, ${rib} 34px), radial-gradient(60% 70% at 18% 105%, ${glow(0.8)}, transparent), radial-gradient(7% 90% at 79% 50%, ${glow(0.7)}, transparent), ${css(look.bg)}`;
   },

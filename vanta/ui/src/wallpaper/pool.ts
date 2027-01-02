@@ -52,7 +52,7 @@ export class Pool {
         slope[at * 2 + 1] = y;
         most = Math.max(most, Math.abs(x), Math.abs(y));
       }
-    if (most < 0.0025) {
+    if (most < 0.004) {
       this.still = true;
       for (const field of [this.now, this.before, slope]) field.fill(0);
     }

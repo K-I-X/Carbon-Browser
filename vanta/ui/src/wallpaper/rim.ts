@@ -20,8 +20,9 @@ export function glass(element: HTMLElement) {
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("class", "w-rim");
   svg.setAttribute("aria-hidden", "true");
-  // Two of each: one runs with the clock, one against it.
-  const lines = ["set", "set", "tail", "tail", "head", "head"].map((name) => {
+  // Two of each: one runs with the clock, one against it. Tails of several lengths lie on each other, so the light fades out.
+  const LONG = [0.501, 0.17, 0.11, 0.065, 0.03];
+  const lines = ["set", "tail", "tail", "tail", "head"].flatMap((name) => [name, name]).map((name) => {
     const line = svg.appendChild(document.createElementNS(SVG, "rect"));
     line.setAttribute("class", name);
     line.setAttribute("pathLength", "1");
@@ -41,11 +42,13 @@ export function glass(element: HTMLElement) {
     if (life.peek() !== "full") return void lines.slice(0, 2).forEach((line) => (line.style.strokeDasharray = "1 0"));
     const time = { duration: 760 / pace.peek(), easing: "cubic-bezier(.3,.55,.2,1)", fill: "both" } as const;
     running = lines.map((line, i) => {
-      const way = i % 2 ? -1 : 1, kind = i >> 1, long = [0.505, 0.11, 0.035][kind]!;
+      const way = i % 2 ? -1 : 1, kind = i >> 1, long = LONG[kind]!;
       // A dash from `start`, `length` long: the first two lines grow to half the rim each, the others are short and travel.
       const dash = (length: number, front: number) => ({ strokeDasharray: `${length} ${1 - length}`, strokeDashoffset: `${-(way > 0 ? from + front - length : from - front)}` });
       if (!kind) return line.animate([dash(0, 0), dash(long, long)], time);
-      return line.animate([{ ...dash(0.004, 0.004), opacity: 1 }, { ...dash(long, 0.3), opacity: 1, offset: 0.5 }, { ...dash(long * 0.4, 0.5), opacity: 0 }], time);
+      // The tail grows out of the touch, and where the two lights meet they go out.
+      const bright = kind === 4 ? 1 : 0.3;
+      return line.animate([{ ...dash(0.002, 0.002), opacity: bright }, { ...dash(long, 0.25), opacity: bright, offset: 0.5 }, { ...dash(long * 0.3, 0.5), opacity: 0 }], time);
     });
   }
   function rest() {

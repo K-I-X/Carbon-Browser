@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { awake, life, pace } from "../motion/life.ts";
 import { theme, worn } from "../look/look";
 import { isDark, metalOf, rgb, type Colours, type Theme } from "../look/theme";
-import { behind } from "./readable.ts";
+import { again, ANY, behind } from "./readable.ts";
 import { wallpaperOf } from "./registry.ts";
 import type { Dial, Look, Option, RGB } from "./scene.ts";
 import { Stage } from "./stage.ts";
@@ -37,14 +37,16 @@ class Wall {
   private stage: Stage | null = null;
   private media: HTMLImageElement | HTMLVideoElement | null = null;
   private wanted = "";
-  private busy = 0;
   private ends: (() => void)[];
 
   constructor(box: HTMLElement) {
     this.box = box;
     this.canvas.dataset.wait = "";
     box.append(this.canvas);
+    const size = new ResizeObserver(() => (this.media ? this.judge(this.media) : this.stage?.works === false ? this.plain() : again()));
+    size.observe(box);
     this.ends = [
+      () => size.disconnect(),
       effect(() => this.stage?.dial(dialPlace.value)), effect(() => this.stage?.turn(dialTurn.value)),
       effect(() => void (awake.value && life.value !== "off" ? this.media instanceof HTMLVideoElement && this.media.play().catch(() => {}) : this.media instanceof HTMLVideoElement && this.media.pause())),
     ];
@@ -57,6 +59,7 @@ class Wall {
 
   dress(look: Look, id: string) {
     this.stage?.dress(look);
+    again();
     const { scene } = wallpaperOf(id);
     this.box.style.background = scene ? scene.still(look) : "";
   }
@@ -73,11 +76,11 @@ class Wall {
         this.stage.dial(dialPlace.peek());
         this.stage.turn(dialTurn.peek());
         this.stage.fit(this.box.clientWidth, this.box.clientHeight);
-        this.stage.watch((ground) => this.canvas.dataset.wait === undefined && !this.media && behind(ground, this.box, this.busy));
+        this.stage.watch((ground) => this.canvas.dataset.wait === undefined && !this.media && behind(ground, this.box, this.stage));
       }
       this.dress(look, id);
-      this.busy = wallpaper.scene!.busy ?? 0;
       const { stage, canvas } = this;
+      if (!stage.works) return this.plain();
       stage.show(wallpaper.scene!, given, () => {
         if (canvas.dataset.wait !== undefined) return;
         const last = document.createElement("canvas");
@@ -86,10 +89,11 @@ class Wall {
         last.getContext("2d")!.drawImage(canvas, 0, 0);
         canvas.after(last);
         this.fade(last, [1, 0]);
-      }).then(() => key === this.wanted && stage.works && delete canvas.dataset.wait, (error: unknown) => console.error(error));
+      }).then(() => key === this.wanted && delete canvas.dataset.wait, (error: unknown) => console.error(error));
       return;
     }
     this.dress(look, id);
+    this.stage?.hide();
     if (wallpaper.kind === "none" || !source) {
       this.media = null;
       this.fade(old, [1, 0]);
@@ -121,6 +125,14 @@ class Wall {
       now.decode().then(ready, () => console.error("This picture can't be shown as a wallpaper."));
     }
   }
+  /** Without WebGL the scene's still picture stays. It is plain CSS, which only an SVG can turn into something to measure. */
+  private plain() {
+    const { box, wanted } = this, { clientWidth: w, clientHeight: h } = box, still = new Image();
+    if (!w || !h) return;
+    still.style.objectPosition = "50% 50%";
+    still.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="height:100%;background:${box.style.background.replaceAll('"', "'")}"/></foreignObject></svg>`)}`;
+    still.decode().then(() => wanted === this.wanted && this.judge(still), () => behind(ANY, box));
+  }
   /** The same small copy of a picture or film, cut and placed as it is shown. */
   private judge(media: HTMLImageElement | HTMLVideoElement) {
     const pen = new OffscreenCanvas(64, 32).getContext("2d", { willReadFrequently: true })!, { clientWidth: w, clientHeight: h } = this.box;
@@ -133,7 +145,7 @@ class Wall {
       behind({ w: 64, h: 32, data: pen.getImageData(0, 0, 64, 32).data }, this.box);
     } catch {
       // From another address the browser won't let us look; then assume the worst.
-      behind({ w: 2, h: 1, data: new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255]) }, this.box);
+      behind(ANY, this.box);
     }
   }
   stop() {

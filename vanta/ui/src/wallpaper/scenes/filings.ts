@@ -7,7 +7,6 @@ export const filings: Scene = {
   name: "Iron filings",
   about: "Your cursor is the magnet",
   sharp: 0,
-  busy: 0.72,
   options: [
     { key: "size", name: "Length", min: 8, max: 24, value: 14 },
     { key: "pull", name: "Magnet", min: 0.3, max: 2, value: 1 },
@@ -24,6 +23,7 @@ vec3 scene(vec2 p) {
 out vec2 side;
 out float lit;
 flat out vec2 half_;
+flat out float faint;
 float chance(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 // The pull at a place: two fixed poles, and the one in the hand.
 vec2 pull(vec2 p, vec2 hand) {
@@ -41,10 +41,10 @@ void main() {
   float jump = 0.;
   for (int i = 0; i < 4; i++) {
     if (press[i].w <= 0.) continue;
-    float x = (length(at - press[i].xy) - press[i].z * 700.) / 70.;
+    float x = (length(at - press[i].xy) - press[i].z * 700.) / 90.;
     jump += exp(-x * x) * press[i].w * exp(-press[i].z * 2.6);
   }
-  turn_ += jump * (chance(n + 5.) - .3) * 2.4;
+  turn_ += jump * (chance(n + 5.) - .3) * 4.2;
   float long_ = opt.x * (.55 + .75 * chance(n + 1.7)) * (1. - .8 * up) * (1. - .45 * min(jump, 1.)), thick = .75 + .5 * chance(n + 2.9) + up * .7;
   half_ = vec2(long_ * .5, thick * .5);
   vec2 dir = vec2(cos(turn_), sin(turn_));
@@ -55,18 +55,24 @@ void main() {
   float room = exp(-sq(dot(dir, normalize(vec2(.35, 1.))) / .42)), d = length(at - lamp.xy);
   vec2 l = (lamp.xy - at) / (d + 1.);
   float hand_ = exp(-d / 150.) * lamp.z;
-  lit = (.07 + .42 * room * (.25 + .75 * exp(-sq((at.y / size.y - .55) / .5)))) * (.5 + chance(n + 8.)) * (.4 + 1.5 * shine) + hand_ * (.5 + .8 * chance(n + 4.)) + jump * .5;
+  lit = (.07 + .42 * room * (.25 + .75 * exp(-sq((at.y / size.y - .55) / .5)))) * (.5 + chance(n + 8.)) * (.4 + 1.5 * shine) + hand_ * (.5 + .8 * chance(n + 4.)) + jump * .8;
+  // They are swept aside where there are words.
+  float swept = texture(words, at / size).r;
+  lit *= 1. - .84 * swept;
+  faint = swept * .6;
+  half_.y *= 1. - .5 * swept * day;
   gl_Position = vec4(to / size * vec2(2., -2.) + vec2(-1., 1.), 0., 1.);
 }`,
     fragment: `
 in vec2 side;
 in float lit;
 flat in vec2 half_;
+flat in float faint;
 out vec4 color;
 void main() {
   vec2 q = abs(side) - half_ * vec2(1., 1. - .45 * abs(side.x) / half_.x);
   float in_ = clamp(.5 - max(q.x, q.y) * ratio, 0., 1.);
-  vec3 iron = mix(pow(lin(tint) * min(lit, 1.), vec3(1. / 2.2)), mix(ink, bg, clamp(.62 - lit * .5, .08, .7)), day);
+  vec3 iron = mix(pow(lin(tint) * min(lit, 1.), vec3(1. / 2.2)), mix(ink, bg, clamp(.62 - lit * .5 + .9 * faint, .08, .94)), day);
   color = vec4(iron, 1.) * in_;
 }`,
   },

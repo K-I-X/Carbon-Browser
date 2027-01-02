@@ -13,6 +13,16 @@ export interface Ground {
   h: number;
   data: Uint8Array | Uint8ClampedArray;
 }
+/** A piece of text on the picture, in its pixels, and how bright the ground behind it may be (see `limitFor`). */
+export interface Words {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  limit: number;
+}
+/** The map of the words: this many cells. */
+const COLS = 96, ROWS = 56;
 interface Part {
   program: WebGLProgram;
   at: Map<string, WebGLUniformLocation>;
@@ -81,6 +91,10 @@ export class Stage {
   /** Who wants to know what the picture looks like, for the shade behind text. */
   private watchers = new Set<(ground: Ground) => void>();
   private sampled = 0;
+  private near = new Uint8Array(COLS * ROWS * 2);
+  private nearNow = new Float32Array(COLS * ROWS * 2);
+  private nearLeft = false;
+  private nearSent = false;
   private own: { x: number; y: number; on: number } | null = null;
   /** Pixels per CSS pixel, for a small picture: it shows a larger piece of the scene than its own size. */
   private fixed = 0;
@@ -134,7 +148,12 @@ export class Stage {
     if (more) gl.texParameterf(gl.TEXTURE_2D, more.TEXTURE_MAX_ANISOTROPY_EXT, 4);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, name, value);
+    const smooth = () => { for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, name, value); };
+    smooth();
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    smooth();
+    this.nearSent = false;
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
@@ -161,6 +180,12 @@ export class Stage {
     this.wake();
   }
   private wanted: symbol | undefined;
+  /** Something else covers it: nothing is drawn until the next `show`. */
+  hide() {
+    halt(this.frame);
+    this.wanted = undefined;
+    this.scene = null;
+  }
   private compile(vertex: string, fragment: string) {
     const { gl } = this, program = gl.createProgram();
     for (const [type, text] of [[gl.VERTEX_SHADER, HEAD + vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
@@ -223,6 +248,38 @@ export class Stage {
     return () => void this.watchers.delete(watcher);
   }
 
+  /** Where there are words. The light gives way to new ones within a moment, not at once. */
+  words(all: readonly Words[]) {
+    this.near.fill(0);
+    const { near, width, height } = this, FADE = 84, dx = width / COLS, dy = height / ROWS;
+    for (const { x, y, w, h, limit } of all)
+      for (let j = Math.max(0, Math.floor((y - FADE) / dy)); j < Math.min(ROWS, (y + h + FADE) / dy); j++)
+        for (let i = Math.max(0, Math.floor((x - FADE) / dx)); i < Math.min(COLS, (x + w + FADE) / dx); i++) {
+          const px = (i + 0.5) * dx, py = (j + 0.5) * dy, far = Math.hypot(Math.max(x - px, 0, px - x - w), Math.max(y - py, 0, py - y - h));
+          const t = Math.max(0, Math.min(1, 1 - (far - dx) / (FADE - dx))), on = t * t * (3 - 2 * t) * 255, at = (j * COLS + i) * 2;
+          if (on > near[at]!) (near[at] = on), (near[at + 1] = limit * 255);
+        }
+    this.nearLeft = true;
+    this.wake();
+  }
+  private ease(seconds: number) {
+    if (!this.nearLeft) return;
+    const { near, nearNow } = this, share = life.peek() === "off" ? 1 : 1 - Math.exp(-seconds * 12);
+    let most = 0;
+    for (let i = 0; i < near.length; i += 2) {
+      const d = near[i]! - nearNow[i]!;
+      most = Math.max(most, Math.abs(d));
+      nearNow[i]! += d * share;
+      // The limit has nothing to fade from; where a word goes, its last one stays while the light comes back.
+      if (near[i]) nearNow[i + 1] = near[i + 1]!;
+    }
+    if (most * (1 - share) < 1) {
+      for (let i = 0; i < near.length; i += 2) nearNow[i] = near[i]!;
+      this.nearLeft = false;
+    }
+    this.nearSent = false;
+  }
+
   private spot() {
     if (performance.now() - this.rect.at > 400) {
       const { left, top } = this.canvas.getBoundingClientRect();
@@ -277,7 +334,8 @@ export class Stage {
     this.was = { x, y, on: at.on };
     for (const press of this.presses) press.age += step;
     this.presses = this.presses.filter((p) => p.age < 2);
-    const alive = moved || this.trail.moving || this.look.moving || this.presses.length > 0 || (!!this.pool && !this.pool.still);
+    this.ease(step);
+    const alive = moved || this.nearLeft || this.trail.moving || this.look.moving || this.presses.length > 0 || (!!this.pool && !this.pool.still);
     const runs = !!scene.runs && mode === "full" && (this.own ? this.own.on > 0 : awake.peek() && !document.hidden);
     if (runs) this.time += step;
     this.idle += seconds;
@@ -300,6 +358,11 @@ export class Stage {
       this.pool ??= new Pool(this.width, this.height, scene.pool);
       gl.activeTexture(gl.TEXTURE1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, this.pool.w, this.pool.h, 0, gl.RG, gl.FLOAT, this.pool.slope);
+    }
+    if (!this.nearSent) {
+      gl.activeTexture(gl.TEXTURE3);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, COLS, ROWS, 0, gl.RG, gl.UNSIGNED_BYTE, Uint8Array.from(this.nearNow));
+      this.nearSent = true;
     }
     gl.disable(gl.BLEND);
     this.give(made.paint);
@@ -335,7 +398,7 @@ export class Stage {
     set("opt", this.options[0] ?? 0, this.options[1] ?? 0);
     const presses = at.get("press");
     if (presses) gl.uniform4fv(presses, [0, 1, 2, 3].flatMap((i) => { const p = this.presses[i]; return p ? [p.x, p.y, p.age, p.hard] : [0, 0, 0, 0]; }));
-    for (const [name, unit] of [["grain", 0], ["pool", 1]] as const) if (at.has(name)) gl.uniform1i(at.get(name)!, unit);
+    for (const [name, unit] of [["grain", 0], ["pool", 1], ["words", 3]] as const) if (at.has(name)) gl.uniform1i(at.get(name)!, unit);
   }
 
   /** Shrinks the picture on the graphics card and fetches 64 by 32 pixels of it when they are ready, without waiting. */

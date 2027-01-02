@@ -42,11 +42,11 @@ vec3 scene(vec2 p) {
   float hit = max(dot(n, half_), 0.);
   float hand = lamp.z * opt.y * (pow(hit, 900.) * 1.3 + pow(hit, 60.) * .11) / (1. + near2 / 300000.);
   float v = room(n.xy) * (.25 + 1.05 * shine);
-  v = mix(v, .52 + .62 * v + .34 * n.y, day);
+  v = mix(v, .72 + .6 * v + .42 * n.y, day);
   // Towards the edges the bath lies in its own shadow.
   vec2 q = p / size - .5;
   v *= 1. - mix(.75, .12, day) * smoothstep(.16, .62, dot(q, q) * 1.6);
-  vec3 c = lin(mix(tint, vec3(1.), .35 * day)) * (v + hand * mix(1., .5, day));
+  vec3 c = lin(mix(tint, vec3(1.), .5 * day)) * (v + hand * mix(1., .5, day));
   return min(mix(lin(bg) * .6, vec3(0.), day) + c, vec3(1.));
 }`,
   still(look) {

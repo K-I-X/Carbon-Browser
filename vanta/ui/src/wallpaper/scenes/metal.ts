@@ -39,7 +39,7 @@ vec3 scene(vec2 p) {
   float groove = (texture(grain, vec2(r / 1024. * 1.31, a * .6)).g - .5) * opt.x;
 
   // The room: a soft light up left, a strip light right, a far window. They stay when the dial turns.
-  float at = a * 57.2958 + dot(wave, along) * 26. + lean * 1.6;
+  float at = a * 57.2958 + dot(wave, along) * 40. + lean * 1.6;
   float room = .29 * bell(at + 9., 5.5) + .1 * bell(at + 9., 13.) + .15 * bell(at - 16., 6.) + .07 * bell(at + 29., 5.);
   float below = (r - face + depth) / depth;
   float solid = below < .35 ? max(below, 0.) / .35 * .19 : below < .75 ? .19 + (below - .35) / .4 * .48 : .67 + (below - .75) / .25 * .33;
@@ -48,12 +48,12 @@ vec3 scene(vec2 p) {
   vec3 l = vec3(lamp.xy - p, lamp.w);
   float near2 = dot(l.xy, l.xy);
   vec3 h = normalize(l / sqrt(near2 + lamp.w * lamp.w) + vec3(0., 0., 1.));
-  float ht = dot(h.xy, along) + lean * .055 + dot(wave, along) * .5, hr = dot(h.xy, out_) + groove * .12 + dot(wave, out_) * .4;
+  float ht = dot(h.xy, along) + lean * .055 + dot(wave, along) * .8, hr = dot(h.xy, out_) + groove * .12 + dot(wave, out_) * .7;
   float ray = exp(-sq(ht / .085) - sq(hr / .62)) + .22 * exp(-sq(ht / .26) - sq(hr / .8));
   float hand = lamp.z * opt.y * ray / (1. + near2 / 260000.);
 
-  float metal_ = smoothstep(face + .5, face - .5, r), floor_ = dark * mix(.76, 1.24, day);
-  float fixed_ = pow(shine * room * ground, 2.2) + .012 * crest * ground;
+  float metal_ = smoothstep(face + max(.5, .5 / ratio), face - max(.5, .5 / ratio), r), floor_ = dark * mix(.76, 1.42, day);
+  float fixed_ = pow(shine * room * ground, 2.2) + (.03 + .5 * room) * crest * ground;
   float base = pow(floor_ * mix(1., ground, .55), 2.2);
   vec3 c = mix(lin(bg), lin(tint) * (base + fixed_), solid);
   // The hand lamp reaches what the room's light doesn't.
@@ -61,7 +61,7 @@ vec3 scene(vec2 p) {
   c *= 1. - .5 * bell(r - face + 2., 2.) * (1. - day);
 
   // Outside the face the plate is blasted, not turned: no grain direction, hardly any light.
-  float matte = (.6 + .8 * texture(grain, p / vec2(1024., 256.)).b) * lamp.z * opt.y * exp(-near2 / 52000.);
+  float matte = (.8 + .4 * texture(grain, p / vec2(1024., 256.)).b) * lamp.z * opt.y * exp(-near2 / 52000.);
   vec3 plate = lin(bg) + lin(mix(tint, ink, .3)) * matte * mix(.011, .05, day) + lin(tint) * crest * .012;
   return min(mix(plate, c, metal_), vec3(1.));
 }`,

@@ -38,8 +38,6 @@ export interface Scene {
   paint: string;
   /** Pixels drawn per CSS pixel, where that can't be told from more. */
   sharp: number;
-  /** Full of fine lines, which an average hides: words on it get at least this much shade. */
-  busy?: number;
   /** Moves by itself, in Full. */
   runs?: boolean;
   /** Has a liquid surface that the pointer stirs: cells this large. */
@@ -64,7 +62,7 @@ uniform vec4 dial;     // centre, radius of the face, width of the scale
 uniform float depth;
 uniform vec4 press[4]; // where, seconds ago, how hard
 uniform vec2 opt;
-uniform sampler2D grain, pool;
+uniform sampler2D grain, pool, words; // words: how near to one, and how bright it may be there
 #define PI 3.14159265
 float sq(float v) { return v * v; }
 float bell(float x, float w) { return exp(-sq(x / w)); }
@@ -76,6 +74,14 @@ float fog(vec2 p) { return soft(p) * .55 + soft(p * 2.03 + 17.) * .29 + soft(p *
 /** After them: one full-screen triangle's worth of `scene`, with noise finer than a step of the screen, so nothing bands. */
 export const TAIL = `
 out vec4 color;
+// Behind words the light is held back to what their ink allows, softly: from six tenths of that on it only comes closer to it.
+vec3 held(vec3 c, vec2 p) {
+  vec2 w = texture(words, p / size).rg;
+  if (w.r < .004) return c;
+  float l = max(dot(c, vec3(.2126, .7152, .0722)), 1e-5), most = mix(w.g, 1. - w.g, day), from = mix(l, max(1. - l, 1e-5), day), easy = most * .6, over = max(from - easy, 0.), to = min(from, easy) + (most - easy) * (1. - exp(-over / (most - easy)));
+  if (over <= 0.) return c;
+  return mix(c, mix(c * to / l, min(c * (1. - to) / l, vec3(1.)), day), w.r);
+}
 vec3 finish(vec3 c) {
   c = pow(max(c, 0.), vec3(1. / 2.2));
   vec2 g = gl_FragCoord.xy;
@@ -84,7 +90,7 @@ vec3 finish(vec3 c) {
 }
 void main() {
   vec2 p = vec2(gl_FragCoord.x, size.y * ratio - gl_FragCoord.y) / ratio;
-  color = vec4(finish(scene(p)), 1.);
+  color = vec4(finish(held(scene(p), p)), 1.);
 }`;
 
 const mix = (a: RGB, b: RGB, share: number) => a.map((v, i) => v + (b[i]! - v) * share) as unknown as RGB;

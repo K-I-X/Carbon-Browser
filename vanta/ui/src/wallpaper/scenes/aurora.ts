@@ -1,4 +1,4 @@
-import { css, metal, type Scene } from "../scene.ts";
+import { css, type RGB, type Scene } from "../scene.ts";
 
 // Northern lights over black water, in the theme's own colour. Curtains hang in folds and drift; the one near your hand
 // leans to it. The water shows the sky again, broken by the rings you leave in it.
@@ -40,8 +40,10 @@ vec3 sky(vec2 q, float line) {
   // The air glows a little round them, and lightens towards the horizon.
   vec3 night = lin(bg) * (.45 + .6 * smoothstep(.1, line, q.y)) + low * (.0012 + .0035 * bell(q.y - .36, .2) + .007 * sq(smoothstep(.3, line, q.y)));
   float cover = clamp((a.x + b.x * .7 + c.x * .6) * 1.1, 0., 1.);
-  vec3 dawn = lin(bg) * mix(vec3(1.), mix(base, vec3(1., .93, .88), .4), .35 * smoothstep(0., line, q.y) + .1);
-  return mix(night + light * (.32 + .42 * shine), mix(dawn, mix(low, high, a.y * .7) * .55 + .28, cover * .75), day);
+  // By day it is the hour before sunrise: a warm edge at the horizon, and the lights as thin dye in a pale sky.
+  vec3 dawn = lin(bg) * mix(mix(vec3(.80, .90, 1.), vec3(1.), smoothstep(-.1, .5, q.y)), vec3(1.06, .82, .66), .8 * sq(smoothstep(.22, line, q.y)));
+  vec3 dye = mix(vec3(1.), mix(low, high, clamp(a.y * 1.2, 0., 1.)) * .9 + .12, clamp(cover * 1.5, 0., .86));
+  return mix(night + light * (.32 + .42 * shine), dawn * dye, day);
 }
 vec3 scene(vec2 p) {
   vec2 q = p / size.y;
@@ -54,7 +56,8 @@ vec3 scene(vec2 p) {
     float star = step(.9965, fract(sin(dot(s, vec2(12.9898, 78.233))) * 43758.5453)) * smoothstep(.5, .0, length(at - .5));
     c += ink * star * .3 * (1. - day) * smoothstep(line, .2, q.y);
     float hill = smoothstep(ridge - .0015, ridge + .0015, q.y);
-    return min(mix(c, lin(bg) * mix(.25, .72, day), hill), vec3(1.));
+    // By day mist lies at the foot of the hills.
+    return min(mix(c, mix(lin(bg) * .25, mix(lin(mix(bg, ink, .34)), c, smoothstep(ridge, line, q.y) * .8), day), hill), vec3(1.));
   }
   // The water: nearer waves are larger. It mirrors less the steeper you look down.
   float near = (q.y - line) / (1. - line), t = time * opt.y;
@@ -66,11 +69,13 @@ vec3 scene(vec2 p) {
   vec3 c = sky(m, line) * mix(.72, .30, near);
   c = mix(c, lin(bg) * .2, smoothstep(ridge - .002, ridge + .004, m.y) * .7 * (1. - day));
   float glint = pow(max(1. - length(vec2((x - lamp.x / size.y + rough.x * .2) * 3., 0.)), 0.), 6.) * lamp.z;
-  c += lin(tint) * (glint * .012 + max(-rough.y, 0.) * .05 * (.3 + lamp.z));
-  return min(mix(c, lin(bg) * .34 + c * .62, day), vec3(1.));
+  c += lin(hue()) * (glint * .010 + max(-rough.y, 0.) * .03 * (.3 + lamp.z));
+  return min(mix(c, sky(m, line) * mix(.97, .74, near) * (1. + small * 1.6 + max(-rough.y, 0.) * .9) + glint * .03, day), vec3(1.));
 }`,
   still(look) {
-    const glow = (x: number) => css(look.bg, metal(look, 1), x * (look.day ? 0.7 : 1));
+    // The same colour as `hue` above.
+    const most = Math.max(...look.tint), own = (most - Math.min(...look.tint)) / most > 0.2, green = (own ? look.tint.map((c) => c / most) : [0.3, 0.92, 0.62]) as unknown as RGB;
+    const glow = (x: number) => css(look.bg, green, x * (look.day ? 0.7 : 1));
     return `linear-gradient(transparent 69.5%, ${css(look.bg, [0, 0, 0], look.day ? 0.1 : 0.45)} 70%, transparent 74%), radial-gradient(38% 26% at 34% 34%, ${glow(0.5)}, transparent), radial-gradient(44% 20% at 70% 27%, ${glow(0.35)}, transparent), radial-gradient(40% 18% at 36% 88%, ${glow(0.2)}, transparent), ${css(look.bg)}`;
   },
 };
