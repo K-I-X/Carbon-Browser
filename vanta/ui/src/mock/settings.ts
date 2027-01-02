@@ -30,6 +30,10 @@ answer("settings", (c) => {
   // There is no Windows here to ask, so the person always changes their mind.
   if (c.cmd === "pickFolder" || c.cmd === "pickWallpaper") return null;
   if (c.cmd === "reset") return change(Object.fromEntries(c.keys.map((key) => [key, values[key]]))), null;
+  if (c.cmd === "setKey") {
+    const who = (world.settings["search.keys"] as string[]).filter((id) => id !== c.service);
+    return change({ "search.keys": c.key ? [...who, c.service] : who }), null;
+  }
   const def = defs.find((d) => d.key === c.key);
   // Settings whose feature is still being built are kept too, as in the program.
   if (!def && !(c.key in values)) throw new Error(`There is no setting called “${c.key}”.`);

@@ -24,7 +24,7 @@ use vanta_core::{
 };
 use vanta_search::{
     mine::{Mine, read_lens},
-    page::{self, Usual},
+    page::{self, Usual, is_arabic as arabic},
     run::{Engine, OWN, Running, You},
     shortcuts, sources,
 };
@@ -99,10 +99,6 @@ impl Live {
 struct Call {
     area: String,
     args: SearchCmd,
-}
-
-fn arabic(text: &str) -> bool {
-    text.chars().any(|c| ('\u{600}'..='\u{6ff}').contains(&c))
 }
 
 fn ok(value: impl Serialize) -> Result<Value, String> {

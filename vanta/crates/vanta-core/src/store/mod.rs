@@ -6,6 +6,7 @@ mod error;
 pub mod favicons;
 pub mod history;
 mod schema;
+pub mod search;
 pub mod session;
 pub mod settings;
 #[cfg(test)]

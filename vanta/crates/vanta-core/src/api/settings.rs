@@ -24,6 +24,9 @@ pub enum SettingsCmd {
     /// `appearance.wallpaperFile` is its address in the interface then, and `appearance.wallpaper` is `picture` or `video`.
     /// Replies with that address, or with null.
     PickWallpaper { video: bool },
+    /// Keeps the person's own key for an outside service in Windows' protected storage; an empty one removes it. No command
+    /// gives a key back. The setting of the kind `secrets` says afterwards who has one.
+    SetKey { service: String, key: String },
 }
 
 /// Event `settings.changed` carries the `Values` that changed, to every window.
@@ -65,6 +68,9 @@ pub enum Kind {
     Engines,
     /// Shortcuts the person changed: command id to a list of shortcuts. Changed through the area `keys`.
     Keys,
+    /// The outside services there is a key for, by the `value` of these choices. The keys themselves aren't settings: see
+    /// `SettingsCmd::SetKey`.
+    Secrets { services: &'static [Choice] },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]

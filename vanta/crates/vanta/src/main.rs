@@ -20,6 +20,8 @@ mod place;
 #[cfg(feature = "qa")]
 mod qa;
 mod scene;
+mod sealed;
+mod search;
 mod start;
 mod thumbs;
 mod tools;

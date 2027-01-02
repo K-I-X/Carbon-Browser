@@ -673,6 +673,14 @@
   "engines": [
     {
       "builtIn": true,
+      "id": "vanta",
+      "keyword": "!vanta",
+      "name": "VANTA Search",
+      "suggest": "",
+      "url": "vanta://search/?q=%s"
+    },
+    {
+      "builtIn": true,
       "id": "google",
       "keyword": "!g",
       "name": "Google",
@@ -1582,7 +1590,7 @@
       "words": ""
     },
     {
-      "default": "google",
+      "default": "vanta",
       "description": "Used when you type words in the address bar.",
       "group": "Search engine",
       "key": "search.engine",
@@ -1609,7 +1617,7 @@
     },
     {
       "default": false,
-      "description": "Sends what you type in the address bar to your search engine. Never in a Ghost window.",
+      "description": "Sends what you type in the address bar to your search engine, or to the sources of VANTA Search. Never in a Ghost window.",
       "group": "Address bar",
       "key": "search.suggest",
       "kind": {
@@ -1632,6 +1640,233 @@
       "section": "search",
       "title": "Complete addresses",
       "words": "autocomplete url"
+    },
+    {
+      "default": "auto",
+      "description": "As you type means Arabic for a search in Arabic letters, and English for any other.",
+      "group": "VANTA Search",
+      "key": "search.pageLanguage",
+      "kind": {
+        "options": [
+          {
+            "label": "As you type",
+            "value": "auto"
+          },
+          {
+            "label": "English",
+            "value": "en"
+          },
+          {
+            "label": "العربية",
+            "value": "ar"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "search",
+      "title": "Language of the results page",
+      "words": "arabic english"
+    },
+    {
+      "default": "",
+      "description": "Results in this language only, as its short code: ar, en. Empty for any.",
+      "group": "VANTA Search",
+      "key": "search.language",
+      "kind": {
+        "placeholder": "Any language",
+        "type": "text"
+      },
+      "restart": false,
+      "section": "search",
+      "title": "Language of the results",
+      "words": ""
+    },
+    {
+      "default": "",
+      "description": "What is from or about this country comes first, as its two letters: KW, SA. Empty for everywhere.",
+      "group": "VANTA Search",
+      "key": "search.region",
+      "kind": {
+        "placeholder": "Everywhere",
+        "type": "text"
+      },
+      "restart": false,
+      "section": "search",
+      "title": "Region",
+      "words": "country kuwait"
+    },
+    {
+      "default": "",
+      "description": "Where “near me” is. VANTA never looks for where you are by itself.",
+      "group": "VANTA Search",
+      "key": "search.near",
+      "kind": {
+        "placeholder": "A town",
+        "type": "text"
+      },
+      "restart": false,
+      "section": "search",
+      "title": "Near",
+      "words": "location town"
+    },
+    {
+      "default": "moderate",
+      "description": "Moderate leaves out what was marked as not for everyone. Strict also leaves out what nobody has judged.",
+      "group": "VANTA Search",
+      "key": "search.safe",
+      "kind": {
+        "options": [
+          {
+            "label": "Strict",
+            "value": "strict"
+          },
+          {
+            "label": "Moderate",
+            "value": "moderate"
+          },
+          {
+            "label": "Off",
+            "value": "off"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "search",
+      "title": "SafeSearch",
+      "words": "adult explicit filter children"
+    },
+    {
+      "default": "auto",
+      "description": "Kilometres and Celsius, or miles and Fahrenheit.",
+      "group": "VANTA Search",
+      "key": "search.units",
+      "kind": {
+        "options": [
+          {
+            "label": "As in your region",
+            "value": "auto"
+          },
+          {
+            "label": "Metric",
+            "value": "metric"
+          },
+          {
+            "label": "Imperial",
+            "value": "imperial"
+          }
+        ],
+        "type": "choice"
+      },
+      "restart": false,
+      "section": "search",
+      "title": "Units",
+      "words": ""
+    },
+    {
+      "default": false,
+      "description": "The results page stays where it is.",
+      "group": "VANTA Search",
+      "key": "search.newTab",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "search",
+      "title": "Open results in a new tab",
+      "words": ""
+    },
+    {
+      "default": true,
+      "description": "A group of forum threads among the results, when there are good ones.",
+      "group": "VANTA Search",
+      "key": "search.discussions",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "search",
+      "title": "Show discussions",
+      "words": "forums reddit"
+    },
+    {
+      "default": true,
+      "description": "!w otters goes straight to Wikipedia's own search. There are about ten thousand, and you can add yours.",
+      "group": "VANTA Search",
+      "key": "search.shortcuts",
+      "kind": {
+        "type": "toggle"
+      },
+      "restart": false,
+      "section": "search",
+      "title": "Shortcuts with !",
+      "words": "bangs"
+    },
+    {
+      "default": [],
+      "description": "Nothing is asked there. The results page has the same as switches, with what each source gets to see.",
+      "group": "VANTA Search",
+      "key": "search.sourcesOff",
+      "kind": {
+        "placeholder": "wikipedia",
+        "type": "list"
+      },
+      "restart": false,
+      "section": "search",
+      "title": "Sources that are off",
+      "words": ""
+    },
+    {
+      "default": "",
+      "description": "crates.io and Open Food Facts answer only programs that name a contact. It is sent to them with your words. Empty: they aren't asked.",
+      "group": "VANTA Search",
+      "key": "search.contact",
+      "kind": {
+        "placeholder": "A web or email address",
+        "type": "text"
+      },
+      "restart": false,
+      "section": "search",
+      "title": "Contact for sources that want one",
+      "words": ""
+    },
+    {
+      "default": [],
+      "description": "With a key of yours these answer too, under your own terms with them. Windows keeps it so that only you can use it.",
+      "group": "VANTA Search",
+      "key": "search.keys",
+      "kind": {
+        "services": [
+          {
+            "label": "Brave Search",
+            "value": "brave"
+          },
+          {
+            "label": "Openverse",
+            "value": "openverse"
+          }
+        ],
+        "type": "secrets"
+      },
+      "restart": false,
+      "section": "search",
+      "title": "Your own keys",
+      "words": "api key secret token"
+    },
+    {
+      "default": "",
+      "description": "A server that keeps keys for outside search engines, yours or your company's. It gets your words when one of them is on.",
+      "group": "VANTA Search",
+      "key": "search.service",
+      "kind": {
+        "placeholder": "https://",
+        "type": "text"
+      },
+      "restart": false,
+      "section": "search",
+      "title": "Search service",
+      "words": ""
     },
     {
       "default": "",
@@ -1812,10 +2047,23 @@
     "keyboard.shortcuts": {},
     "privacy.forms": true,
     "privacy.passwords": false,
-    "search.engine": "google",
+    "search.contact": "",
+    "search.discussions": true,
+    "search.engine": "vanta",
     "search.engines": [],
     "search.inline": true,
+    "search.keys": [],
+    "search.language": "",
+    "search.near": "",
+    "search.newTab": false,
+    "search.pageLanguage": "auto",
+    "search.region": "",
+    "search.safe": "moderate",
+    "search.service": "",
+    "search.shortcuts": true,
+    "search.sourcesOff": [],
     "search.suggest": false,
+    "search.units": "auto",
     "startup.checkDefault": true,
     "startup.open": "continue",
     "startup.pages": [],

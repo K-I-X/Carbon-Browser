@@ -5,7 +5,7 @@ use serde_json::Value;
 use std::rc::Rc;
 use vanta_core::api::Request;
 
-mod address;
+pub mod address;
 mod bookmarks;
 mod downloads;
 mod find;

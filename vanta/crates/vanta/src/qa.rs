@@ -123,6 +123,7 @@ async fn handle(request: &Value) -> Result<Value> {
             app().rest_as_if(request["minutes"].as_f64().unwrap_or(0.0), request["pressure"] == true).await;
             Ok(Value::Null)
         }
+        "search" => crate::search::qa::stand_in(request).await,
         "menu" => Ok(json!(MENU.take())),
         "quit" => {
             app().quit();

@@ -22,6 +22,7 @@ pub async fn run(window: &Rc<Window>, cmd: SettingsCmd) -> Result<Value> {
             reply = json!(folder);
             app().settings.borrow_mut().set(key, &reply)
         }
+        SettingsCmd::SetKey { service, key } => return app().search.set_key(service, key).map(|()| Value::Null),
         SettingsCmd::PickWallpaper { video } => return wallpaper::choose(window, *video).await,
     };
     app().take_settings(changed.map_err(Error::msg)?);

@@ -5,7 +5,7 @@ import type { Reason } from "../api/gen/Reason";
 import { call } from "../bridge";
 import { Answers, Choice, Field, Key, openDialog, tell, toast } from "../controls";
 import { Scale } from "../dial/Scale";
-import { alive, boot, flag, say, search, writing } from "./state";
+import { alive, boot, say, search, writing } from "./state";
 import { plain } from "./words";
 
 const Title = ({ found }: { found: Found }) => <p class="s-of"><b dir="auto">{plain(found.title)}</b><span dir="ltr">{found.shown.host}</span></p>;
@@ -48,7 +48,7 @@ export function openJudge(found: Found) {
         <Title found={found} />
         <div class="s-stack"><Choice label={words.judge} value={what.value} onChange={(v) => void (what.value = v)} options={[{ value: "good", label: words.judgeGood }, { value: "bad", label: words.judgeBad }, { value: "old", label: words.judgeOld }, { value: "gone", label: words.judgeGone }]} /></div>
         <Field value={more.value} onInput={(v) => void (more.value = v)} label={words.judgeMore} placeholder={words.judgeMore} maxLength={500} />
-        <p>{flag("search.feedback", false) ? words.judgeGoes : words.judgeStays}</p>
+        <p>{words.judgeStays}</p>
         <Answers><Key look="main" onClick={send}>{words.send}</Key><Key look="quiet" onClick={close}>{words.shut}</Key></Answers>
       </>
     );

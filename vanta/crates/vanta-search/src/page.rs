@@ -110,6 +110,15 @@ pub fn leads(text: &str, own: &[Shortcut], arabic: bool) -> Option<String> {
     Some(format!("?q={}&kind={}", encode(&words), serde_json::to_value(kind).ok()?.as_str()?))
 }
 
+/// Whether the page is in Arabic when the person left that open: most letters are, not counting `site:` and its like. As `isArabic` in
+/// `ui/src/search/words.ts`.
+pub fn is_arabic(text: &str) -> bool {
+    let operator = |w: &&str| w.split_once(':').is_some_and(|(name, _)| !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphabetic()));
+    let letters = || text.split_whitespace().filter(|w| !operator(w)).flat_map(str::chars).filter(|c| c.is_alphabetic());
+    let arabic = letters().filter(|c| matches!(c, '\u{600}'..='\u{77f}' | '\u{8a0}'..='\u{8ff}' | '\u{fb50}'..='\u{fdff}' | '\u{fe70}'..='\u{feff}')).count();
+    arabic > letters().filter(|c| *c < '\u{250}').count()
+}
+
 fn named<T: DeserializeOwned>(value: Option<&str>) -> Option<T> {
     serde_json::from_value(value?.into()).ok()
 }
@@ -184,6 +193,13 @@ mod tests {
         let search = at(view.strip_prefix('?').unwrap());
         assert_eq!((search.text.as_str(), search.kind), ("قط & كلب", SearchKind::Images));
         assert_eq!(leads("css !important", &[], false), None);
+    }
+
+    #[test]
+    fn the_language_of_the_page_is_that_of_most_letters() {
+        for (text, arabic) in [("الطقس", true), ("weather", false), ("شروط visa الكويت", true), ("visa شروط application", false), ("قطط site:example.com", true), ("12 + 3", false)] {
+            assert_eq!(is_arabic(text), arabic, "{text}");
+        }
     }
 
     #[test]

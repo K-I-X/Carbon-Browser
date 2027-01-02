@@ -199,7 +199,7 @@ fn search_label(engine: &str, words: &str) -> String {
     if words.chars().count() > MOST {
         short = format!("{}…", short.trim_end());
     }
-    format!("Search {engine} for “{short}”")
+    format!("Search {} for “{short}”", engine.strip_suffix(" Search").unwrap_or(engine))
 }
 
 #[cfg(test)]
@@ -209,6 +209,7 @@ mod tests {
     #[test]
     fn the_entry_names_the_engine_and_the_words() {
         assert_eq!(search_label("Google", "salt & pepper"), "Search Google for “salt & pepper”");
+        assert_eq!(search_label("VANTA Search", "salt"), "Search VANTA for “salt”");
         assert_eq!(search_label("B", "one two three four five six seven eight"), "Search B for “one two three four five six se…”");
     }
 }

@@ -5,7 +5,7 @@ use crate::{
     com::{flag, text, wide},
     downloads,
     exec::{self, Sender},
-    input, interface, log, on, page_menu,
+    input, interface, log, on, page_menu, search,
     view::*,
     wait,
     window::{self, Window},
@@ -54,8 +54,12 @@ pub struct Page {
     sent: RefCell<Option<String>>,
     /// The page of VANTA Search that is coming, and may come.
     search: RefCell<Option<String>>,
+    /// What VANTA Search is finding for it.
+    pub live: RefCell<Option<Rc<search::Live>>>,
     /// The page that is coming is a new one, not one from before or the same again.
     fresh: Cell<bool>,
+    /// It is one from before, by Back or Forward.
+    pub returning: Cell<bool>,
     /// The last address in the history, so one page isn't there twice.
     visit: RefCell<String>,
     /// What the engine last said about the connection.
@@ -108,9 +112,7 @@ impl Drop for NewWindow {
     }
 }
 
-const SEARCH: &str = "vanta://search/";
-const SEARCH_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; \
-    connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+pub const SEARCH: &str = "vanta://search/";
 
 /// Opens the page of a tab that should have one. `address` is loaded, unless the page belongs to another page's call.
 pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: Option<NewWindow>) -> Result<Rc<Page>> {
@@ -133,7 +135,9 @@ pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: 
         finding: Cell::default(),
         sent: RefCell::default(),
         search: RefCell::default(),
+        live: RefCell::default(),
         fresh: Cell::default(),
+        returning: Cell::default(),
         visit: RefCell::default(),
         connection: RefCell::default(),
         guessed: Cell::default(),
@@ -218,7 +222,7 @@ impl Page {
     }
 
     /// It is showing VANTA Search now.
-    fn searches(&self) -> bool {
+    pub fn searches(&self) -> bool {
         address::search_page(&self.view.source()).is_some()
     }
 
@@ -449,13 +453,26 @@ fn listen(page: &Rc<Page>) -> Result<()> {
         if let Some(args) = args {
             unsafe { args.cast::<ICoreWebView2NavigationStartingEventArgs3>()?.NavigationKind(&mut kind)? };
             let url = text(|t| unsafe { args.Uri(t) });
+            let sent = page.sent.borrow().is_some();
             if url.starts_with("vanta:") && !page.may_search(&url, kind) {
                 unsafe { args.SetCancel(true)? };
                 return Ok(());
             }
             *page.search.borrow_mut() = address::search_page(&url);
+            // A `!` shortcut in the page's own field. What VANTA sends here has been looked at already.
+            let typed = url.starts_with("vanta:") && !sent && kind == COREWEBVIEW2_NAVIGATION_KIND_NEW_DOCUMENT;
+            if let Some(to) = typed.then(|| search::leaves(&page, &url)).flatten() {
+                unsafe { args.SetCancel(true)? };
+                exec::spawn(exec::PROGRAM, async move {
+                    if let Err(error) = page.go(&to) {
+                        log::error("following a shortcut", &error);
+                    }
+                });
+                return Ok(());
+            }
         }
         page.fresh.set(kind == COREWEBVIEW2_NAVIGATION_KIND_NEW_DOCUMENT);
+        page.returning.set(kind == COREWEBVIEW2_NAVIGATION_KIND_BACK_OR_FORWARD);
         app().update(&page.tab, |t| (t.loading, t.stage, t.trouble) = (true, Some(Stage::Asked), None));
     });
     on!(events, core, add_FrameNavigationStarting, remove_FrameNavigationStarting, NavigationStartingEventHandler, |args| {
@@ -464,7 +481,7 @@ fn listen(page: &Rc<Page>) -> Result<()> {
             unsafe { args.SetCancel(true)? };
         }
     });
-    // Only what documents ask for. A worker's request gets no answer, and VANTA Search has no workers.
+    // What documents and their own workers ask for. The map has one.
     unsafe {
         core.AddWebResourceRequestedFilterWithRequestSourceKinds(
             windows::core::w!("vanta:*"),
@@ -480,13 +497,16 @@ fn listen(page: &Rc<Page>) -> Result<()> {
         let mut context = COREWEBVIEW2_WEB_RESOURCE_CONTEXT::default();
         unsafe { args.ResourceContext(&mut context)? };
         let coming = page.search.borrow().clone();
-        let ours = if context == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT {
+        let document = context == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT;
+        let ours = if document {
             coming.is_some() && coming == address::search_page(&url)
         } else {
             coming.is_some() || page.searches()
         };
-        let found = ours.then(|| interface::file(&url, SEARCH, "search.html")).flatten();
-        interface::respond(&engine.environment, &args, SEARCH_POLICY, found)?;
+        if ours {
+            return search::serve(&page, &args, &url, document);
+        }
+        interface::respond(&engine.environment, &args, "default-src 'none'", None)?;
     });
     let id = tab.clone();
     on!(events, core, add_DOMContentLoaded, remove_DOMContentLoaded, DOMContentLoadedEventHandler, |_| {
@@ -497,6 +517,7 @@ fn listen(page: &Rc<Page>) -> Result<()> {
         let page = still(&me)?;
         // A new document: what the old one was doing is over.
         page.said.borrow_mut().clear();
+        search::arrived(&page);
         if page.finding.replace(false) {
             page.tell_found();
         }

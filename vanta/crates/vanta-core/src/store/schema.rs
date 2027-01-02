@@ -54,6 +54,11 @@ pub(super) const STEPS: &[&str] = &["
     CREATE TABLE favicons (hash TEXT PRIMARY KEY, data BLOB NOT NULL);
 ", "
     CREATE TABLE downloads (id TEXT PRIMARY KEY, started REAL NOT NULL, data TEXT NOT NULL);
+", "
+    -- What the person decided about searching, each part as JSON. Keys for outside services are in here too, sealed by Windows.
+    CREATE TABLE search (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+    -- VANTA Search is what a new profile searches with. Whoever was here before had Google unless they chose, and keeps it.
+    INSERT INTO settings SELECT 'search.engine', '\"google\"' WHERE EXISTS (SELECT 1 FROM spaces) ON CONFLICT DO NOTHING;
 "];
 
 /// Opens the file and brings it up to date. The caller deals with a damaged or a newer one.

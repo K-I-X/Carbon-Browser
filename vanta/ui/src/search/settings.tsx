@@ -76,7 +76,6 @@ function Results() {
       {onOff("search.newTab", words.set.newTab, false)}
       {onOff("search.discussions", words.set.discussions, true)}
       {onOff("search.suggest", words.set.suggest, false, words.set.suggestAbout)}
-      {onOff("search.feedback", words.set.feedback, false, words.set.feedbackAbout)}
     </>
   );
 }

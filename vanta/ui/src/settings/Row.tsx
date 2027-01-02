@@ -11,6 +11,7 @@ import { attempt, isDefault, keep, reset, set } from "./change";
 import { Color } from "./Color";
 import { Engines } from "./Engines";
 import { Keys } from "./Keys";
+import { Secrets } from "./Secrets";
 import { arrangements, layouts, lives, Pick, themes, wallpapers } from "./pick";
 import { Tuning } from "../pages/newtab/Change";
 
@@ -23,7 +24,7 @@ const value = (def: Def) => settings.value[def.key] ?? def.default;
 const save = (def: Def) => (to: unknown) => void set(def.key, to);
 
 /** Where a few more places are needed than a control at the right has: below the words, over the whole width. */
-const BELOW = new Set<Def["kind"]["type"]>(["list", "engines", "keys"]);
+const BELOW = new Set<Def["kind"]["type"]>(["list", "engines", "keys", "secrets"]);
 /** Settings with a picture of each choice, which belongs to VANTA and can't come from the data. */
 const OWN: Record<string, FunctionComponent<ControlProps>> = {
   "appearance.theme": ({ named }) => <Pick label="Theme" labelledby={named["aria-labelledby"]} kind="disc" looks={themes("appearance.theme", 68)} />,
@@ -86,12 +87,13 @@ function Control(props: ControlProps) {
     case "engine": return <Select {...named} options={allEngines.value.map((e: Engine) => ({ value: e.id, label: e.name, note: e.keyword }))} value={String(now)} onChange={save(def)} width={230} />;
     case "engines": return <Engines own={(now as Engine[]) ?? []} save={(list) => set(def.key, list)} />;
     case "keys": return <Keys />;
+    case "secrets": return <Secrets services={kind.services} has={(now as string[]) ?? []} />;
   }
 }
 
 export const linkTo = (def: Def) => `vanta://settings/${def.key.replace(".", "/")}`;
 export function Row({ def, marked, lit }: { def: Def; marked?: ComponentChildren; lit?: boolean }) {
-  const own = useRef<HTMLDivElement>(null), id = `s-${def.key.replace(".", "-")}`, below = BELOW.has(def.kind.type) || (def.key in OWN && def.key !== "appearance.life"), changed = !isDefault(def) && def.kind.type !== "keys";
+  const own = useRef<HTMLDivElement>(null), id = `s-${def.key.replace(".", "-")}`, below = BELOW.has(def.kind.type) || (def.key in OWN && def.key !== "appearance.life"), changed = !isDefault(def) && def.kind.type !== "keys" && def.kind.type !== "secrets";
   // Came here for this one: it is in view, has the keyboard, and shows for a moment that it is the one.
   useEffect(() => {
     if (!lit) return;

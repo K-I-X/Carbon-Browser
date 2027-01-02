@@ -54,7 +54,7 @@ const en = {
   fromNow: "From the next search on.",
   why: "Why it is here", whyNot: "Nothing is known about why it is here.", lens: "Lens", you: "you",
   judge: "Say what you think", judgeGood: "This is what I wanted", judgeBad: "This isn't what I asked for", judgeOld: "It is out of date", judgeGone: "The page is gone", judgeMore: "More words, if you like", send: "Keep it", thanks: "Kept",
-  judgeStays: "It stays on this computer.", judgeGoes: "You switched on sharing what you think, so it is sent without your name.",
+  judgeStays: "It stays on this computer.",
   save: "Save this search", savedTo: (space: string) => `Saved to ${space}`,
 
   nothing: (words: string) => `Nothing found for “${words}”`, nothingFiltered: "These filters are on. Without them there may be something.", asked: "What was asked", less: "Fewer or other words, or the English or Arabic name, can help.",
@@ -92,7 +92,7 @@ const en = {
   set: {
     results: "Results", sites: "Your sites", lenses: "Lenses", shortcuts: "Shortcuts", sources: "Sources", auto: "By itself", pageLanguage: "Language of this page", pageLanguageAbout: "By itself: the language you ask in",
     regionAbout: "What is near comes first", nearAbout: "Used for weather, places and “near me”", units: "Units", metric: "Metric", imperial: "Imperial", newTab: "Open results in a new tab", suggest: "Suggestions from the web", suggestAbout: "What you type goes to the sources that are on, while you type",
-    discussions: "Discussions among the results", feedback: "Share what you think of results", feedbackAbout: "Sends the words, the result and your opinion, without your name",
+    discussions: "Discussions among the results",
     sitesNone: "No site stands higher, lower or hidden. The menu of each result does that.", addSite: "Add a site", add: "Add", reset: "Forget all", forgotten: "All sites come as they are again", remove: "Remove", noSite: "Write a site, like example.org.",
     weight: { "-3": "Hidden", "-2": "Much lower", "-1": "Lower", "0": "As it comes", "1": "Higher", "2": "Much higher" } as Record<string, string>,
     lensesAbout: "A lens is a list of rules about sites and addresses. It changes the order of what was found, and can't find anything new.", make: "New lens", file: "From a file", address: "From an address", fetch: "Fetch", addressHint: "https address of a .goggle or text file", follow: "Offer it in every search", use: "Use now", change: "Change", copyChange: "Copy and change", save: "Save it as a file", find: "Find a lens",
@@ -147,7 +147,7 @@ const ar: Said = {
   fromNow: "ابتداءً من البحث التالي.",
   why: "لماذا هو هنا", whyNot: "لا يُعرف سبب ظهوره هنا.", lens: "العدسة", you: "أنت",
   judge: "ما رأيك", judgeGood: "هذا ما أردته", judgeBad: "ليس ما سألت عنه", judgeOld: "قديم", judgeGone: "لم تعد الصفحة موجودة", judgeMore: "أضف ما تشاء", send: "احفظ الرأي", thanks: "حُفظ",
-  judgeStays: "يبقى على هذا الجهاز.", judgeGoes: "فعّلت مشاركة رأيك، فيُرسل بلا اسمك.",
+  judgeStays: "يبقى على هذا الجهاز.",
   save: "احفظ هذا البحث", savedTo: (space) => `حُفظ في ${space}`,
 
   nothing: (words) => `لا نتائج عن «${words}»`, nothingFiltered: "عوامل التصفية هذه مفعّلة، وقد تظهر نتائج بدونها.", asked: "من سُئل", less: "قد تفيد كلمات أقل أو غيرها، أو الاسم بالعربية أو الإنجليزية.",
@@ -185,7 +185,7 @@ const ar: Said = {
   set: {
     results: "النتائج", sites: "مواقعك", lenses: "العدسات", shortcuts: "الاختصارات", sources: "المصادر", auto: "تلقائي", pageLanguage: "لغة هذه الصفحة", pageLanguageAbout: "تلقائي: اللغة التي تسأل بها",
     regionAbout: "القريب يأتي أولاً", nearAbout: "للطقس والأماكن وكلمة «قريب مني»", units: "الوحدات", metric: "مترية", imperial: "إمبراطورية", newTab: "افتح النتائج في تبويب جديد", suggest: "اقتراحات من الويب", suggestAbout: "يصل ما تكتبه إلى المصادر المفعّلة أثناء الكتابة",
-    discussions: "نقاشات بين النتائج", feedback: "شارك رأيك في النتائج", feedbackAbout: "تُرسل الكلمات والنتيجة ورأيك بلا اسمك",
+    discussions: "نقاشات بين النتائج",
     sitesNone: "لا موقع مرفوع أو منزّل أو مخفي. تجد ذلك في قائمة كل نتيجة.", addSite: "أضف موقعاً", add: "أضف", reset: "انسَ الكل", forgotten: "عادت كل المواقع كما هي", remove: "أزل", noSite: "اكتب موقعاً مثل example.org.",
     weight: { "-3": "مخفي", "-2": "أدنى بكثير", "-1": "أدنى", "0": "كما يأتي", "1": "أعلى", "2": "أعلى بكثير" },
     lensesAbout: "العدسة قائمة قواعد عن المواقع والعناوين. تغيّر ترتيب ما عُثر عليه ولا تعثر على جديد.", make: "عدسة جديدة", file: "من ملف", address: "من عنوان", fetch: "اجلبها", addressHint: "عنوان https لملف goggle أو نص", follow: "اعرضها في كل بحث", use: "استخدمها الآن", change: "عدّلها", copyChange: "انسخها وعدّلها", save: "احفظها ملفاً", find: "ابحث عن عدسة",

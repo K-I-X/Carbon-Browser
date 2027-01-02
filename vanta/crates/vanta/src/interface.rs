@@ -54,7 +54,7 @@ pub fn respond(
 }
 
 /// `more` are the headers this answer has besides those of every answer.
-fn respond_with(
+pub fn respond_with(
     environment: &ICoreWebView2Environment14,
     args: &ICoreWebView2WebResourceRequestedEventArgs,
     policy: &str,

@@ -5,6 +5,7 @@ use crate::{
     exec::{self, PROGRAM},
     interface, log, notify,
     pages::{self, NewWindow, Page},
+    search::{self, Search},
     start::{self, Asked, Instance},
     thumbs,
     view::{Engine, Profile},
@@ -68,6 +69,7 @@ pub struct App {
     /// Tabs that somebody sent to an address, and whether it was typed: their next page is a visit.
     pub arrivals: RefCell<HashMap<Id, bool>>,
     pub downloads: Downloads,
+    pub search: Search,
     /// The last picture of each tab's page.
     pictures: RefCell<HashMap<Id, Rc<[u8]>>>,
     /// The engine profile of the Ghost windows that are open.
@@ -160,8 +162,8 @@ fn run() -> Result<()> {
     if let Some(trouble) = &opened.trouble {
         log::line(&format!("the data: {trouble}"));
     }
-    let (values, saved) = store
-        .wait(|db| Ok((store::settings::load(db)?, store::session::load(db)?)))
+    let (values, saved, searching) = store
+        .wait(|db| Ok((store::settings::load(db)?, store::session::load(db)?, store::search::load(db)?)))
         .context("VANTA can't read its data")?;
     for problem in &saved.problems {
         log::line(&format!("a saved row was left out: {problem}"));
@@ -182,6 +184,7 @@ fn run() -> Result<()> {
         icons: RefCell::default(),
         arrivals: RefCell::default(),
         downloads: Downloads::default(),
+        search: Search::load(searching),
         pictures: RefCell::default(),
         ghost: RefCell::default(),
         ghost_data: RefCell::default(),

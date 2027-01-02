@@ -169,6 +169,7 @@ impl App {
     /// The last Ghost window is gone, and so is everything its pages left behind.
     fn forget_ghost(&self) {
         self.downloads.forget_ghost();
+        self.search.forget_ghost();
         self.ghost.take();
         // Icons of ordinary tabs are in the store too.
         self.icons.borrow_mut().clear();

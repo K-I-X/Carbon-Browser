@@ -4,6 +4,8 @@ use super::*;
 impl App {
     /// Does a tab command and everything that follows from it.
     pub fn tabs(&'static self, window: &str, cmd: &TabsCmd) -> Result<serde_json::Value> {
+        let led = search::led(window, cmd);
+        let cmd = led.as_ref().unwrap_or(cmd);
         let done = {
             let settings = self.settings.borrow();
             let ask = Ask { window, now: now(), settings: &settings };

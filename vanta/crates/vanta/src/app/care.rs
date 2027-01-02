@@ -159,6 +159,7 @@ impl App {
         }
         *self.keymap.borrow_mut() = Keymap::from(&self.settings.borrow());
         self.tell_all("settings.changed", &change.values);
+        self.search.settings_changed(&change.values);
         if [settings::appearance::MATERIAL.name, settings::accessibility::TEXT_SIZE.name].iter().any(|key| change.values.contains_key(*key)) {
             for window in window::all() {
                 if let Err(error) = window.follow_settings() {

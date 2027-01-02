@@ -257,6 +257,10 @@ fn check(def: &Def, value: &Value) -> Result<Value, String> {
         }
         Kind::Engines => crate::address::check_engines(value),
         Kind::Keys => crate::keys::check(value),
+        Kind::Secrets { services } => match serde_json::from_value::<Vec<String>>(value.clone()) {
+            Ok(ids) if ids.iter().all(|id| services.iter().any(|s| s.value == id)) => Ok(ids.into()),
+            _ => wrong("there is no such service."),
+        },
     }
 }
 

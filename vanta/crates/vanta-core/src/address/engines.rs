@@ -5,9 +5,13 @@ use crate::{
 };
 use serde_json::Value;
 
+/// The id of VANTA Search, which the program answers itself.
+pub const VANTA: &str = "vanta";
+
 /// id, name, keyword, search address, suggestions address. VANTA's own keywords start with `!`, so an ordinary search
 /// such as "w hotels" is never taken for one.
 const BUILT_IN: &[[&str; 5]] = &[
+    [VANTA, "VANTA Search", "!vanta", "vanta://search/?q=%s", ""],
     [
         "google",
         "Google",
@@ -80,13 +84,18 @@ impl Engines {
         (self.current(), text)
     }
 
-    /// Where to ask for suggestions. `None` when the person didn't allow it, the engine has none, or the text looks like
-    /// an address, a path or a password-like secret that is nobody's business.
-    pub fn suggest_url(&self, text: &str) -> Option<String> {
+    /// Who may be asked for suggestions while this is typed, and the words. `None` when the person didn't allow it, or the text
+    /// looks like an address, a path or a password-like secret that is nobody's business.
+    pub fn may_suggest<'a>(&self, text: &'a str) -> Option<(&Engine, &'a str)> {
         let (engine, words) = self.pick(text);
         let private = words.contains("://") || words.contains('@') || words.contains('\\') || words.len() > 200;
-        let wanted = self.suggest && !engine.suggest.is_empty() && !words.is_empty() && !private;
-        wanted.then(|| engine.suggest.replace("%s", &encode(words)))
+        (self.suggest && !words.is_empty() && !private).then_some((engine, words))
+    }
+
+    /// Where an engine on the web suggests searches, when it does.
+    pub fn suggest_url(&self, text: &str) -> Option<String> {
+        let (engine, words) = self.may_suggest(text)?;
+        (!engine.suggest.is_empty()).then(|| engine.suggest.replace("%s", &encode(words)))
     }
 }
 
@@ -175,11 +184,11 @@ mod tests {
         let s = with(json!([{"id": "gh", "name": "GitHub", "keyword": "GH", "url": "https://github.com/search?q=%s"}]));
         let e = Engines::from(&s);
         let pick = |t| (e.pick(t).0.id.as_str(), e.pick(t).1);
-        assert_eq!(pick("otters"), ("google", "otters"));
+        assert_eq!(pick("otters"), ("vanta", "otters"));
         assert_eq!(pick("!w  otters in winter"), ("wikipedia", "otters in winter"));
         assert_eq!(pick("gh rust"), ("gh", "rust"));
-        assert_eq!(pick("w hotels"), ("google", "w hotels"));
-        assert_eq!(pick("!w"), ("google", "!w"), "a keyword alone is just a word");
+        assert_eq!(pick("w hotels"), ("vanta", "w hotels"));
+        assert_eq!(pick("!w"), ("vanta", "!w"), "a keyword alone is just a word");
     }
 
     #[test]
@@ -188,12 +197,13 @@ mod tests {
         s.set("search.engine", &json!("gh")).unwrap();
         assert_eq!(Engines::from(&s).current().name, "GitHub");
         s.reset(&["search.engines".into()]).unwrap();
-        assert_eq!(Engines::from(&s).current().name, "Google");
+        assert_eq!(Engines::from(&s).current().name, "VANTA Search");
     }
 
     #[test]
     fn typing_is_sent_only_when_allowed_and_never_addresses() {
         let mut s = Settings::default();
+        s.set("search.engine", &json!("google")).unwrap();
         assert_eq!(Engines::from(&s).suggest_url("rust"), None, "off until the person turns it on");
         s.set("search.suggest", &json!(true)).unwrap();
         let e = Engines::from(&s);
@@ -238,7 +248,7 @@ mod tests {
     fn vantas_own_engines_are_sound() {
         let e = Engines::from(&Settings::default());
         for engine in e.all() {
-            assert!(engine.url.starts_with("https://") && engine.url.contains("%s"));
+            assert!(engine.url.starts_with("https://") != (engine.id == VANTA) && engine.url.contains("%s"));
             assert!(engine.suggest.is_empty() || engine.suggest.starts_with("https://") && engine.suggest.contains("%s"));
         }
     }
