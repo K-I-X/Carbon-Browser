@@ -1,5 +1,7 @@
 //! The Wikimedia Foundation's sites. They are told where to reach us (see `net`), nobody else is. Everything in them is text
 //! from outside, and every picture has an author and a licence of its own.
+//! `maxlag` isn't sent: by their manual a program may leave it out when a person is waiting, and it only says no for the sake of
+//! edits. When they ask for a pause (`Retry-After`), they get it.
 use super::{CHANGED, Said, about, address, below, clean, each, found, has_site, json, link_on, names, names_site, news::reply, picture, plain, spoken, text, when, word_count};
 use crate::{
     source::{Ask, Reply, Request, Source},
@@ -133,7 +135,7 @@ fn file_of(url: &str) -> Option<String> {
 
 /// Asks Commons about files. 330 is one of the widths that its servers keep ready.
 fn files(which: &[(&str, &str)]) -> String {
-    let mut asked = vec![("action", "query"), ("format", "json"), ("maxlag", "5"), ("prop", "imageinfo"), ("iiprop", "url|size|mime|extmetadata"), ("iiurlwidth", "330")];
+    let mut asked = vec![("action", "query"), ("format", "json"), ("prop", "imageinfo"), ("iiprop", "url|size|mime|extmetadata"), ("iiurlwidth", "330")];
     asked.extend(which);
     address("https://commons.wikimedia.org/w/api.php", &asked)
 }
@@ -427,7 +429,7 @@ impl Source for Wikidata {
         match had {
             [] => vec![Request::get(address(
                 "https://www.wikidata.org/w/api.php",
-                &[("action", "wbsearchentities"), ("search", &thing), ("language", language), ("uselang", language), ("limit", "3"), ("format", "json"), ("maxlag", "5")],
+                &[("action", "wbsearchentities"), ("search", &thing), ("language", language), ("uselang", language), ("limit", "3"), ("format", "json")],
             ))],
             [answer] => {
                 let id = json(answer).ok().and_then(|a| entity(&thing, &a)).map(|e| e.0);

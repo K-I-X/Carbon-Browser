@@ -63,7 +63,9 @@ struct Seen {
 impl Fetch for Seen {
     fn fetch(&self, source: &Id, request: &Request, stop: &AtomicBool) -> Result<Vec<u8>, String> {
         lock(&self.last).clear();
-        let answer = self.client.fetch(source, request, stop)?;
+        // Nobody waits for this check, so Wikimedia's servers may put it off when they are behind.
+        let lag = if request.url.contains(".org/w/api.php?") { "&maxlag=5" } else { "" };
+        let answer = self.client.fetch(source, &Request { url: format!("{}{lag}", request.url), ..request.clone() }, stop)?;
         *lock(&self.last) = String::from_utf8_lossy(&answer).chars().take(1500).collect();
         Ok(answer)
     }
@@ -127,8 +129,11 @@ pub fn run() -> Result<(), String> {
             if first.is_empty() { Err(CHANGED.into()) } else { converse(source.as_ref(), &client, &ask, &id_, first, &stop) }
         };
         let mut came = once();
-        // Global Voices wants ten seconds between two questions, which is longer than a search waits.
-        if came.as_ref().is_err_and(|why| why.starts_with("It was asked often just now")) {
+        // Global Voices wants ten seconds between two questions, which is longer than a search waits. And who is busy may be free soon.
+        for _ in 0..3 {
+            if !came.as_ref().is_err_and(|why| why.starts_with("It was asked often just now") || why == "It is too busy right now.") {
+                break;
+            }
             thread::sleep(Duration::from_secs(10));
             came = once();
         }
