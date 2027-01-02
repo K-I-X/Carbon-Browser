@@ -11,6 +11,11 @@ impl App {
             return log::line(&format!("a part of the browser engine ended (kind {})", kind.0));
         };
         log::line(&format!("a page's process: {trouble:?}"));
+        if trouble == Trouble::Crashed
+            && let Some(page) = self.page(tab)
+        {
+            page.full.set(false);
+        }
         self.update(tab, |t| (t.trouble, t.loading) = (Some(trouble), false));
         if trouble == Trouble::Frozen
             && let Some(page) = self.page(tab)

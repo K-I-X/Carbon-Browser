@@ -19,9 +19,9 @@ user.GetWindowTextW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
 user.SendMessageW.restype = ctypes.c_ssize_t
 user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
 SHOTS = pathlib.Path(os.environ.get("VANTA_SHOTS", "shots"))
-# What VANTA has kept after its very first start (see `first_start`).
 # The short names Windows also has for folders are nobody's answer to where a file is.
 tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
+# What VANTA has kept after its very first start (see `first_start`).
 USED = pathlib.Path(tempfile.mkdtemp(prefix="vanta-used-"))
 
 

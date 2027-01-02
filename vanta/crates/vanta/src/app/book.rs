@@ -80,6 +80,9 @@ impl App {
                 window.follow_active();
             }
         }
+        for window in window::all() {
+            window.follow_full_page();
+        }
         for id in &changes.windows_closed {
             self.take_away(id);
         }

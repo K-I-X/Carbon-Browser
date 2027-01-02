@@ -229,6 +229,80 @@ def test_a_page_in_full_screen(v):
     until("and back", lambda: v.window()["size"] == before)
 
 
+def test_full_screen_ends_with_its_page(v):
+    """Or the next page has the whole screen, without an address, and can pretend to be anything."""
+    first = go(v, "/fills")
+    before = v.window()["size"]
+
+    def fill():
+        v.click_page("#full")
+        until("the window covers the screen", lambda: v.window()["state"]["pageFullscreen"] and v.covers_screen())
+
+    def whole(what):
+        until(f"{what}: the window is as before", lambda: not v.window()["state"]["pageFullscreen"] and v.window()["size"] == before)
+        v.box('[aria-label="Address"]')
+
+    press("ctrl+t")
+    go(v, "/full")
+    fill()
+    press("ctrl+w")
+    whole("its tab is closed")
+    check(v.active(), first)
+
+    v.click_page("#there")
+    until("a tab opens", lambda: len(v.tabs()) == 2 and v.tab()["title"] == "Leaves")
+    fill()
+    until("it closes itself", lambda: len(v.tabs()) == 1)
+    whole("it closed itself")
+
+    press("ctrl+t")
+    tab = go(v, "/full")
+    fill()
+    press("ctrl+tab")
+    until("another tab", lambda: v.active() == first)
+    whole("another tab is in front")
+    until("the page knows it too", lambda: v.page("document.fullscreenElement === null", tab))
+    v.call("tabs", cmd="activate", tab=tab)
+    until("it is in front again", lambda: v.pane(tab))
+    time.sleep(0.5)
+    whole("it came back")
+
+    fill()
+    press("f11")
+    whole("F11")
+    fill()
+    v.kill_page(tab)
+    whole("it broke down")
+
+
+def test_an_address_that_never_arrives(v):
+    """A page opens a tab for an address that answers with nothing, and writes its own page into the empty tab."""
+    for button in ("#now", "#late"):
+        opener = go(v, "/bait")
+        v.click_page(button)
+        tab = until("a tab opens", lambda: next((t["id"] for t in v.tabs() if t["id"] != opener), None))
+        shown, end = set(), time.time() + 5
+        while time.time() < end:
+            now = v.tab(tab)
+            shown.add((now["url"], now["security"]))
+            shown.add((v.ui("document.querySelector('[aria-label=\"Address\"]').value"), now["title"]))
+            time.sleep(0.05)
+        print("      seen in the tab and the address bar:", shown, flush=True)
+        check(v.page("lie.textContent", tab), "Sign in")
+        v.shot("never-arrives")
+        check([s for pair in shown for s in pair if s and ("127.0.0.1" in s or "nothing" in s)], [])
+        check(v.tab(tab)["url"], "about:blank")
+        v.call("tabs", cmd="close", tabs=[tab])
+    # The same for a person who types it: the page that stays has its own address again.
+    v.click_ui('[aria-label="Address"]')
+    press("ctrl+a")
+    write(site.url + "/nothing")
+    press("delete")
+    press("enter")
+    until("it is asked for", lambda: site.asked[-1] == "/nothing")
+    until("the address of what is there", lambda: v.tab()["url"] == site.url + "/bait" and not v.tab()["loading"])
+
+
 def test_links_that_open_elsewhere(v):
     opener = go(v, "/opens")
     v.click_page("#tab")

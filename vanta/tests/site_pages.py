@@ -10,6 +10,14 @@ icon = io.BytesIO()
 Image.new("RGB", (32, 32), "#3366ff").save(icon, "PNG")
 
 
+def nothing(handler):
+    """An answer without a page: the browser stays where it is."""
+    if "late" in handler.path:
+        time.sleep(3)
+    handler.send_response(204)
+    handler.end_headers()
+
+
 def slow(handler):
     """A page that never finishes."""
     handler.send_response(200)
@@ -41,9 +49,14 @@ site = Site({
     "/opens": f"""<title>Opens</title>{STYLE}{SEEN}<p><a id=tab href=/opened target=_blank rel=opener>New tab</a>
         <button id=window onclick="w=window.open('/opened','small','width=420,height=320')">Window</button></p>
         <p id=heard></p><script>onmessage=e=>heard.textContent=e.data;if(location.hash=='#uninvited')window.open('/opened')</script>""",
+    "/nothing": nothing,
+    "/bait": f"""<title>Bait</title>{STYLE}<p><button id=now onclick="lure('/nothing')">Now</button><button id=late onclick="lure('/nothing?late')">Late</button></p>
+        <script>function lure(to){{const w=open(to);setTimeout(()=>w.document.write('<title>Bank</title><h1 id=lie>Sign in</h1>'),1000)}}</script>""",
     "/opened": f"<title>Opened</title>{STYLE}<p>Opened</p><button id=bye onclick='window.close()'>Close</button><script>opener?.postMessage('hello from the other page','*')</script>",
     "/asks": f"<title>Asks</title>{STYLE}<p><input id=field></p><script>onbeforeunload=e=>{{if(field.value)e.preventDefault()}}</script>",
     "/full": f"<title>Full</title>{STYLE}<button id=full onclick='document.documentElement.requestFullscreen()'>Full screen</button>",
+    "/fills": f"<title>Fills</title>{STYLE}<p><a id=there href=/leaves target=_blank rel=opener>There</a></p>",
+    "/leaves": f"<title>Leaves</title>{STYLE}<button id=full onclick='document.documentElement.requestFullscreen().then(()=>setTimeout(()=>window.close(),1500))'>Full screen</button>",
     "/keys": f"""<title>Keys</title>{STYLE}<p><input id=field></p><script>const keys=[];
         addEventListener('keydown',e=>{{if(e.ctrlKey&&'sm'.includes(e.key)){{keys.push(e.key);if(e.key=='s')e.preventDefault()}}}})</script>""",
     "/drag": f"""<title>Drag</title>{STYLE}<p id=thing draggable=true style="width:200px;background:#fc8">Drag me</p>

@@ -179,7 +179,7 @@ impl App {
     }
 
     /// A page opens a link elsewhere. A pop-up with a size gets a window of that size, everything else a tab.
-    pub fn page_opens(&'static self, opener: &str, url: String, size: Option<(f64, f64)>, new: NewWindow) {
+    pub fn page_opens(&'static self, opener: &str, size: Option<(f64, f64)>, new: NewWindow) {
         let Some(from) = self.window_of(opener) else { return };
         let background = size.is_none() && from.input.wants_background();
         let place = size.map(|(w, h)| {
@@ -192,7 +192,9 @@ impl App {
             self.apply(changes);
             Place { window: Some(id), ..Default::default() }
         });
-        let what = Open { url, opener: Some(opener.into()), background, place };
+        // The page that opened it may write into it until the engine has really arrived somewhere, so it can't have the
+        // address that was only asked for.
+        let what = Open { url: "about:blank".into(), opener: Some(opener.into()), background, place };
         let done = {
             let settings = self.settings.borrow();
             self.book.borrow_mut().open(&what, &Ask { window: &from.id, now: now(), settings: &settings })

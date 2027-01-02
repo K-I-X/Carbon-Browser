@@ -79,6 +79,8 @@ pub struct Page {
     failed: Cell<bool>,
     /// It has shown something, so "about:blank" is no longer just the empty start.
     begun: Cell<bool>,
+    /// Something in it wants the whole screen, a video for example.
+    pub full: Cell<bool>,
     /// How far down it was when it was last asked what it is doing.
     pub scrolled: Cell<[f64; 2]>,
     /// The shortcut that waits for what the page does with its key.
@@ -153,6 +155,7 @@ pub async fn open(tab: &str, window: HWND, profile: Profile, address: &str, by: 
         failed: Cell::default(),
         begun: Cell::new(by.is_some()),
         asked_key: RefCell::default(),
+        full: Cell::default(),
         scrolled: Cell::default(),
     });
     listen(&page)?;
@@ -189,6 +192,13 @@ impl Page {
             let settings: ICoreWebView2Settings8 = self.view.core.Settings()?.cast()?;
             settings.SetIsPasswordAutosaveEnabled(keeps && passwords)?;
             settings.SetIsGeneralAutofillEnabled(keeps && forms)?;
+        }
+        Ok(())
+    }
+
+    pub async fn leave_full_screen(&self) -> Result<()> {
+        if self.full.get() && !self.view.is_closed() {
+            self.view.eval_apart("document.exitFullscreen().catch(() => 0)", false).await?;
         }
         Ok(())
     }
@@ -613,7 +623,15 @@ fn listen(page: &Rc<Page>) -> Result<()> {
         }
         // A website that answers, even with "not found", says itself what is wrong.
         let trouble = if page.failed.get() && answer == 0 { failure(why) } else { None };
-        app().update(&page.tab, |t| (t.loading, t.stage, t.trouble) = (false, Some(Stage::Complete), trouble));
+        let url = page.view.source();
+        let security = security_of(&url, &page.connection.borrow());
+        app().update(&page.tab, |t| {
+            (t.loading, t.stage, t.trouble) = (false, Some(Stage::Complete), trouble);
+            // An answer without a page, or a file, leaves what was there. Then the address must be that one's again.
+            if !ok && page.begun.get() {
+                (t.url, t.security) = (url, security);
+            }
+        });
     });
     let me = here();
     on!(events, core, add_FaviconChanged, remove_FaviconChanged, FaviconChangedEventHandler, |_| {
@@ -645,11 +663,11 @@ fn listen(page: &Rc<Page>) -> Result<()> {
         events, core, add_ContainsFullScreenElementChanged, remove_ContainsFullScreenElementChanged,
         ContainsFullScreenElementChangedEventHandler, |_| {
             let page = still(&me)?;
-            let on = flag(|f| unsafe { page.view.core.ContainsFullScreenElement(f) });
+            page.full.set(flag(|f| unsafe { page.view.core.ContainsFullScreenElement(f) }));
             if let Some(window) = page.window() {
                 // Resizing the window in the middle of the engine's own event would come back in here.
                 let inner = window.clone();
-                window.spawn("a page's full screen", async move { inner.set_fullscreen(None, Some(on)) });
+                window.spawn("a page's full screen", async move { inner.full_screen_of(&page).await });
             }
         }
     );
@@ -832,7 +850,7 @@ fn ask_new_window(page: &Page, args: ICoreWebView2NewWindowRequestedEventArgs) -
         let new = NewWindow { deferral: args.GetDeferral()?, args };
         let opener = page.tab.clone();
         // The engine waits for the answer, which starts from the loop: making a view inside its event would hang.
-        exec::spawn(exec::PROGRAM, async move { app().page_opens(&opener, url, size, new) });
+        exec::spawn(exec::PROGRAM, async move { app().page_opens(&opener, size, new) });
     }
     Ok(())
 }

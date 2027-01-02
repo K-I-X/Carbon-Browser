@@ -16,7 +16,7 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::{
     cell::{Cell, RefCell},
-    rc::Rc,
+    rc::{Rc, Weak},
     sync::Once,
     time::{Duration, Instant},
 };
@@ -107,7 +107,9 @@ pub struct Window {
     /// What to go back to when full screen ends.
     before_fullscreen: Cell<Option<WINDOWPLACEMENT>>,
     pub fullscreen: Cell<bool>,
-    pub page_fullscreen: Cell<bool>,
+    page_fullscreen: Cell<bool>,
+    /// The page it has the whole screen for.
+    full_page: RefCell<Weak<Page>>,
     last_state: RefCell<Option<WindowState>>,
 }
 
@@ -233,6 +235,7 @@ impl Window {
                 before_fullscreen: Cell::default(),
                 fullscreen: Cell::default(),
                 page_fullscreen: Cell::default(),
+                full_page: RefCell::default(),
                 last_state: RefCell::default(),
             });
             OPEN.with_borrow_mut(|o| o.push(window.clone()));
@@ -523,7 +526,50 @@ impl Window {
     }
 
     pub fn toggle_fullscreen(self: &Rc<Self>) -> Result<()> {
+        if self.page_fullscreen.get() {
+            // F11 gets a person out of any full screen, also out of that of a page that hangs.
+            self.end_full_page();
+            return Ok(());
+        }
         self.set_fullscreen(Some(!self.fullscreen.get()), None)
+    }
+
+    /// A page wants the whole screen, or has given it back. Only the one in front may have it.
+    pub async fn full_screen_of(self: &Rc<Self>, page: &Rc<Page>) -> Result<()> {
+        if !page.full.get() {
+            self.follow_full_page();
+            return Ok(());
+        }
+        if !self.has_in_front(page) {
+            return page.leave_full_screen().await;
+        }
+        *self.full_page.borrow_mut() = Rc::downgrade(page);
+        self.set_fullscreen(None, Some(true))
+    }
+
+    fn has_in_front(&self, page: &Rc<Page>) -> bool {
+        page.is_in(self) && app().active_page(self).is_some_and(|front| Rc::ptr_eq(&front, page))
+    }
+
+    /// A page that closes, sleeps, moves, breaks down or goes behind another one must not leave its full screen to the next,
+    /// which would stand there without an address.
+    pub fn follow_full_page(self: &Rc<Self>) {
+        let page = self.full_page.borrow().upgrade();
+        if self.page_fullscreen.get() && !page.is_some_and(|p| p.full.get() && self.has_in_front(&p)) {
+            self.end_full_page();
+        }
+    }
+
+    fn end_full_page(self: &Rc<Self>) {
+        let (window, page) = (self.clone(), self.full_page.take().upgrade());
+        // Often in the middle of an event of the engine, which would come back in here.
+        self.spawn("ending a page's full screen", async move {
+            window.set_fullscreen(None, Some(false))?;
+            match page {
+                Some(page) => page.leave_full_screen().await,
+                None => Ok(()),
+            }
+        });
     }
 
     /// Where the pages on the screen are, as the tests count it.
