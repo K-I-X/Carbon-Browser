@@ -372,6 +372,16 @@ fn sign_in_payment_captcha_videos_and_maps_are_left_alone() {
 }
 
 #[test]
+fn the_first_set_is_the_one_its_note_names() {
+    use sha2::{Digest, Sha256};
+    let note = include_str!("../res/first.txt");
+    for file in [&include_bytes!("../res/lists.bin")[..], include_bytes!("../res/scripts.bin")] {
+        let hash: String = Sha256::digest(file).iter().map(|b| format!("{b:02x}")).collect();
+        assert!(note.contains(&hash), "run res/make.mjs: a changed file under an old note leaves the old ready file in use");
+    }
+}
+
+#[test]
 fn well_known_ads_and_trackers_are_stopped() {
     use Kind::*;
     for (url, kind, from) in [
